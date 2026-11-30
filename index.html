@@ -1122,6 +1122,8 @@ body.native-android .top { height: calc(60px + max(28px, env(safe-area-inset-top
 .inspector .gobo-switch button { padding-inline: 3px; }
 .inspector .plant-choice { overflow-wrap: anywhere; }
 .inspector .sld-v input { font-variant-numeric: tabular-nums; }
+.camera-sensor-info { color: var(--muted); font-size: var(--type-small); line-height: 1.45; margin: 0 0 12px; }
+#menus .camera-model-grid .tile span { max-width: 100%; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -1218,7 +1220,7 @@ body.native-android .top { height: calc(60px + max(28px, env(safe-area-inset-top
       <button class="rtool plan-only" id="helpBtn" title="Подсказки (?)" aria-label="Подсказки"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.3-2.5 3.8"/><circle cx="12" cy="16.9" r=".95" fill="currentColor" stroke="none"/></svg></button>
       <button class="rtool d3-only" id="v3Lit" aria-pressed="true" title="Освещение" aria-label="Освещение"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.1 14.1a6.2 6.2 0 1 1 7.8 0c-.8.7-1.2 1.5-1.2 2.4H9.3c0-.9-.4-1.7-1.2-2.4z" fill="currentColor" fill-opacity=".2"/><path d="M9.4 19h5.2M10.2 21h3.6"/><path d="M9.7 10.2l2.3 2.3 2.3-2.3M12 12.5v4"/></svg><span>Освещение</span></button>
       <button class="rtool plan-only" id="zFit" title="Показать всё" aria-label="Показать всё"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.8 9V3.8H9M15 3.8h5.2V9M20.2 15v5.2H15M9 20.2H3.8V15"/></svg></button>
-      <button class="rtool d3-only" id="v3Home" title="Вписать сцену" aria-label="Вписать сцену"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.8 9V3.8H9M15 3.8h5.2V9M20.2 15v5.2H15M9 20.2H3.8V15"/></svg><span>Вписать сцену</span></button>
+      <button class="rtool d3-only" id="v3Home" title="Исходный вид" aria-label="Исходный вид"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.8 9V3.8H9M15 3.8h5.2V9M20.2 15v5.2H15M9 20.2H3.8V15"/></svg><span>Исходный вид</span></button>
     </div>
 
     <div class="wallhint" id="wallHint" hidden>
@@ -5088,7 +5090,7 @@ three/build/three.module.js:
   const T = window.THREE; if (!T) return;
   T.ColorManagement.enabled = false;   /* цвета задаём сами (c3), без автоконвертации */
   let c = T.ShaderChunk.lights_pars_begin;
-  c = c.replace(/float getDistanceAttenuation\([^)]*\)\s*\{[\s\S]*?return distanceFalloff;\s*\}/, 'float getDistanceAttenuation( const in float lightDistance, const in float cutoffDistance, const in float decayExponent ) { if ( cutoffDistance > 0.0 && decayExponent > 0.0 ) return PI * pow( saturate( 1.0 - lightDistance / cutoffDistance ), decayExponent ); return PI; }');
+  c = c.replace(/float getDistanceAttenuation\([^)]*\)\s*\{[\s\S]*?return distanceFalloff;\s*\}/, 'float getDistanceAttenuation( const in float lightDistance, const in float cutoffDistance, const in float decayExponent ) { if ( decayExponent < 0.0 ) return PI * pow( saturate( 1.0 - lightDistance / max(cutoffDistance, 0.001) ), -decayExponent ); if ( decayExponent == 0.0 ) return PI; float attenuation = 4.0 / max( lightDistance * lightDistance, 0.25 ); if ( cutoffDistance > 0.0 ) attenuation *= pow( saturate( 1.0 - pow( lightDistance / cutoffDistance, 4.0 ) ), 2.0 ); return PI * attenuation; }');
   c = c.replace('vec3 irradiance = ambientLightColor;', 'vec3 irradiance = ambientLightColor * PI;');
   c = c.replace('light.color = directionalLight.color;', 'light.color = directionalLight.color * PI;');
   c = c.replace('vec3 irradiance = mix( hemiLight.groundColor, hemiLight.skyColor, hemiDiffuseWeight );', 'vec3 irradiance = mix( hemiLight.groundColor, hemiLight.skyColor, hemiDiffuseWeight ) * PI;');
@@ -5102,8 +5104,28 @@ three/build/three.module.js:
 // ---------- catalogs ----------
 const LENSES = [10, 12, 14, 18, 20, 24, 28, 35, 50, 70, 85, 100, 135, 200, 250, 300];
 const ASPECTS = [['2.39', '2.39:1', 2.39], ['1.85', '1.85:1', 1.85], ['1.78', '16:9', 16 / 9], ['1', '1:1', 1], ['0.56', '9:16', 9 / 16]];
-// Активные размеры в мм. S35 соответствует URSA Mini Pro 4.6K G2.
-const SENSOR = { S35: [25.34, 14.25], FF: [36, 24] };
+// Full sensor gates in millimetres; cameraField crops them to the chosen
+// aspect ratio. A grouped entry uses the first camera as its reference.
+// Manufacturer specifications and photographic references: docs/camera-models.md.
+const CAMERA_MODELS = [
+  {id:'sony-fx3',name:'Sony FX3/FX6/A7',sensor:[35.6,23.8],body:'sony',size:[.1297,.0778,.0845],mountBottom:.038,mountSide:.065},
+  {id:'sony-fx30',name:'Sony FX30/A6700',sensor:[23.3,15.5],body:'sony',size:[.1297,.0778,.0845],mountBottom:.038,mountSide:.065},
+  {id:'bmpcc-6k',name:'BMPCC 6K',sensor:[23.10,12.99],body:'pocket6',size:[.180,.112,.094],mountBottom:.062,mountSide:.087},
+  {id:'bmpcc-4k',name:'BMPCC 4K',sensor:[18.96,10],body:'pocket4',size:[.178,.096,.086],mountBottom:.055,mountSide:.087},
+  {id:'canon-c70',name:'Canon C70/C300',sensor:[26.2,13.8],body:'c70',size:[.160,.130,.1159],mountBottom:.069,mountSide:.078},
+  {id:'canon-r',name:'Canon R/R5/R6',sensor:[36,24],body:'eosr',size:[.1358,.0983,.0844],mountBottom:.044,mountSide:.063},
+  {id:'red-komodo',name:'Red KOMODO 6K',sensor:[27.03,14.26],body:'komodo',size:[.1016,.1016,.1016],mountBottom:.052,mountSide:.051},
+  {id:'arri-mini',name:'ARRI Alexa Mini',sensor:[28.25,18.17],body:'mini',size:[.125,.140,.185],mountBottom:.067,mountSide:.064,plateZ:.035},
+  {id:'arri-mini-lf',name:'ARRI Alexa Mini LF',sensor:[36.70,25.54],body:'minilf',size:[.143,.143,.188],mountBottom:.070,mountSide:.073,plateZ:.035},
+  {id:'panasonic-gh6',name:'Panasonic GH6/GH7',sensor:[17.3,13],body:'gh6',size:[.1384,.1003,.0996],mountBottom:.045,mountSide:.067},
+  {id:'panasonic-s1',name:'Panasonic S1/S5',sensor:[35.6,23.8],body:'s1',size:[.1489,.110,.0967],mountBottom:.049,mountSide:.073},
+  {id:'ursa-12k',name:'BM Ursa Mini Pro 12K/4.6K',sensor:[27.03,14.25],body:'ursa12',size:[.1504,.1468,.223],mountBottom:.073,mountSide:.078,plateZ:.042}
+];
+const CAMERA_MODEL_BY_ID=Object.fromEntries(CAMERA_MODELS.map(c=>[c.id,c]));
+const DEFAULT_CAMERA_MODEL='bmpcc-6k';
+const cameraModelId=c=>CAMERA_MODEL_BY_ID[c?.model]?c.model:CAMERA_MODEL_BY_ID[c?.sensor]?c.sensor:DEFAULT_CAMERA_MODEL;
+const cameraModel=c=>CAMERA_MODEL_BY_ID[cameraModelId(c)];
+const cameraSensor=c=>cameraModel(c).sensor;
 const HERO_COLORS = ['h1', 'h2', 'h3', 'h4'];
 const HERO_3D = ['#8E7BB0', '#B87A8E', '#7FA287', '#2B2C30'];   // спокойные: лиловый, пыльная роза, шалфей, чёрный (не синий камер, не янтарный света, не серый реквизита)
 const heroCss = (o) => o.hcol || `var(--${HERO_COLORS[o.color || 0]})`, hero3d = (o) => o.hcol || HERO_3D[o.color || 0];   // свой цвет героя (hcol) важнее набора
@@ -5157,7 +5179,7 @@ Object.assign(LIGHTS, {
   p_candle: { name: 'Свеча', prac: true, cct: 2200, omni: true, len: 0.8, icon: `<path d="M9 10h6v11H9zM12 8V6M12 6c-2-2-1-4 0-5 2 3 2 4 0 5z" ${F}/>` }
 });
 // порядок в меню «Реквизит»: мебель → растения → мелкие предметы
-const PROP_ORDER = ['armchair', 'sofa', 'chair', 'ochair', 'trect', 'tround', 'tcoffee', 'cabinet', 'shelf', 'wardrobe', 'tv', 'carpet', 'curtain', 'plant', 'picture', 'laptop', 'mic', 'monitor', 'books', 'cup'];
+const PROP_ORDER = ['armchair', 'sofa', 'chair', 'ochair', 'trect', 'tround', 'tcoffee', 'cabinet', 'shelf', 'wardrobe', 'tv', 'carpet', 'curtain', 'plant', 'christmas_tree', 'picture', 'laptop', 'mic', 'monitor', 'books', 'cup'];
 const carpetHeight = o => o.rugTexture === 'pile' ? 0.035 : 0.016;
 const PRAC_FIXED = ['p_desk', 'p_torch', 'p_floor', 'p_small', 'p_fabric', 'p_neon', 'p_candle'];
 const ON_TABLE = ['laptop', 'mic', 'monitor', 'books', 'cup', 'plant', 'tv', 'p_desk', 'p_small', 'p_fabric', 'p_candle', 'p_neon'];   // ставятся на стол/тумбу, если поставить поверх
@@ -5202,6 +5224,7 @@ const PROPS = {
   picture: { name: 'Картина', w: .8, d: .04, h: .6, icon: `<rect x="4" y="5" width="16" height="14" rx=".5" ${F}/><path d="M6.5 16.5l4-4.5 3 3 2-2 2.5 3.5"/><circle cx="9" cy="8.5" r="1.2"/>` }
 };
 const PROP_DIMS = { flag: ['w', 'h'], reflector:['w','h'], ochair: [], mic: [], cup: ['h'], books: ['h'], carpet: ['w', 'd'], picture: ['w', 'h'], monitor: ['w', 'h'], tv: ['w', 'h'], curtain: ['w'], plant: [], shelf: ['w', 'd'] };
+PROPS.christmas_tree = { name: 'Новогодняя елка', w: 1.6, d: 1.6, h: 2.2, icon: `<path d="M12 1.5l3 5h-1.6L18 12h-2.5l5 7H3.5l5-7H6l4.6-5.5H9z" ${F}/><path d="M10 19v3h4v-3"/><circle cx="10" cy="11" r=".8"/><circle cx="14" cy="16" r=".8"/>` };
 const propDims = (o) => PROP_DIMS[o.kind] || ['w', 'd', 'h'];
 const isStage = o => o?.type==='prop'&&o.kind==='stage';
 const STAGE_HEADROOM=1.8;
@@ -5227,7 +5250,7 @@ function normalizePropSizes(o, project=S.project) {
   const dims=o.kind==='plant'?['h']:propDims(o);
   for(const k of dims)if(Number.isFinite(+o[k])&&+o[k]>0)o[k]=isStage(o)&&k!=='h'?Math.max(.05,Math.min(20,+Number(o[k]).toFixed(5))):propSize(o,k,o[k],project);
 }
-const CAM_ICON = (s) => `<rect x="3" y="7" width="12" height="10" rx="2" class="bgf"/><rect x="3" y="7" width="12" height="10" rx="2" ${F}/><path d="M15 10l6-3v10l-6-3z" ${F}/>` + (s === 'FF' ? '<rect x="5.6" y="9.8" width="6.8" height="4.4" class="d"/>' : '<rect x="7.2" y="10.8" width="3.6" height="2.4" class="d"/>');
+const CAM_ICON = (s) => `<rect x="3" y="7" width="12" height="10" rx="2" class="bgf"/><rect x="3" y="7" width="12" height="10" rx="2" ${F}/><path d="M15 10l6-3v10l-6-3z" ${F}/>` + (cameraSensor({model:s,sensor:s})[0]>=35 ? '<rect x="5.6" y="9.8" width="6.8" height="4.4" class="d"/>' : '<rect x="7.2" y="10.8" width="3.6" height="2.4" class="d"/>');
 // у своего цвета героя — тонкий контур цвета текста: белый/светлый не сливается со светлой схемой, чёрный — с тёмной
 const HERO_EDGE = `<ellipse cx="12" cy="12.4" rx="9.6" ry="7.3" fill="none" stroke="var(--fg)" stroke-opacity=".4" stroke-width="1"/><circle cx="12" cy="12" r="4.1" fill="none" stroke="var(--fg)" stroke-opacity=".4" stroke-width="1"/>`;
 const HERO_ICON = `<ellipse cx="12" cy="12.4" rx="9.6" ry="7.3" class="f2"/><circle cx="12" cy="12" r="4.1" class="d"/><path d="M10.3 7.3L12 4.3l1.7 3z" class="d"/>`;
@@ -5261,6 +5284,7 @@ const projSaveIndex = (a) => store.set(PIDX, JSON.stringify(a));
 const newPid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function stripLegacy(p) {   /* точка совместимости формата; гобо — актуальные данные проекта, не удаляем */
   p.objects = (p.objects || []).filter(o => !(o.type === 'light' && (o.kind === 'hazer' || o.kind === 'p_wall')));
+  for(const o of p.objects)if(o.type==='camera'){o.model=cameraModelId(o);delete o.sensor;}
   (p.objects || []).forEach(o => { if (o.type === 'light' && o.cct != null) { if (o.kelvin == null) o.kelvin = o.cct; delete o.cct; } if(o.type==='light'&&o.kind==='reflector'){const bottom=(o.h??2)-.98;Object.assign(o,{type:'prop',w:1,h:1,d:.2,flagBottom:flagBottom({flagBottom:bottom}),flagTilt:0});for(const k of ['power','stand','mount','boomDx','boomDy','ltilt','kelvin','mode'])delete o[k];} if(o.type==='prop'&&o.kind==='flag'&&o.name==='Чёрный флаг')o.name='Флаг'; delete o.locked; normalizePropSizes(o,p); });
   return p;
 }
@@ -5365,12 +5389,13 @@ function wallLinks(o, which) {
 const dirOf = (rot) => [Math.sin(rot * RAD), -Math.cos(rot * RAD)];
 const aspectOf = (c) => (ASPECTS.find(a => a[0] === c.aspect) || ASPECTS[0])[2];
 function cameraField(c, aspect = aspectOf(c)) {
-  const sensor = SENSOR[c.sensor] || SENSOR.S35;
+  const sensor = cameraSensor(c);
   const [w, h] = aspect < 1 ? [sensor[1], sensor[0]] : sensor;
   const width = Math.min(w, h * aspect), height = width / aspect;
   const lens = Number(c.lens) > 0 ? Number(c.lens) : 35;
-  return { horizontal: 2 * Math.atan(width / (2 * lens)), vertical: 2 * Math.atan(height / (2 * lens)), aspect };
+  return { horizontal: 2 * Math.atan(width / (2 * lens)), vertical: 2 * Math.atan(height / (2 * lens)), aspect, width, height };
 }
+function cameraCropFactor(c){const a=aspectOf(c),fullWidth=Math.min(a<1?24:36,(a<1?36:24)*a);return fullWidth/cameraField(c,a).width;}
 const CAMERA_BODY_Z = 0.035, CAMERA_BODY_LENGTH = 0.19;
 const cameraHeight = c => Math.max(0.1, c.h ?? 1.4);
 function ursaCameraLensProfile(c) {
@@ -5402,8 +5427,10 @@ function toast(msg) { const t = document.createElement('div'); t.className = 'to
 // Крепление — свойство прибора; координаты опоры бума хранятся относительно его точки на схеме.
 const LIGHT_MOUNTS = [['stand','Стойка'],['boom','Бум'],['hang','Подвес']];
 const BOOM_MIN_REACH = .35, BOOM_MAX_REACH = 2.2;
-function lightMountable(o) { return o?.type === 'light' && o.kind !== 'sun' && !PRAC_FIXED.includes(o.kind); }
+const practicalMaxHeight = o => Math.max(.15,Math.floor((WALL_H-stageElevation(o)-.13)*10)/10);
+function lightMountable(o) { return o?.type === 'light' && o.kind !== 'sun' && o.kind !== 'practical' && !PRAC_FIXED.includes(o.kind); }
 function lightMount(o) {
+  if(o.kind==='practical')return 'hang';
   if (LIGHT_MOUNTS.some(([k]) => k === o.mount)) return o.mount;
   return o.kind === 'china' || o.kind === 'practical' ? 'hang' : 'stand';
 }
@@ -5436,24 +5463,34 @@ const S2W = (x, y) => [(x - S.vp.ox) / S.vp.s, (y - S.vp.oy) / S.vp.s];
 // соты (grid) у мягких приборов сужают луч до ~40°; у Spotlight — сменная линза 19° или 36°
 const GRID_KINDS = ['softbox', 'stripbox', 'mat', 'panel', 'kino'];
 const COB_BEAM_KINDS = ['softbox', 'pot', 'spot', 'fresnel'];
+// Inverse square normalized to the historical nominal output at about 2 m.
+function fixtureDistanceFalloff(d, range=0) { return 4 / Math.max(.25,d*d) * (range>0?Math.max(0,1-(d/range)**4)**2:1); }
+function fixtureOpticalGain(o) {
+  if(o.kind==='spot')return o.beam===36?1:2;
+  const diffuser=['softbox','stripbox','mat','panel','kino'].includes(o.kind);
+  return (diffuser?.82:1)*(o.grid&&GRID_KINDS.includes(o.kind)?.70:1);
+}
 const COB_OPTICAL_Y = 0.13, COB_LENGTH = 0.27, COB_BACK = 0.215;
 const HIGH_LIGHT_SHADOWS = 7;
+const CHINA_HALF = 120, CHINA_PENUMBRA = .9;
 function lightHalf(o) {
   const L = LIGHTS[o.kind] || LIGHTS.fresnel;
   if (o.kind === 'spot') return (o.beam === 36 ? 36 : 19) / 2;
-  if (o.grid && GRID_KINDS.includes(o.kind)) return 45;
+  if (o.grid && GRID_KINDS.includes(o.kind)) return 55;
   if (['softbox', 'stripbox', 'panel', 'mat'].includes(o.kind)) return 80;
   if (['fresnel', 'pot', 'kino'].includes(o.kind)) return L.half + 12;
   return L.half;
 }
 function lightPenumbra(o) {
   if (o.kind === 'spot') return 0.1;
-  if (o.grid && GRID_KINDS.includes(o.kind)) return 0.35;
+  if (o.kind === 'pot') return .28;
+  if (o.grid && GRID_KINDS.includes(o.kind)) return 1;
   if (o.kind === 'softbox' || o.kind === 'stripbox') return 0.85;
   return o.kind === 'panel' ? 1 : 0.7;
 }
 function planLightHalf(o) {
   if (o.kind === 'spot') return (o.beam === 36 ? 36 : 19) * 0.56;
+  if (o.grid && GRID_KINDS.includes(o.kind)) return 45;
   return lightHalf(o);
 }
 const LIGHT_REAL = { p_desk: 0.4, p_torch: 0.5, p_floor: 0.45, p_small: 0.25, softbox: 0.9, mat: 0.6, pot: 0.45, astera: 1.0, spot: 0.6, china: 0.72, fresnel: 0.45, practical: 0.4, reflector: 1.0, panel: 0.6, kino: 1.32, sun: 0.6 };
@@ -5480,7 +5517,7 @@ function lightBeam(o, head = null) {
     origin = start.toArray(); direction = head.localToWorld(V(0,y,z-3)).sub(start).normalize().toArray();
   }
   const size = kind==='stripbox' ? stripboxDims(o) : kind==='panel' ? {w:panelW(o),h:panelH(o)} : {w:emitOf(kind,o),h:emitOf(kind,o)};
-  return {origin,direction,size, rotation:o.rot||0, power:lightEnabled(o)?lightPower(o):0, intensity:lightIntensityScale(o), half:kind==='china'?79:lightHalf(o), planHalf:planLightHalf(o), penumbra:kind==='china'?.9:lightPenumbra(o), range:catalog.len, omni:!!catalog.omni&&kind!=='china', frame};
+  return {origin,direction,size, rotation:o.rot||0, power:lightEnabled(o)?lightPower(o):0, intensity:lightIntensityScale(o), half:kind==='china'?CHINA_HALF:lightHalf(o), planHalf:planLightHalf(o), penumbra:kind==='china'?CHINA_PENUMBRA:lightPenumbra(o), range:catalog.len, omni:!!catalog.omni&&kind!=='china', frame};
 }
 const _lsz = {};
 // значок вертикальной Astera — вид сверху на трубку на треноге
@@ -5840,7 +5877,7 @@ function renderPlan(layout=null) {
     } else if (o.type === 'hero') {
       geo += `<g data-id="${o.id}" class="${g}" style="color:${heroCss(o)}"><ellipse cx="${o.x}" cy="${o.y}" rx=".18" ry=".14" transform="rotate(${o.rot} ${o.x} ${o.y})" fill="transparent"/>${glyph(o.hcol ? HERO_ICON + HERO_EDGE : HERO_ICON, o.x, o.y, o.rot, 0.46, heroCss(o))}</g>`;
     } else if (o.type === 'camera') {
-      geo += `<g data-id="${o.id}" class="${g}" style="color:var(--cam)"><circle cx="${o.x}" cy="${o.y}" r=".2" fill="transparent"/>${glyph(CAM_ICON(o.sensor), o.x, o.y, o.rot - 90, 0.62, 'var(--cam)')}</g>`;
+      geo += `<g data-id="${o.id}" class="${g}" style="color:var(--cam)"><circle cx="${o.x}" cy="${o.y}" r=".2" fill="transparent"/>${glyph(CAM_ICON(cameraModelId(o)), o.x, o.y, o.rot - 90, 0.62, 'var(--cam)')}</g>`;
     } else if (o.type === 'note') {
       // drawn in screen space
     } else if (o.type === 'stroke') {
@@ -6124,8 +6161,8 @@ function lightAt(P, N, lit) {
       cone = Math.max(0, Math.min(1, (ca - c1) / (c2 - c1 || 1)));
       if (frame) cone = cone * cone * (3 - 2 * cone);
     }
-    const fall = 1 / (1 + (dist * dist) / (L.len * L.len * 0.45));
-    const k = I * lam * cone * fall * 1.5; r += c[0] * k; g += c[1] * k; b += c[2] * k;
+    const fall = fixtureDistanceFalloff(dist,L.len*3.2);
+    const k = I * fixtureOpticalGain(o) * lam * cone * fall * 1.5; r += c[0] * k; g += c[1] * k; b += c[2] * k;
   });
   return [r, g, b];
 }
@@ -6191,7 +6228,7 @@ function modelsChanged() {
   modelRefreshTimer = setTimeout(() => { modelRefreshTimer=0;T3.modelRev = (T3.modelRev || 0) + 1; V3.dirty = true; renderAll(true); }, 60);
 }
 function loadNeededModels() {
-  humansLoad(); plantLoad(); chairLoad(); curtainLoad(); cabinetLoad();
+  humansLoad(); plantLoad(); chairLoad(); curtainLoad(); cabinetLoad(); christmasTreeLoad();
 }
 // Не запускаем дорогую первую компиляцию промежуточного комплекта моделей.
 function sceneAssetsPending(){
@@ -6200,6 +6237,7 @@ function sceneAssetsPending(){
   if(objects.some(o=>o.type==='hero'&&o.sex!=='f')&&(HUMAN.lodState==='loading'||Object.values(TEXL).some(t=>t.userData.loading)))return true;
   return objects.some(o=>o.type==='prop'&&(
     (o.kind==='plant'&&PLANT.states[plantKey(o)]==='loading')||
+    (o.kind==='christmas_tree'&&CHRISTMAS_TREE.state==='loading')||
     (o.kind==='ochair'&&CHAIR.state==='loading')||(o.kind==='curtain'&&CURTAIN_MODEL.state==='loading')||(o.kind==='cabinet'&&CABINET.loading)
   ));
 }
@@ -6224,8 +6262,9 @@ function kelvin3(k) {
 // Цвет прибора задаётся в CCT или HSI. Прежняя номинальная мощность теперь соответствует 50%.
 const NO_COLOR = ['sun', 'reflector'];   // солнце и отражатель свой цвет не задают
 const DEFAULT_LIGHT_POWER = 50;
+const defaultLightPower = kind => LIGHTS[kind]?.prac ? 20 : DEFAULT_LIGHT_POWER;
 const lightKelvin = (o) => Math.max(2700, Math.min(7000, o.kelvin != null ? o.kelvin : ((LIGHTS[o.kind] || {}).cct || 5600)));
-const lightPower = (o) => Math.max(0, Math.min(100, o.power ?? DEFAULT_LIGHT_POWER)) / 100;
+const lightPower = (o) => Math.max(0, Math.min(100, o.power ?? defaultLightPower(o.kind))) / 100;
 const lightEnabled = o => o.enabled !== false;
 const lightIntensityScale = o => lightEnabled(o)?2 * lightPower(o):0;
 function lightColor(o) {
@@ -6271,7 +6310,7 @@ function t3lightUpdate(o, quiet) {
   clearTimeout(T3.expoT); T3.expoT = setTimeout(function settleLight() {
     if(planPreviewMotion()){T3.expoT=setTimeout(settleLight,150);return;}
     if (T3.lit && T3.per && T3.shadowIds && !T3.pendingBuild) {
-      const high = T3.quality === 'high', picks = shadowPicks(high ? HIGH_LIGHT_SHADOWS : 3, high);
+      const high = T3.quality === 'high', picks = shadowPicks(fixtureShadowLimit(high), high);
       if (picks.size !== T3.shadowIds.size || [...picks].some(id => !T3.shadowIds.has(id))) {
         T3.per.delete(o.id); T3.key = 'shadow-priority'; t3build(true);
       }
@@ -6363,6 +6402,23 @@ function t3shaderKey(sc) {
   T3.shaderScene=sc;T3.shaderVer=T3.ver;
   return T3.shaderKey=JSON.stringify([Object.entries(lights).sort(),[...variants].sort()]);
 }
+// Three.compile traverses the whole scene even for a close shot. For the
+// first camera, warm the objects which can actually enter its first frame;
+// other material variants can be compiled by the later thumbnails/3D view.
+function t3cameraCompileSet(sc,cam){
+  if(S.view!=='cams'||objs().length<25)return sc;
+  sc.updateMatrixWorld(true);cam.updateMatrixWorld(true);
+  const frustum=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+  const visible=[];
+  sc.traverseVisible(o=>{
+    if(!o.material||!(o.isMesh||o.isLine||o.isPoints||o.isSprite)||!o.layers.test(cam.layers))return;
+    if(!o.frustumCulled||o.isSprite||frustum.intersectsObject(o))visible.push(o);
+  });
+  // The original scene remains the lighting/environment target. Nothing is
+  // detached, hidden, cloned or otherwise changed for rendering.
+  const traverse=fn=>visible.forEach(fn);
+  return {traverse,traverseVisible:traverse};
+}
 function t3compile(r, sc, cam,preview=false) {
   if (T3.pendingBuild) return false;
   if (!r.userData) r.userData = {};
@@ -6374,7 +6430,8 @@ function t3compile(r, sc, cam,preview=false) {
   const ver = T3.ver; T3.compileVer = ver; T3.compileBusy = true;
   /* Тайм-аут не означает готовность GPU. Не запускаем синхронный тяжёлый кадр
      поверх незавершённой компиляции и не удаляем используемые ею материалы. */
-  Promise.all([r.userData.screenShaderKey===shaderKey?Promise.resolve():r.compileAsync(sc, cam), t3warmTextures(r, sc,textures,preview)]).then(() => {
+  const priority=!r.userData.screenShaderKey?t3cameraCompileSet(sc,cam):sc;
+  Promise.all([r.userData.screenShaderKey===shaderKey?Promise.resolve():r.compileAsync(priority, cam, sc), t3warmTextures(r, sc,textures,preview)]).then(() => {
     r.userData.screenShaderKey=shaderKey;
     T3.compiledVer = ver;
   }).catch(e => {
@@ -6572,6 +6629,7 @@ function t3dispose(sc) {
     if (o.shadow) o.shadow.dispose();
     if (o.geometry && !(o.userData && o.userData.shared)) geometries.add(o.geometry);
     const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (x.userData && x.userData.own) materials.add(x); });
+    for(const m of [o.customDepthMaterial,o.customDistanceMaterial])if(m?.userData.own)materials.add(m);
   });
   skeletons.forEach(s => s.dispose()); geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose());
 }
@@ -6603,13 +6661,29 @@ function visibilityTexture(data,width,height,depth,format=THREE.RedFormat){
 WOCC.tex = visibilityTexture(new Uint8Array([255]),1,1,1);
 for (let i = 0; i < 16; i++) WOCC.C.push(new THREE.Vector4());   /* потолок: рамки (minx, minz, maxx, maxz) над каждой комнатой */
 const WOCC_MOTION={value:0};
+const ORBIT_DRAFT={value:0};
+const CONTACT_SHADOW_BIAS={value:.0015};
+const SHADOW_PHASE={value:0};
 const SHADOW_PAIRS={value:2};
 const SURFACE_LOBES=new Float32Array(16*4);
+const WINDOW_SHADOW_SLOTS=new Float32Array(32).fill(-1);
+const WINDOW_RECT_SLOTS=new Float32Array(16).fill(-1);
+const PCSS_SPOTS=new Float32Array(32*4);
+function setPcss(l,w,h){l.userData.pcss=[w,h];}
 const WOCC_U = { wallTex: { value: WOCC.tex }, wallIV: { value: new THREE.Matrix4() }, wallCnt: { value: 0 }, ceilCnt: { value: 0 }, ceilY: { value: 3 }, wallOrigin:{value:WOCC.origins}, wallGridMin:{value:new THREE.Vector3()}, wallGridStep:{value:new THREE.Vector3(1,1,1)}, wallGridSize:{value:new THREE.Vector3(1,1,1)}, wallAtlasSize:{value:new THREE.Vector3(1,1,1)}, wallSoftPt: { value: WOCC.pt }, wallSoftSp: { value: WOCC.sp }, wallSoftRa: { value: WOCC.ra },areaReachSq:{value:WOCC.raReach},sbMotionLight:WOCC_MOTION,sbMotionShadow:WOCC_MOTION,sbShadowPairs:SHADOW_PAIRS };
 // Ambient fill has no individual shadow-casting source. Bake the angular
 // coverage of black flags for the six cardinal surface-normal directions.
 const FLAG_FILL={key:'',tex:visibilityTexture(new Uint8Array(4),1,1,1,THREE.RGBAFormat)};
 WOCC_U.surfaceLobes={value:SURFACE_LOBES};
+WOCC_U.windowShadowSlots={value:WINDOW_SHADOW_SLOTS};
+WOCC_U.windowRectSlots={value:WINDOW_RECT_SLOTS};
+WOCC_U.sbPcssSpots={value:PCSS_SPOTS};
+WOCC_U.sbReceiverBias=CONTACT_SHADOW_BIAS;
+WOCC_U.sbPlanarReceiver={value:0};
+WOCC_U.sbShadowPhase=SHADOW_PHASE;
+WOCC_U.sbOrbitDraft=ORBIT_DRAFT;
+// Screen-space shadow history is used only for a finished, stationary 3D view.
+Object.assign(WOCC_U,{sbShadowCapture:{value:0},sbShadowCached:{value:0},sbShadowHistory:{value:null},sbShadowDepthLayer:{value:0},sbShadowScreen:{value:new THREE.Vector2(1,1)},sbShadowOffset:{value:new THREE.Vector2()}});
 Object.assign(WOCC_U,{flagFillTex:{value:FLAG_FILL.tex},flagFillEnabled:{value:0},flagFillMin:{value:new THREE.Vector3()},flagFillStep:{value:new THREE.Vector3(1,1,1)},flagFillSize:{value:new THREE.Vector3(1,1,1)}});
 function flagSolidAngle(a,b,d){return Math.atan2(a*b,d*Math.sqrt(d*d+a*a+b*b));}
 // Approximate the cosine integral across a finite angular aperture. A large
@@ -6713,6 +6787,7 @@ function bakeLightVisibility(s,g,blockers,ceilings) {
   return data;
 }
 function bakeSurfaceVisibility(s,g,blockers,ceilings) {
+  if(s.objectBlockers) blockers=blockers.concat(s.objectBlockers);
   if(!s.samples)return bakeLightVisibility(s,g,blockers,ceilings);
   const sum=new Uint16Array(g.nx*g.ny*g.nz);
   for(const [x,y,z] of s.samples){
@@ -6726,7 +6801,7 @@ function packLightVisibility(slots,grid,blockerKey) {
   const atlas=new Uint8Array(width*height*depth).fill(255);WOCC.origins.fill(-1);
   const gridKey=JSON.stringify(grid);
   slots.forEach((s,index)=>{
-    const key=blockerKey+'|'+gridKey+'|'+[s.x,s.y,s.z,s.reach].join(',')+'|'+JSON.stringify(s.samples||null),u=s.l.userData;
+    const key=blockerKey+'|'+gridKey+'|'+[s.x,s.y,s.z,s.reach].join(',')+'|'+JSON.stringify(s.samples||null)+'|'+JSON.stringify(s.objectBlockers||null),u=s.l.userData;
     if(u.visibilityKey!==key){u.visibility=bakeSurfaceVisibility(s,grid,WOCC.blockers,ceil);u.visibilityKey=key;}
     const tx=index%cols*nx,tz=Math.floor(index/cols)%rows*nz,ty=Math.floor(index/(cols*rows))*ny;
     WOCC.origins.set([tx/width,tz/height,ty/depth,s.l.userData.surfaceBounce?1:0],s.slot*4);
@@ -6739,6 +6814,13 @@ function packLightVisibility(slots,grid,blockerKey) {
 function t3softSync(sc,directOnly=false) {
   if (!sc) return; const ls = []; sc.traverseVisible(l => { if (l.isLight) ls.push(l); });
   ls.sort((a, b) => (b.castShadow ? 2 : 0) - (a.castShadow ? 2 : 0) + (b.map ? 1 : 0) - (a.map ? 1 : 0));
+  WINDOW_SHADOW_SLOTS.fill(-1);
+  WINDOW_RECT_SLOTS.fill(-1);
+  PCSS_SPOTS.fill(0);
+  const rects=ls.filter(l=>l.isRectAreaLight),spots=ls.filter(l=>l.isSpotLight);
+  let windowSlot=0;
+  spots.forEach((l,i)=>{if(i<32&&l.userData.windowShadow){const j=rects.findIndex(r=>r.userData.windowArea&&r.userData.oid===l.userData.windowShadow);if(j>=0&&j<16&&windowSlot<4){WINDOW_SHADOW_SLOTS[i]=windowSlot;WINDOW_RECT_SLOTS[j]=windowSlot++;}}});
+  spots.forEach((l,i)=>{if(i>=32||!l.castShadow)return;const [w,h]=l.userData.pcss||[0,0],tan=Math.tan(l.angle*l.shadow.focus);PCSS_SPOTS.set([l.shadow.camera.near,l.distance||l.shadow.camera.far,w/(4*tan),h/(4*tan)],4*i);});
   let ip = 0, is = 0, ir = 0; WOCC.pt.fill(0); WOCC.sp.fill(0); WOCC.ra.fill(0); SURFACE_LOBES.fill(0); const slots = [], wp = new THREE.Vector3();
   ls.forEach(l => { const r = l.castShadow ? -1 : l.userData && l.userData.soft !== undefined ? l.userData.soft : (l.userData && l.userData.bounce ? 0.5 : 0.2); let slot = -1;
     if (l.isPointLight) { if (ip < 32) { WOCC.pt[ip] = r; slot = ip; } ip++; } else if (l.isSpotLight) { if (is < 32) { WOCC.sp[is] = r; slot = 32 + is; } is++; } else if (l.isRectAreaLight) { if (ir < 16) { WOCC.ra[ir] = r;const power=Math.max(l.color.r,l.color.g,l.color.b)*Math.max(0,l.intensity);WOCC.raReach[ir]=((l.width+l.height)/2+Math.sqrt(power*l.width*l.height/.004))**2;slot = 64 + ir; } ir++; }
@@ -6750,6 +6832,24 @@ function t3softSync(sc,directOnly=false) {
     return {...p,reflector:isReflector(o),ax:x-dx,az:z-dz,bx:x+dx,bz:z+dz,y0:y-dy,y1:y+dy};
   });
   const flags=panels.filter(p=>!p.reflector);
+  // Finite emitter visibility: conservative object silhouettes, sampled across
+  // the actual window/tube surface. A single atlas still serves the render.
+  const areaObjects=[];
+  for(const o of objs()){
+    if(o.type!=='hero'&&(o.type!=='prop'||isFlagPanel(o)||isStage(o)||['carpet','picture','cup','books'].includes(o.kind)))continue;
+    const hero=o.type==='hero',w=hero?.38:o.w,d=hero?.24:o.d,h=hero?(o.pose==='sit'?1.22:1.72):o.h;
+    if(!(w>0&&d>0&&h>.09))continue;
+    const base=stageElevation(o)+(o.type==='prop'&&ON_TABLE.includes(o.kind)&&!o.wall?supportTop(o):0),a=(o.rot||0)*RAD,c=Math.cos(a),sn=Math.sin(a);
+    // Shrink proxy slightly to avoid shading the visible object's own surface.
+    const points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z])=>[o.x+x*w*.43*c-z*d*.43*sn,o.y+x*w*.43*sn+z*d*.43*c]);
+    for(let i=0;i<4;i++){const p=points[i],q=points[(i+1)%4];areaObjects.push({ax:p[0],az:p[1],bx:q[0],bz:q[1],y0:base+.02,y1:base+h*.94});}
+  }
+  for(const s of slots)if(s.l.isRectAreaLight&&(s.l.userData.areaOcclusion||s.l.userData.windowArea)){
+    const q=s.l.getWorldQuaternion(new THREE.Quaternion()),right=V(1,0,0).applyQuaternion(q),up=V(0,1,0).applyQuaternion(q);
+    const nx=directOnly?2:3,ny=directOnly?2:3;s.samples=[];
+    for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)s.samples.push(V(s.x,s.y,s.z).addScaledVector(right,((i+.5)/nx-.5)*s.l.width).addScaledVector(up,((j+.5)/ny-.5)*s.l.height).toArray());
+    if(s.l.userData.areaOcclusion)s.objectBlockers=areaObjects;
+  }
   if(directOnly)WOCC_U.flagFillEnabled.value=0;else syncFlagFill(flags,sc.userData.lit===true);
   if(flags.length)for(const s of slots)if(s.l.isRectAreaLight&&s.l.userData.surfaceBounce){
     const q=s.l.getWorldQuaternion(new THREE.Quaternion()),right=V(1,0,0).applyQuaternion(q).multiplyScalar(s.l.width*.32),up=V(0,1,0).applyQuaternion(q).multiplyScalar(s.l.height*.32);
@@ -6757,13 +6857,14 @@ function t3softSync(sc,directOnly=false) {
     for(const a of [-1,1])for(const b of [-1,1])s.samples.push(V(s.x,s.y,s.z).addScaledVector(right,a).addScaledVector(up,b).toArray());
   }
   const blockerKey = JSON.stringify(panels) + '|' + WOCC.ver + '|' + WALL_H + '|' + JSON.stringify(WOCC.C.slice(0,WOCC.nc));
-  const grid=visibilityGrid(slots,directOnly), key = blockerKey + '|' + JSON.stringify(grid) + '|' + slots.map(s => [s.slot, s.x,s.y,s.z,s.reach,!!s.l.userData.surfaceBounce,JSON.stringify(s.samples||null)].join(',')).join(';'); if (key === WOCC.key) return; WOCC.key = key;
+  const grid=visibilityGrid(slots,directOnly), key = blockerKey + '|' + JSON.stringify(grid) + '|' + slots.map(s => [s.slot, s.x,s.y,s.z,s.reach,!!s.l.userData.surfaceBounce,JSON.stringify(s.samples||null),JSON.stringify(s.objectBlockers||null)].join(',')).join(';'); if (key === WOCC.key) return; WOCC.key = key;
   WOCC.blockers = WOCC.list.concat(panels);
-  WOCC_U.wallCnt.value = WOCC.blockers.length ? 1 : 0;
-  if(WOCC.blockers.length||WOCC.nc)packLightVisibility(slots,grid,blockerKey);else WOCC.origins.fill(-1);
+  WOCC_U.wallCnt.value = WOCC.blockers.length||areaObjects.length&&slots.some(s=>s.objectBlockers) ? 1 : 0;
+  if(WOCC_U.wallCnt.value||WOCC.nc)packLightVisibility(slots,grid,blockerKey);else WOCC.origins.fill(-1);
 }
 (function () {
   const C = THREE.ShaderChunk; let a = C.lights_pars_begin, b = C.lights_fragment_begin, ok = true;
+  C.common='uniform float sbOrbitDraft;\n'+C.common;
   const rep = (str, from, to) => { if (str.indexOf(from) < 0) { ok = false; return str; } return str.replace(from, to); };
   a += `
 uniform highp sampler3D wallTex; uniform mat4 wallIV; uniform int wallCnt,ceilCnt;
@@ -6771,6 +6872,13 @@ uniform float wallSoftPt[32],wallSoftSp[32],wallSoftRa[16];
 uniform vec4 wallOrigin[80];
 uniform vec3 wallGridMin,wallGridStep,wallGridSize,wallAtlasSize;
 uniform float sbMotionLight,areaReachSq[16];
+uniform float windowShadowSlots[32];
+uniform float windowRectSlots[16];
+uniform vec4 sbPcssSpots[32];
+uniform float sbShadowCapture,sbShadowCached;
+uniform highp sampler2DArray sbShadowHistory;
+uniform float sbShadowDepthLayer;
+uniform vec2 sbShadowScreen,sbShadowOffset;
 uniform vec4 surfaceLobes[16];
 uniform highp sampler3D flagFillTex;
 uniform float flagFillEnabled;
@@ -6793,8 +6901,26 @@ float flagFillVis(const in vec3 p,const in vec3 normal) {
 }
 `;
   b = rep(b, 'vec3 geometryPosition = - vViewPosition;', `vec3 geometryPosition = - vViewPosition;
+    float sbSpotVisibility=1.;
+    // There is only one depth map per window, and at most four window maps.
+    // A fixed vec4 avoids large dynamically indexed local arrays in D3D11.
+    vec4 sbWindowVis=vec4(1.);
     vec3 sbWorldP=(wallIV*vec4(geometryPosition,1.)).xyz;
     vec3 sbWorldNormal=normalize((wallIV*vec4(nonPerturbedNormal,0.)).xyz);
+    if(sbShadowCapture>.5){
+      vec3 n=sbWorldNormal/(abs(sbWorldNormal.x)+abs(sbWorldNormal.y)+abs(sbWorldNormal.z));
+      vec2 oct=n.z>=0.?n.xy:(1.-abs(n.yx))*mix(vec2(-1.),vec2(1.),step(vec2(0.),n.xy));
+      vec2 encoded=floor((oct*.5+.5)*255.+.5);
+      float flags=step(.5,sbPlanarReceiver)+2.*step(.01,sbReceiverBias)+8.*step(1.5,sbPlanarReceiver);
+      #ifdef USE_SHADOWMAP
+        flags+=receiveShadow?4.:0.;
+      #endif
+      gl_FragColor=vec4(sbWorldP,1.+encoded.x+encoded.y*256.+flags*65536.);return;
+    }
+    vec2 sbScreenUV=(gl_FragCoord.xy-sbShadowOffset)/sbShadowScreen;
+    float sbCachedDepth=-1.;
+    if(sbShadowCached>.5)sbCachedDepth=1024.*unpackRGBAToDepth(texture(sbShadowHistory,vec3(sbScreenUV,sbShadowDepthLayer)));
+    bool sbCachedReceiver=sbShadowCached>.5&&abs(sbCachedDepth-distance(sbWorldP,cameraPosition))<.005;
     vec2 sbWorldN=sbWorldNormal.xz;
     float sbLenN=length(sbWorldN);sbWorldN=sbLenN>.8?sbWorldN/sbLenN:vec2(0.);
     vec3 sbCell=(sbWorldP-wallGridMin)/wallGridStep;
@@ -6804,6 +6930,17 @@ float flagFillVis(const in vec3 p,const in vec3 normal) {
     float sbFlagVisibility=flagFillEnabled>.5?flagFillVis(sbWorldP,sbWorldNormal):1.;`);
   b = rep(b, 'getPointLightInfo( pointLight, geometryPosition, directLight );', 'getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\tif ( wallSoftPt[ UNROLLED_LOOP_INDEX < 32 ? UNROLLED_LOOP_INDEX : 31 ] >= 0.0 && sbGridInside && wallCnt + ceilCnt > 0 && directLight.visible && dot( directLight.color, vec3( 1.0 ) ) > 0.002 ) directLight.color *= wallVis(sbWallUV,UNROLLED_LOOP_INDEX<32?wallOrigin[UNROLLED_LOOP_INDEX<32?UNROLLED_LOOP_INDEX:31]:vec4(-1.),sbFlagVisibility);');
   b = rep(b, 'getSpotLightInfo( spotLight, geometryPosition, directLight );', 'getSpotLightInfo( spotLight, geometryPosition, directLight );\n\t\tif ( wallSoftSp[ UNROLLED_LOOP_INDEX < 32 ? UNROLLED_LOOP_INDEX : 31 ] >= 0.0 && sbGridInside && wallCnt + ceilCnt > 0 && directLight.visible && dot( directLight.color, vec3( 1.0 ) ) > 0.002 ) directLight.color *= wallVis(sbWallUV,UNROLLED_LOOP_INDEX<32?wallOrigin[32+(UNROLLED_LOOP_INDEX<32?UNROLLED_LOOP_INDEX:31)]:vec4(-1.),sbFlagVisibility);');
+  b = rep(b, 'spotLightShadow = spotLightShadows[ i ];', `spotLightShadow = spotLightShadows[ i ];
+    sbSpotVisibility=1.;
+    { int sbWindowIndex = UNROLLED_LOOP_INDEX<32?int(windowShadowSlots[UNROLLED_LOOP_INDEX<32?UNROLLED_LOOP_INDEX:31]):-1;
+    if(receiveShadow&&(sbWindowIndex>=0||directLight.visible)){
+      if(sbCachedReceiver&&UNROLLED_LOOP_INDEX<32){
+        vec4 cached=texture(sbShadowHistory,vec3(sbScreenUV,float(UNROLLED_LOOP_INDEX/4)));
+        sbSpotVisibility=dot(cached,vec4(equal(ivec4(UNROLLED_LOOP_INDEX-4*(UNROLLED_LOOP_INDEX/4)),ivec4(0,1,2,3))));
+      }else sbSpotVisibility=sbPcssShadow(spotShadowMap[i],spotLightShadow.shadowMapSize,spotLightShadow.shadowIntensity,spotLightShadow.shadowBias,spotLightShadow.shadowRadius,vSpotLightCoord[i],sbPcssSpots[UNROLLED_LOOP_INDEX<32?UNROLLED_LOOP_INDEX:31]);
+      if(sbWindowIndex>=0)sbWindowVis+=(sbSpotVisibility-1.)*vec4(equal(ivec4(sbWindowIndex),ivec4(0,1,2,3)));
+    } }`);
+  b = rep(b, 'getShadow( spotShadowMap[ i ], spotLightShadow.shadowMapSize, spotLightShadow.shadowIntensity, spotLightShadow.shadowBias, spotLightShadow.shadowRadius, vSpotLightCoord[ i ] )', 'sbSpotVisibility');
   b = rep(b, 'rectAreaLight = rectAreaLights[ i ];\n\t\tRE_Direct_RectArea( rectAreaLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', `rectAreaLight=rectAreaLights[i];
     {
       vec3 sbDelta=rectAreaLight.position-geometryPosition;
@@ -6811,10 +6948,19 @@ float flagFillVis(const in vec3 p,const in vec3 normal) {
       float sbColor=max(rectAreaLight.color.r,max(rectAreaLight.color.g,rectAreaLight.color.b));
       // The back of a one-sided rectangle contributes exactly zero; reject before wall lookup and LTC.
       bool sbUseful=sbColor>0.000001&&dot(sbCross,sbDelta)>=0.;
+      // Exact hemisphere rejection: every corner lies behind the receiving
+      // surface, so this area emitter contributes neither diffuse nor specular.
+      float sbFacing=dot(geometryNormal,sbDelta)+abs(dot(geometryNormal,rectAreaLight.halfWidth))+abs(dot(geometryNormal,rectAreaLight.halfHeight));
+      #ifdef USE_CLEARCOAT
+        sbFacing=max(sbFacing,dot(geometryClearcoatNormal,sbDelta)+abs(dot(geometryClearcoatNormal,rectAreaLight.halfWidth))+abs(dot(geometryClearcoatNormal,rectAreaLight.halfHeight)));
+      #endif
+      sbUseful=sbUseful&&sbFacing>0.;
       if(sbUseful&&sbMotionLight>.5){
         sbUseful=material.roughness<.3||UNROLLED_LOOP_INDEX>=16||dot(sbDelta,sbDelta)<areaReachSq[UNROLLED_LOOP_INDEX<16?UNROLLED_LOOP_INDEX:15];
       }
       if(sbUseful){
+        float sbWindowSlot=UNROLLED_LOOP_INDEX<16?windowRectSlots[UNROLLED_LOOP_INDEX<16?UNROLLED_LOOP_INDEX:15]:-1.;
+        if(sbWindowSlot>=0.)rectAreaLight.color*=dot(sbWindowVis,vec4(equal(vec4(sbWindowSlot),vec4(0.,1.,2.,3.))));
         if(sbGridInside&&wallCnt+ceilCnt>0)rectAreaLight.color*=wallVis(sbWallUV,UNROLLED_LOOP_INDEX<16?wallOrigin[64+(UNROLLED_LOOP_INDEX<16?UNROLLED_LOOP_INDEX:15)]:vec4(-1.),sbFlagVisibility);
         vec4 sbLobe=UNROLLED_LOOP_INDEX<16?surfaceLobes[UNROLLED_LOOP_INDEX<16?UNROLLED_LOOP_INDEX:15]:vec4(0.);
         if(sbLobe.w>0.){
@@ -6822,10 +6968,39 @@ float flagFillVis(const in vec3 p,const in vec3 normal) {
           float sbGloss=pow(max(0.,dot(sbOutgoing,sbLobe.xyz)),6.);
           rectAreaLight.color*=mix(1.,4.*sbGloss,sbLobe.w);
         }
-        if(max(rectAreaLight.color.r,max(rectAreaLight.color.g,rectAreaLight.color.b))>0.000001)RE_Direct_RectArea(rectAreaLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+        if(max(rectAreaLight.color.r,max(rectAreaLight.color.g,rectAreaLight.color.b))>0.000001){
+          // One shared LTC specular path. Duplicating it in both branches
+          // multiplied driver compilation work for every area light/material.
+          {
+            vec3 corners[4];corners[0]=rectAreaLight.position+rectAreaLight.halfWidth-rectAreaLight.halfHeight;
+            corners[1]=rectAreaLight.position-rectAreaLight.halfWidth-rectAreaLight.halfHeight;
+            corners[2]=rectAreaLight.position-rectAreaLight.halfWidth+rectAreaLight.halfHeight;
+            corners[3]=rectAreaLight.position+rectAreaLight.halfWidth+rectAreaLight.halfHeight;
+            float diffuse;
+            if(sbOrbitDraft>.5&&UNROLLED_LOOP_INDEX<16&&wallOrigin[64+(UNROLLED_LOOP_INDEX<16?UNROLLED_LOOP_INDEX:15)].w>.5){
+              float d2=max(.0001,dot(sbDelta,sbDelta));vec3 direction=sbDelta*inversesqrt(d2);
+              float area=4.*length(rectAreaLight.halfWidth)*length(rectAreaLight.halfHeight);
+              float omega=min(6.2831853,area*max(0.,dot(normalize(sbCross),direction))/(d2+area*.25));
+              diffuse=omega*max(0.,dot(geometryNormal,direction))*.318309886;
+            }else{
+              diffuse=LTC_Evaluate(geometryNormal,geometryViewDir,geometryPosition,mat3(1.),corners).r;
+            }
+            reflectedLight.directDiffuse+=rectAreaLight.color*material.diffuseColor*diffuse;
+            vec2 ltcUV=LTC_Uv(geometryNormal,geometryViewDir,material.roughness);
+            vec4 ltc1=texture2D(ltc_1,ltcUV),ltc2=texture2D(ltc_2,ltcUV);
+            mat3 inverseLtc=mat3(vec3(ltc1.x,0.,ltc1.y),vec3(0.,1.,0.),vec3(ltc1.z,0.,ltc1.w));
+            vec3 fresnel=material.specularColor*ltc2.x+(vec3(1.)-material.specularColor)*ltc2.y;
+            reflectedLight.directSpecular+=rectAreaLight.color*fresnel*LTC_Evaluate(geometryNormal,geometryViewDir,geometryPosition,inverseLtc,corners);
+          }
+        }
       }
     }`);
   if (!ok) { console.error('Setboard: не удалось встроить проверку стен в шейдер света'); return; }
+  // Area lights use ordinary uniform arrays, not sampler arrays. Keep one
+  // loop body instead of cloning the complete LTC evaluator for every lamp.
+  // Shadow-map loops still need Three's unrolling for sampler indexing.
+  b=b.replace(/#pragma unroll_loop_start\s+for \( int i = 0; i < NUM_RECT_AREA_LIGHTS; i \+\+ \) \{([\s\S]*?)#pragma unroll_loop_end/,
+    (_,body)=>'for ( int i = 0; i < NUM_RECT_AREA_LIGHTS; i ++ ) {'+body.replaceAll('UNROLLED_LOOP_INDEX','i'));
   C.lights_pars_begin = a; C.lights_fragment_begin = b;
   C.lights_fragment_end += `
     if(flagFillEnabled>.5){
@@ -6848,17 +7023,150 @@ float flagFillVis(const in vec3 p,const in vec3 normal) {
   // Один компактный шейдер на оба этапа. Число пар меняется uniform-ом,
   // поэтому для уточнения теней не требуется новая компиляция.
   const pairs = [[1, .154], [-.294, -.994], [-.097, .567], [.908, .819], [-1, .697], [.482, .426], [-.610, .274], [.481, -1]];
-  C.shadowmap_pars_fragment = 'uniform float sbMotionShadow; uniform int sbShadowPairs;\n'+source.slice(0, start) + `#if defined( SHADOWMAP_TYPE_PCF )
-    vec2 sbRadius = vec2(1.0) / shadowMapSize * shadowRadius;
+  C.shadowmap_pars_fragment = 'uniform float sbMotionShadow; uniform int sbShadowPairs; uniform float sbReceiverBias; uniform float sbPlanarReceiver; uniform float sbShadowPhase;\n'+source.slice(0, start) + `#if defined( SHADOWMAP_TYPE_PCF )
+    // A negative radius opts into receiver-plane correction for wide China balls.
+    vec2 sbRadius = vec2(1.0) / shadowMapSize * abs(shadowRadius);
+    vec2 sbDepthSlope = vec2(0.0);
+    if(shadowRadius < 0.0){
+      vec3 dx = dFdx(shadowCoord.xyz), dy = dFdy(shadowCoord.xyz);
+      float det = dx.x * dy.y - dx.y * dy.x;
+      if(abs(det) > 1e-12) sbDepthSlope = vec2(dx.z * dy.y - dx.y * dy.z, dx.x * dy.z - dx.z * dy.x) / det;
+    }
     vec2 sbOffsets[8]=vec2[8](${pairs.map(([x,y])=>`vec2(${x.toFixed(3)},${y.toFixed(3)})`).join(',')});
     int sbCount=sbMotionShadow>.5?min(sbShadowPairs,4):sbShadowPairs;
     float sbSum=texture2DCompare(shadowMap,shadowCoord.xy,shadowCoord.z);
     for(int sbIndex=0;sbIndex<sbCount;sbIndex++){
       vec2 offset=sbRadius*sbOffsets[sbIndex];
-      sbSum+=texture2DCompare(shadowMap,shadowCoord.xy+offset,shadowCoord.z)+texture2DCompare(shadowMap,shadowCoord.xy-offset,shadowCoord.z);
+      float sbDepthOffset = dot(sbDepthSlope, offset);
+      if(shadowRadius < 0.0){
+        vec2 uvA=shadowCoord.xy+offset,uvB=shadowCoord.xy-offset;
+        bool insideA=all(greaterThanEqual(uvA,vec2(0.0)))&&all(lessThanEqual(uvA,vec2(1.0)));
+        bool insideB=all(greaterThanEqual(uvB,vec2(0.0)))&&all(lessThanEqual(uvB,vec2(1.0)));
+        // Conservative slope bias avoids self-shadowing across steep receivers
+        // and depth discontinuities without projecting a shifted silhouette.
+        float zA=shadowCoord.z-abs(sbDepthOffset),zB=zA;
+        sbSum+=(insideA&&zA>0.0&&zA<1.0)?texture2DCompare(shadowMap,uvA,zA):1.0;
+        sbSum+=(insideB&&zB>0.0&&zB<1.0)?texture2DCompare(shadowMap,uvB,zB):1.0;
+      }else sbSum+=texture2DCompare(shadowMap,shadowCoord.xy+offset,shadowCoord.z)+texture2DCompare(shadowMap,shadowCoord.xy-offset,shadowCoord.z);
     }
     shadow=sbSum/float(1+2*sbCount);
     ` + source.slice(end);
+  C.shadowmap_pars_fragment += `
+#if defined(USE_SHADOWMAP)
+float sbLinearShadowDepth(float z,vec2 nf){return nf.x*nf.y/max(.0001,nf.y-z*(nf.y-nf.x));}
+float sbPcssShadow(sampler2D map,vec2 mapSize,float intensity,float bias,float radius,vec4 coord,vec4 pcss){
+ #if defined(SHADOWMAP_TYPE_PCF)
+  bool finiteSource=pcss.z>0.||pcss.w>0.;
+  if(coord.w<=0.)return 1.;vec3 q=coord.xyz/coord.w;
+  if(any(lessThan(q,vec3(0.)))||any(greaterThan(q,vec3(1.))))return 1.;
+  vec2 texel=1./mapSize;
+  float receiver=pcss.x>0.?sbLinearShadowDepth(q.z,pcss.xy):0.;
+  // A fixed depth bias grows quadratically in world space with distance.
+  // Limit separation to 1.5 mm so thin objects retain contact with a table.
+  if(pcss.x>0.)bias=max(bias,-pcss.x*pcss.y/max(.0001,pcss.y-pcss.x)*sbReceiverBias/max(.0001,receiver*receiver));
+  // Tiny camera cards only need a single depth comparison, not PCSS.
+  if(sbShadowPairs==0)return mix(1.,texture2DCompare(map,q.xy,q.z+bias),intensity);
+  vec3 dx=dFdx(q),dy=dFdy(q);float det=dx.x*dy.y-dx.y*dy.x;
+  // A PCSS footprint can cross many triangles on a curved/skinned receiver.
+  // Extrapolating one triangle's depth across it creates faceted light leaks.
+  // Use plane correction only for explicit flat receivers and local PCF.
+  vec2 receiverSlope=abs(det)>1e-12?vec2(dx.z*dy.y-dx.y*dy.z,dx.x*dy.z-dx.z*dy.x)/det:vec2(0.);
+  vec2 slope=(!finiteSource||sbPlanarReceiver>.5)?receiverSlope:vec2(0.);
+  // The rasterized depth represents a texel footprint, not an exact point.
+  // On a sloping receiver its own depth can be several millimetres nearer
+  // than the projected sample. A fixed 4 mm test poisoned the harmonic
+  // blocker estimate, making a distant head shadow look like a contact shadow.
+  // Use this uncertainty only for blocker search: never push the visible
+  // shadow away from the receiver. Curved receivers retain local correction
+  // only; extrapolating their plane across the search disk causes faceting.
+  float footprintDepth=dot(abs(receiverSlope),texel)*.75;
+  float footprintGap=receiver-sbLinearShadowDepth(max(0.,q.z-footprintDepth),pcss.xy);
+  // Floor/stage decks do not cast shadows: their nearby blockers really are
+  // shoes, furniture or carpet, so retain the original contact-scale test.
+  float blockerTolerance=sbPlanarReceiver>1.5?.004:max(max(.004,sbReceiverBias),min(sbPlanarReceiver>.5?.12:.03,footprintGap));
+  // Keep nearby fragments coherent: per-texel random rotation makes walls grainy.
+  float phi=0.85+0.55*sin(q.x*17.+q.y*11.)+sbShadowPhase;
+  vec2 initialDir=vec2(cos(phi),sin(phi));
+  vec2 search=clamp(pcss.zw*2.5/max(receiver,.25),texel*3.,texel*112.);
+  float sum=0.,count=0.,localWeight=0.,inverseGap=0.;
+  // Analytic spiral recurrence: identical final sample coordinates without
+  // dynamically indexing a 48-element local array in every inlined light.
+  bool draft=sbMotionShadow>.5||sbShadowPairs<4;
+  int searchCount=finiteSource?(sbOrbitDraft>.5?4:draft?8:sbShadowPairs<8?12:16):0;
+  float stride=48./float(max(1,searchCount)),turn=2.39996323*stride;
+  vec2 direction=initialDir;
+  mat2 rotationStep=mat2(cos(turn),sin(turn),-sin(turn),cos(turn));
+  for(int i=0;i<searchCount;i++){
+    // Spend the same search budget near the projected ray as well as across
+    // the broad emitter. Uniform-area search missed nearby shins entirely.
+    float ring=(float(i)*stride+.5)/48.;
+    vec2 off=direction*(sbPlanarReceiver>.5?ring:sqrt(ring))*search,uv=q.xy+off;
+    direction=rotationStep*direction;
+    if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))continue;
+    if(finiteSource&&sbPlanarReceiver>.5){uv=(floor(uv*mapSize)+.5)*texel;off=uv-q.xy;}
+    float z=unpackRGBAToDepth(texture2D(map,uv));
+    float probe=q.z+bias+(finiteSource?dot(slope,off):-abs(dot(slope,off)));
+    if(z<probe){
+      float depth=sbLinearShadowDepth(z,pcss.xy);
+      float gap=sbLinearShadowDepth(probe,pcss.xy)-depth;
+      // Reject the receiver's own raster/normal-bias error instead of
+      // averaging floor samples in as near-contact blockers.
+      if(gap>blockerTolerance){
+        sum+=sbPlanarReceiver>.5?receiver-gap:depth;count+=1.;
+        float weight=1./(.04+dot(off/search,off/search));
+        localWeight+=weight;inverseGap+=weight/max(.012,gap);
+      }
+    }
+  }
+  // Rotate the sub-texel centre together with the temporal disk so contact
+  // hardening cannot expose the same nearest-depth texel edge in all samples.
+  vec2 centerUv=(finiteSource&&sbPlanarReceiver>.5)?(floor((q.xy+initialDir*texel*.48)*mapSize)+.5)*texel:q.xy;
+  float centerProbe=q.z+bias+(finiteSource?dot(slope,centerUv-q.xy):0.);
+  float center=unpackRGBAToDepth(texture2D(map,centerUv));
+  float centerGap=finiteSource?max(0.,sbLinearShadowDepth(centerProbe,pcss.xy)-sbLinearShadowDepth(center,pcss.xy)):0.;
+  vec2 penumbra=texel*abs(radius)*1.1;
+  bool sparseBlocker=false;
+  if(finiteSource){
+    if(center<centerProbe){
+      float depth=sbLinearShadowDepth(center,pcss.xy),gap=sbLinearShadowDepth(centerProbe,pcss.xy)-depth;
+      if(gap>blockerTolerance){sum+=sbPlanarReceiver>.5?receiver-gap:depth;count+=1.;localWeight+=25.;inverseGap+=25./max(.012,gap);}
+    }
+    // A thin tripod leg can fall between all blocker-search taps. Returning
+    // fully lit there clipped the penumbra to a hard silhouette. On flat
+    // receivers keep a bounded visibility filter even when search misses.
+    sparseBlocker=count==0.;
+    // A real contact may be closer than the search tolerance. Keep the
+    // centre comparison and a narrow contact filter rather than replacing
+    // it with the broad fallback used for missed distant silhouettes.
+    bool contactBlocker=sparseBlocker&&center<centerProbe;
+    if(sparseBlocker&&!contactBlocker&&sbPlanarReceiver<.5)return 1.;
+    float blocker=max(pcss.x,sparseBlocker?(contactBlocker?receiver-centerGap:receiver*.7):sum/count);
+    // For a planar receiver follow the local piece of the silhouette: ankle,
+    // calf, then torso. Averaging their depths made the ankle's cast shadow as
+    // broad and pale as the torso's. There is no shoe-only distance cutoff.
+    // A weighted harmonic mean favours nearby blockers without switching
+    // abruptly between unrelated depths at shadow-map texel boundaries.
+    if(sbPlanarReceiver>.5&&localWeight>0.)blocker=max(pcss.x,receiver-localWeight/inverseGap);
+    penumbra=clamp(pcss.zw*max(0.,receiver-blocker)/max(.001,blocker*receiver)*1.35,texel*.75,texel*96.);
+  }
+  // Rotated stratified disk: avoid a few repeated full silhouettes.
+  int taps=finiteSource?(sbOrbitDraft>.5?8:draft||sparseBlocker?16:sbShadowPairs<8?24:48):2*(sbMotionShadow>.5?min(sbShadowPairs,4):sbShadowPairs);
+  stride=48./float(taps);turn=2.39996323*stride;direction=initialDir;
+  rotationStep=mat2(cos(turn),sin(turn),-sin(turn),cos(turn));
+  float vis=step(centerProbe,center);
+  for(int i=0;i<taps;i++){vec2 off=direction*sqrt((float(i)*stride+.5)/48.)*penumbra,uv=q.xy+off;
+    direction=rotationStep*direction;
+    if(finiteSource&&sbPlanarReceiver>.5){uv=(floor(uv*mapSize)+.5)*texel;off=uv-q.xy;}
+    float z=q.z+bias+(finiteSource?dot(slope,off):-abs(dot(slope,off)));
+    vis+=(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))||z<0.)?1.:texture2DCompare(map,uv,z);
+  }
+  return mix(1.,vis/float(1+taps),intensity);
+ #else
+  return getShadow(map,mapSize,intensity,bias,radius,coord);
+ #endif
+}
+#endif
+`;
 })();
 // размер светящей поверхности (м) → мягкость тени
 const EMIT = { p_desk: 0.25, p_torch: 0.45, p_floor: 0.4, p_small: 0.15, softbox: 0.9, mat: 0.6, kino: 1.2, reflector: 1.0, china: 0.6, panel: 0.5, astera: 0.35, practical: 0.35, pot: 0.4, fresnel: 0.15, spot: 0.05, sun: 0.02 };
@@ -6961,6 +7269,7 @@ function floorMat(o) {
 }
 function floorShadowCompile(shader) {
   THREE.Material.prototype.onBeforeCompile.call(this, shader);
+  shader.uniforms.sbPlanarReceiver={value:2}; // planar, non-casting floor/deck
   // Пол не отбрасывает тень. Меньшее смещение возвращает контакт с подошвами и ножками мебели.
   const chunks = THREE.ShaderChunk;
   const vertex = chunks.shadowmap_vertex.replace(/((?:directional|point|spot)LightShadows\[ i \]\.shadowNormalBias)/g, 'min( $1, 0.005 )');
@@ -7173,6 +7482,10 @@ function wallUV(me, tc, yc, sx, sy) {
   }
   U.needsUpdate = true;
 }
+function wallShadowCompile(shader){
+  THREE.Material.prototype.onBeforeCompile.call(this,shader);
+  shader.uniforms.sbPlanarReceiver={value:1};
+}
 function buildWalls(sc) {
   WOCC.list = []; WOCC.ver++; WOCC_U.ceilY.value = WALL_H;   /* куски стен для карты света; карта пересчитывается в t3softSync */
   const ops = objs().filter(o => o.type === 'window' || o.type === 'door');
@@ -7187,6 +7500,7 @@ function buildWalls(sc) {
       c1 = tch(w.x1, w.y1, sg.ux, sg.uy), c2 = tch(w.x2, w.y2, sg.ux, sg.uy);
     const mxw = (w.x1 + w.x2) / 2, myw = (w.y1 + w.y2) / 2, part = inRoom(mxw + sg.nx * 0.15, myw + sg.ny * 0.15) && inRoom(mxw - sg.nx * 0.15, myw - sg.ny * 0.15);   /* перегородка: с обеих сторон внутри помещений */
     const wm = wallMat(w), WF = WALL_FIN[wallFin(w)], H = wallH(w);
+    wm.onBeforeCompile=wallShadowCompile;
     const P = (t) => [w.x1 + sg.ux * t, w.y1 + sg.uy * t];
     const iv = [];
     ops.forEach(op => {
@@ -7204,6 +7518,24 @@ function buildWalls(sc) {
       const len = Math.hypot(bx - ax, by - ay), mx = (ax + bx) / 2, mz = (ay + by) / 2;
       WOCC.list.push({ ax, az: ay, bx, bz: by, y0: y0 - 0.001, y1: y1 + 0.001 });
       const me = mbox(sc, len, y1 - y0, WALL_T, wm, mx, (y0 + y1) / 2, mz);
+      // Keep only exposed jambs at internal cuts. Full-height box end caps at
+      // the window edges used to shadow the continuous lintel above them.
+      const geo=me.geometry.clone(),pos=geo.attributes.position,indices=Array.from(geo.index.array),keep=[];
+      for(let face=0;face<6;face++){
+        if(face<2){
+          const edge=face===0?t1:t0,probe=edge+(face===0?.001:-.001);
+          if(edge>.001&&edge<sg.len-.001){
+            const opening=iv.find(([a,b])=>probe>a&&probe<b);
+            const bottom=opening?(opening[2]==='window'&&!opening[3].floor?WIN_SILL:0):0;
+            const top=opening?(opening[2]==='window'?winTop(opening[3]):2.05):0;
+            const lo=Math.max(y0,bottom),hi=Math.min(y1,top);
+            if(hi-lo<.001)continue;
+            for(let j=face*4;j<face*4+4;j++)pos.setY(j,(pos.getY(j)>0?hi:lo)-(y0+y1)/2);
+          }
+        }
+        keep.push(...indices.slice(face*6,face*6+6));
+      }
+      geo.setIndex(keep);geo.clearGroups();pos.needsUpdate=true;me.geometry=geo;me.userData.shared=false;
       me.rotation.y = -Math.atan2(sg.uy, sg.ux); wallUV(me, t0 + e0 + len / 2, (y0 + y1) / 2, WF.sx, WF.sy);
       const [nx, nz] = outward(mx, mz, sg.nx, sg.ny); let stub = null;
       if (y0 === 0) {
@@ -7429,7 +7761,7 @@ const windowViewGlass = new THREE.ShaderMaterial({
       #include <colorspace_fragment>
     }`
 });
-function buildOpening(sc, o, lit) {
+function buildOpening(sc, o, lit, shadowCount=0) {
   const sg = segOf(o); const ang = -Math.atan2(sg.uy, sg.ux); const cx = (o.x1 + o.x2) / 2, cy = (o.y1 + o.y2) / 2;
   const g = new THREE.Group(); g.position.set(cx, 0, cy); g.rotation.y = ang; sc.add(g); g.userData.id = o.id; T3.byId[o.id] = g;
   const [onx, onz] = outward(cx, cy, sg.nx, sg.ny); const side = (onx * sg.nx + onz * sg.ny) > 0 ? 1 : -1;
@@ -7468,10 +7800,24 @@ function buildOpening(sc, o, lit) {
       const skyColor = kelvin3(o.view === 'sunset' ? 3600 : o.view === 'night' ? 8500 : 6500);
       if (!T3.rectInit) { THREE.RectAreaLightUniformsLib.init(); T3.rectInit = true; }
       const sky = new THREE.RectAreaLight(skyColor, 0.24 * skyPower / 100, sg.len, WH);
-      sky.position.set(cx - onx * 0.12, sill + WH / 2, cy - onz * 0.12);
-      sky.lookAt(cx - onx, sky.position.y, cy - onz);
+      const planZ = (o.y1 + o.y2) / 2;
+      sky.position.set(cx - onx * 0.12, sill + WH / 2, planZ - onz * 0.12);
+      sky.lookAt(cx - onx, sky.position.y, planZ - onz);
       sky.userData.oid = o.id;
+      sky.userData.windowArea = true;
       sc.add(sky);
+      // Shadow-only samples preserve the continuous rectangular illumination.
+      const count=shadowCount, right=V(sg.ux,0,sg.uy);
+      for(let i=0;i<count;i++){
+        const u=count===1?0:((i+.5)/count-.5)*.86;
+        const v=count===1?0:count===2?(i===0?-.22:.22):[.22,-.25,.12][i];
+        const sample=new THREE.SpotLight(0xffffff,0,30,84*RAD,1,2);
+        sample.position.copy(sky.position).addScaledVector(right,u*sg.len).add(V(0,v*WH,0));
+        sample.target.position.copy(sample.position).add(V(-onx*3,0,-onz*3));
+        sample.castShadow=true;sample.shadow.mapSize.set(1024,1024);sample.shadow.camera.near=.08;
+        sample.shadow.radius=-Math.max(3,Math.min(9,Math.sqrt(sg.len*WH)*2.4));sample.shadow.bias=-.0009;sample.shadow.normalBias=.015;
+        setPcss(sample,sg.len,WH);sample.userData.windowShadow=o.id;sample.userData.oid=o.id;sc.add(sample.target,sample);
+      }
     }
   } else {
     const wood = mat('door|' + doorCol(o), doorCol(o), { roughness: 0.6 }), frame = wood;
@@ -7602,6 +7948,35 @@ function plantInstance(o, w, d, h) {
   return p;
 }
 // Herman Miller Aeron из officehome: исходная геометрия, палитры и сетчатые материалы Pellicle.
+const CHRISTMAS_TREE = { model: null, state: 'idle' };
+function christmasTreeLoad() {
+  if (CHRISTMAS_TREE.state !== 'idle' || !has3() || !THREE.GLTFLoader || !objs().some(o => o.type === 'prop' && o.kind === 'christmas_tree')) return;
+  CHRISTMAS_TREE.state = 'loading';
+  new THREE.GLTFLoader().load('models/christmas-tree.glb', gltf => {
+    const model = gltf.scene;
+    model.traverse(m => {
+      if (!m.isMesh) return;
+      m.castShadow = true; m.receiveShadow = true;
+      (Array.isArray(m.material) ? m.material : [m.material]).forEach(material => {
+        // Needles use cutout cards: blending sorts them behind the window backdrop.
+        if (!material?.transparent || !material.map) return;
+        material.transparent = false; material.opacity = 1; material.alphaTest = .4;
+        material.depthWrite = true; material.side = THREE.DoubleSide;
+        material.needsUpdate = true;
+      });
+    });
+    t3mergeStatic(model);
+    model.traverse(m => { if (m.isMesh) { m.userData.shared = true; m.userData.noMerge = true; } });
+    CHRISTMAS_TREE.model = model; CHRISTMAS_TREE.state = 'ready'; modelsChanged();
+  }, undefined, e => { CHRISTMAS_TREE.state = 'failed'; console.error('Christmas tree GLB', e); modelsChanged(); });
+}
+function christmasTreeInstance(w, d, h) {
+  const p = CHRISTMAS_TREE.model.clone(true); p.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(p), size = b.getSize(new THREE.Vector3()), center = b.getCenter(new THREE.Vector3());
+  const scale = V(w / Math.max(size.x, 1e-6), h / Math.max(size.y, 1e-6), d / Math.max(size.z, 1e-6));
+  const wrapper = new THREE.Group(); wrapper.scale.copy(scale); p.position.set(-center.x, -b.min.y, -center.z); wrapper.add(p);
+  return wrapper;
+}
 const CHAIR = { model: null, started: false, state: 'idle' };
 function chairLoad() {
   if (!objs().some(o => o.type === 'prop' && o.kind === 'ochair')) return;
@@ -7859,6 +8234,9 @@ function buildProp(g, o) {
     const back = new THREE.Group(); back.position.set(0, L + 0.12, -hd + 0.1); back.rotation.x = -0.1; g.add(back);   // спинка с наклоном
     const bh = top - L - 0.12; rbox(back, w - 0.01, bh, 0.17, fabric, 0, bh / 2, 0, 0.08);
     if (sofa) for (let i = 0; i < n; i++) rbox(back, cw - 0.02, bh * 0.55, 0.1, cushion, -hw + a + 0.01 + cw * (i + 0.5), bh * 0.5, 0.11, 0.05);   // спинные подушки дивана
+  } else if (k === 'christmas_tree') {
+    if (CHRISTMAS_TREE.model) g.add(christmasTreeInstance(w, d, h));
+    else { mcyl(g, 0, Math.min(hw,hd), h, mat('christmas-tree-placeholder','#245536'), 0, h/2, 0, 12); }
   } else if (k === 'plant' && PLANT.variants[plantKey(o)]) {
     const plant = plantInstance(o, w, d, h); if (plant) g.add(plant);
   } else if (k === 'plant') {   // запасной фикус на время загрузки или при ошибке GLB
@@ -8315,8 +8693,14 @@ const heroModelPending = o => {
 };
 const humansPending = () => objs().some(o => o.type === 'hero' && heroModelPending(o));
 const HERO_SKIN_REFLECTANCE = 0.75;
+// Match the visible skin brightness of both models under one shared softbox.
+// The female source texture needs a higher gain for the same lit-face level.
+const FEMALE_SKIN_CALIBRATION = 1.44 / 0.75;
 function heroShadowCompile(shader) {
   THREE.Material.prototype.onBeforeCompile.call(this, shader);
+  // Curved/skinned receivers need more self-shadow tolerance. This is local
+  // to their materials; floors/tables keep their millimetre contact bias.
+  shader.uniforms.sbReceiverBias={value:.015};
   // У широкого прожектора тексель карты покрывает больше поверхности. На шее и плечах
   // это даёт полосы самозатенения при скользящем свете. Поправка нужна только героям.
   const projectBias = `
@@ -8325,7 +8709,7 @@ function heroShadowCompile(shader) {
       vec3 x = vec3( projection[0].x, projection[1].x, projection[2].x );
       vec3 w = vec3( projection[0].w, projection[1].w, projection[2].w );
       float wide = 1.0 - smoothstep( 0.09, 0.5, length( x - 0.5 * w ) );
-      return bias + wide * min( 0.055, bias * 1.84 );
+      return max( bias, 0.008 ) + wide * 0.025;
     }`;
   const vertex = THREE.ShaderChunk.shadowmap_vertex.replace(
     'spotLightShadows[ i ].shadowNormalBias',
@@ -8442,16 +8826,18 @@ function sophiaCompile(shader) {
   heroShadowCompile.call(this, shader);
   shader.uniforms.sophiaMask = { value: HUMAN.f.mask };
   shader.uniforms.sophiaBlouse = { value: c3(this.userData.blouseColor) };
+  shader.uniforms.sophiaSkinBrightness = { value: HERO_SKIN_REFLECTANCE * FEMALE_SKIN_CALIBRATION };
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
       uniform sampler2D sophiaMask;
-      uniform vec3 sophiaBlouse;`)
+      uniform vec3 sophiaBlouse;
+      uniform float sophiaSkinBrightness;`)
     .replace('#include <map_fragment>', `#include <map_fragment>
       #ifdef USE_MAP
         vec2 regions = texture2D( sophiaMask, vMapUv ).rg;
         float cloth = smoothstep( 0.03, 0.78, regions.r );
         float shade = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
-        vec3 skin = diffuseColor.rgb * vec3( 0.58, 0.79, 0.98 );
+        vec3 skin = diffuseColor.rgb * vec3( 0.58, 0.79, 0.98 ) * sophiaSkinBrightness;
         diffuseColor.rgb = mix( diffuseColor.rgb, skin, regions.g );
         diffuseColor.rgb = mix( diffuseColor.rgb, min( vec3( 1.0 ), sophiaBlouse * ( shade / 0.68 ) ), cloth );
       #endif`);
@@ -8661,7 +9047,7 @@ function buildHumanModel(g, o) {
     const ok = legs.every(l => l.up && l.lo && l.ft);
     let shin = 0.44;
     if (ok) shin = legs.reduce((a, l) => a + wp(l.lo).distanceTo(wp(l.ft)), 0) / 2;
-    const st0 = heroSeat(o), HIPJ = st0 && SUPPORT_H[st0.kind] ? SUPPORT_H[st0.kind] + 0.06 : 0.53, ANKLE = sole + 0.006;   // тазобедренный сустав на ~6 см выше поверхности сиденья   // стопа ставится так, чтобы подошва стояла на полу
+    const st0 = heroSeat(o), HIPJ = st0 && SUPPORT_H[st0.kind] ? SUPPORT_H[st0.kind] + 0.06 : 0.53, ANKLE = sole + 0.002;   // тазобедренный сустав на ~6 см выше поверхности сиденья   // стопа ставится так, чтобы подошва стояла на полу
     const hjY0 = ok ? (wp(legs[0].up).y + wp(legs[1].up).y) / 2 : hp.y - 0.08 * H.scale;
     wrap.position.set(-hp.x, HIPJ - hjY0, -hp.z); wrap.updateMatrixWorld(true);
     const hipY = HIPJ - 0.03;
@@ -8718,13 +9104,13 @@ function buildHumanModel(g, o) {
       }
     });
     wrap.updateMatrixWorld(true);
-    alignFeet(c, H.seatBase ? V(0, 0, -1) : null); const low = wrap.position.y + myc(tk + '|sit|' + HIPJ.toFixed(3), () => skinnedMinY(wrap) - wrap.position.y); if (low < 0.004) wrap.position.y += 0.004 - low;   // подстраховка: ничего не уходит под пол
+    alignFeet(c, H.seatBase ? V(0, 0, -1) : null); const low = wrap.position.y + myc(tk + '|sit|' + HIPJ.toFixed(3), () => skinnedMinY(wrap) - wrap.position.y); if (low < 0.002) wrap.position.y += 0.002 - low;   // подстраховка: ничего не уходит под пол
     if (handSupports) {
       const mesh = c.getObjectByProperty('isSkinnedMesh', true);
       mesh.geometry = myc(tk + '|handNormals|' + HIPJ.toFixed(3), () => sophiaSeatedGeometry(mesh));
       mesh.material.onBeforeCompile = sophiaSeatedCompile;
     }
-  } else { wrap.position.set(-hp.x, -footY, -hp.z); wrap.updateMatrixWorld(true); alignFeet(c); wrap.position.y += 0.004 - (wrap.position.y + myc(tk + '|stand', () => skinnedMinY(wrap) - wrap.position.y)); }   // стоя: подошвы точно на полу
+  } else { wrap.position.set(-hp.x, -footY, -hp.z); wrap.updateMatrixWorld(true); alignFeet(c); wrap.position.y += 0.002 - (wrap.position.y + myc(tk + '|stand', () => skinnedMinY(wrap) - wrap.position.y)); }   // стоя: подошвы точно на полу
   g.meterHead = findBone(c, /head$/i);
   const HL = H === HUMAN.m ? HUMAN.mLod : null, tplL = HL && (sit && HL.sit ? HL.sit : HL.stand);
   if (tplL) {
@@ -8780,9 +9166,9 @@ function buildHero(g, o) {
     const hd = blob(g, 1, skin, hand.x, hand.y, hand.z, 0.024, 0.075, 0.045); hd.rotation.set(hrot[0], hrot[1], hrot[2]);
   });
 }
-function buildCamera(g, o) { buildUrsaCamera(g, o, buildPocket6KBody); }
+function buildCamera(g, o) { g.userData.cameraModel=cameraModelId(o);buildUrsaCamera(g,o,buildLibraryCameraBody); }
 function buildUrsaCamera(g, o, replacementBody) {
-  const axisHeight = cameraHeight(o), h = Math.max(0.45, axisHeight), ff = o.sensor === 'FF' ? 1.08 : 1;
+  const axisHeight = cameraHeight(o), h = Math.max(0.45, axisHeight);
   const body = mat('ursa-body', '#30363A', { roughness: 0.42, metalness: 0.68 });
   const edge = mat('ursa-edge', '#151A1D', { roughness: 0.5, metalness: 0.55 });
   const rubber = mat('ursa-rubber', '#111517', { roughness: 0.88 });
@@ -8808,9 +9194,9 @@ function buildUrsaCamera(g, o, replacementBody) {
   const head = new THREE.Group(); head.position.set(0, axisHeight, 0); head.rotation.x = tilt;
   if (portrait) head.rotateZ(Math.PI / 2);
   g.add(head);
-  const mountBottom=portrait?.087:.062, plateZ=.0015, plateBottom=mountBottom+.026;
+  const model=cameraModel(o),mountBottom=portrait?model.mountSide:model.mountBottom,plateZ=model.plateZ??.0015,plateBottom=mountBottom+.026;
   const plateDy=-plateBottom*Math.cos(tilt)-plateZ*Math.sin(tilt), plateDz=-plateBottom*Math.sin(tilt)+plateZ*Math.cos(tilt);
-  const BW = 0.145 * ff, BH = 0.15 * ff, BL = CAMERA_BODY_LENGTH, bz = replacementBody ? plateDz : CAMERA_BODY_Z, bf = bz - BL / 2;
+  const BW = 0.145, BH = 0.15, BL = CAMERA_BODY_LENGTH, bz = replacementBody ? plateDz : CAMERA_BODY_Z, bf = bz - BL / 2;
   if (replacementBody) replacementBody(head, o);
   else {
   rbox(head, BW, BH, BL, body, 0, 0, bz, 0.008);
@@ -8819,30 +9205,30 @@ function buildUrsaCamera(g, o, replacementBody) {
   rbox(head, 0.012, BH * 0.72, BL * 0.74, edge, BW / 2 + 0.003, -0.002, bz + 0.008, 0.003);
   rbox(head, 0.012, BH * 0.68, BL * 0.68, edge, -BW / 2 - 0.003, -0.005, bz + 0.006, 0.003);
   const backZ = bz + BL / 2, batteryZ = backZ + 0.023;
-  rbox(head, 0.088 * ff, 0.108 * ff, 0.046, edge, 0, -0.006, batteryZ, 0.007);
-  rbox(head, 0.074 * ff, 0.091 * ff, 0.004, rubber, 0, -0.006, batteryZ + 0.025, 0.004);
-  mrod(head, V(-0.032 * ff, 0.026, batteryZ + 0.029), V(0, -0.026, batteryZ + 0.029), 0.003, darkMetal, true);
-  mrod(head, V(0.032 * ff, 0.026, batteryZ + 0.029), V(0, -0.026, batteryZ + 0.029), 0.003, darkMetal, true);
-  rbox(head, 0.025, 0.008, 0.018, rubber, 0, 0.052 * ff, batteryZ - 0.006, 0.002);
+  rbox(head, 0.088, 0.108, 0.046, edge, 0, -0.006, batteryZ, 0.007);
+  rbox(head, 0.074, 0.091, 0.004, rubber, 0, -0.006, batteryZ + 0.025, 0.004);
+  mrod(head, V(-0.032, 0.026, batteryZ + 0.029), V(0, -0.026, batteryZ + 0.029), 0.003, darkMetal, true);
+  mrod(head, V(0.032, 0.026, batteryZ + 0.029), V(0, -0.026, batteryZ + 0.029), 0.003, darkMetal, true);
+  rbox(head, 0.025, 0.008, 0.018, rubber, 0, 0.052, batteryZ - 0.006, 0.002);
   labelMesh(head, 'V-MOUNT', 0.052, 0.01, 0, 0.025, batteryZ + 0.029, 0, '#C9CECF');
   const led = mat('battery-led', '#8FCB68', { emissive: c3('#7BBD55'), emissiveIntensity: 0.6, roughness: 0.4 });
   for (let i = 0; i < 4; i++) msph(head, 0.0022, led, -0.018 + i * 0.012, -0.038, batteryZ + 0.029, true);
 
   const { mountZ, startZ: lz, length: LL, glassZ } = ursaCameraLensProfile(o);
-  cylZ(head, 0.065 * ff, 0.065 * ff, 0.018, edge, 0, 0, mountZ, 48);
-  cylZ(head, 0.058 * ff, 0.058 * ff, 0.008, silver, 0, 0, mountZ - 0.012, 64);
-  cylZ(head, 0.049 * ff, 0.049 * ff, 0.009, darkMetal, 0, 0, mountZ - 0.018, 64);
-  const mountRing = mesh(head, new THREE.TorusGeometry(0.056 * ff, 0.003 * ff, 10, 64), silver, 0, 0, mountZ - 0.018, true);
-  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.25; screw(head, Math.cos(a) * 0.056 * ff, Math.sin(a) * 0.056 * ff, mountZ - 0.022, 0.0025 * ff, true); }
-  const redDot = msph(head, 0.003, red, 0, 0.061 * ff, mountZ - 0.023, true); redDot.scale.z = 0.3;
-  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; const contact = mbox(head, 0.003, 0.006, 0.001, brassContact(), Math.cos(a) * 0.035 * ff, Math.sin(a) * 0.035 * ff, mountZ - 0.025, true); contact.rotation.z = a; }
+  cylZ(head, 0.065, 0.065, 0.018, edge, 0, 0, mountZ, 48);
+  cylZ(head, 0.058, 0.058, 0.008, silver, 0, 0, mountZ - 0.012, 64);
+  cylZ(head, 0.049, 0.049, 0.009, darkMetal, 0, 0, mountZ - 0.018, 64);
+  const mountRing = mesh(head, new THREE.TorusGeometry(0.056, 0.003, 10, 64), silver, 0, 0, mountZ - 0.018, true);
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.25; screw(head, Math.cos(a) * 0.056, Math.sin(a) * 0.056, mountZ - 0.022, 0.0025, true); }
+  const redDot = msph(head, 0.003, red, 0, 0.061, mountZ - 0.023, true); redDot.scale.z = 0.3;
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; const contact = mbox(head, 0.003, 0.006, 0.001, brassContact(), Math.cos(a) * 0.035, Math.sin(a) * 0.035, mountZ - 0.025, true); contact.rotation.z = a; }
 
-  cylZ(head, 0.043 * ff, 0.041 * ff, LL, darkMetal, 0, 0, lz - LL / 2, 48);
-  for (const f of [0.08, 0.18, 0.55, 0.82, 0.94]) cylZ(head, 0.045 * ff, 0.045 * ff, 0.009, f === 0.55 ? rubber : edge, 0, 0, lz - LL * f, 48);
-  for (let i = 0; i < 36; i++) { const a = i * Math.PI * 2 / 36, r = 0.044 * ff; const rib = mbox(head, 0.002, 0.004, LL * 0.28, rubber, Math.cos(a) * r, Math.sin(a) * r, lz - LL * 0.55, true); rib.rotation.z = a; }
-  const frontGlass = cylZ(head, 0.037 * ff, 0.037 * ff, 0.004, glass, 0, 0, glassZ, 48);
+  cylZ(head, 0.043, 0.041, LL, darkMetal, 0, 0, lz - LL / 2, 48);
+  for (const f of [0.08, 0.18, 0.55, 0.82, 0.94]) cylZ(head, 0.045, 0.045, 0.009, f === 0.55 ? rubber : edge, 0, 0, lz - LL * f, 48);
+  for (let i = 0; i < 36; i++) { const a = i * Math.PI * 2 / 36, r = 0.044; const rib = mbox(head, 0.002, 0.004, LL * 0.28, rubber, Math.cos(a) * r, Math.sin(a) * r, lz - LL * 0.55, true); rib.rotation.z = a; }
+  const frontGlass = cylZ(head, 0.037, 0.037, 0.004, glass, 0, 0, glassZ, 48);
   frontGlass.name = 'camera-front-glass';
-  const lensRing = mesh(head, new THREE.TorusGeometry(0.04 * ff, 0.0018 * ff, 8, 48), silver, 0, 0, lz - LL - 0.005, true);
+  const lensRing = mesh(head, new THREE.TorusGeometry(0.04, 0.0018, 8, 48), silver, 0, 0, lz - LL - 0.005, true);
   labelMesh(head, 'BLACKMAGIC', 0.043, 0.009, 0, -BH / 2 + 0.015, bf - 0.004, Math.PI, '#CBD1D2');
 
   const grip = new THREE.Group(); grip.position.set(-BW / 2 - 0.018, -0.01, bz - 0.015); head.add(grip);
@@ -8931,7 +9317,8 @@ function buildUrsaCamera(g, o, replacementBody) {
     }
     const hinge = rbox(g, 0.072, 0.065, 0.06, edge, ux * top, y0 - 0.025, bz + uz * top, 0.008); hinge.rotation.y = -a;
     labelMesh(g, 'Sachtler', 0.047, 0.01, ux * (top + 0.032), y0 - 0.018, bz + uz * (top + 0.032), Math.atan2(ux, uz), '#D9DEDD');
-    mrod(g, V(ux * R, 0.06, bz + uz * R), V(ux * R, 0.018, bz + uz * R), 0.008, darkMetal, true);
+    // Seat the leg pin inside the red foot (its top is at 0.010 m).
+    mrod(g, V(ux * R, 0.06, bz + uz * R), V(ux * R, 0.008, bz + uz * R), 0.008, darkMetal, true);
     const loop = mesh(g, new THREE.TorusGeometry(0.018, 0.0035, 8, 28), rubber, ux * R, 0.043, bz + uz * R, true); loop.rotation.y = -a;
     mcyl(g, 0.027, 0.029, 0.008, mat('ace-foot-red', '#741D23', { roughness: 0.82 }), ux * R, 0.006, bz + uz * R, 32, true);
     mrod(g, P(rm, ym, 0), V(0, hubY, bz), 0.0065, darkMetal, true);
@@ -8948,11 +9335,12 @@ function buildUrsaCamera(g, o, replacementBody) {
 function brassContact() { return mat('brass-contact', '#C6A75A', { roughness: 0.25, metalness: 0.85 }); }
 // BMPCC 6K Pro. Координаты корпуса и объективов в метрах, ось объектива — локальная -Z.
 function buildPocket6KBody(head, o) {
+  const fourK=cameraModelId(o)==='bmpcc-4k';
   // Вид сверху: тонкая задняя часть, выступающий байонет и более глубокая рукоятка.
   // Объектив не сжимаем вместе с корпусом; его размеры и оптическая ось остаются физическими.
   const lensHead = head, body = new THREE.Group(), gripHead = new THREE.Group();
-  body.scale.z=.60; body.position.z=-.007; lensHead.add(body);
-  gripHead.scale.z=.78; gripHead.position.z=-.012; lensHead.add(gripHead);
+  body.scale.set(1,fourK?.89:1,fourK?.52:.60); body.position.z=fourK?-.011:-.007; lensHead.add(body);
+  gripHead.scale.set(1,fourK?.89:1,fourK?.70:.78); gripHead.position.z=fourK?-.016:-.012; lensHead.add(gripHead);
   head=body;
   const pocketBox = (p,w,h,d,m,x,y,z,r) => {
     if(Math.min(w,h,d)<=.0045)return mbox(p,w,h,d,m,x,y,z);
@@ -9067,7 +9455,7 @@ function buildPocket6KBody(head, o) {
   const micMap=mapMat('mic-grille',128,160,(c,w,h)=>{c.fillStyle='#222427';c.fillRect(0,0,w,h);c.fillStyle='#101112';for(let y=4;y<h;y+=8)for(let x=4;x<w;x+=8){c.beginPath();c.arc(x+(y%16?0:4),y,2.5,0,Math.PI*2);c.fill();}});
   pocketBox(head,.023,.031,.004,bezel,-.066,-.017,-.033,.004);
   flat(head,micMap,.018,.026,-.066,-.017,-.036,Math.PI);
-  mark(head,'6K',.023,.010,-.065,-.042,-.034,Math.PI,'#c4c5c6');
+  mark(head,fourK?'4K':'6K',.023,.010,-.065,-.042,-.034,Math.PI,'#c4c5c6');
   logo(head,.058,.009,0,.043,-.0585,Math.PI);
   for(const [x,y] of [[-.040,.028],[.040,.028],[-.040,-.031],[.040,-.031]])screwZ(x,y,-.058,.0023);
 
@@ -9102,15 +9490,25 @@ function buildPocket6KBody(head, o) {
   const screen=mat('pocket-screen','#ffffff',{map:monitorTex,emissive:c3('#ffffff'),emissiveMap:monitorTex,emissiveIntensity:.43,roughness:.48,metalness:0});
   flat(head,screen,.116,.064,-.015,-.001,.068,0);
   logo(head,.048,.007,-.014,-.039,.067,0);
+  if(!fourK){
   pocketBox(head,.039,.004,.011,bezel,.020,.044,.058,.002);
   for(const x of [.013,.031])pocketBox(head,.015,.007,.003,recess,x,.043,.062,.002);
   mark(head,'−',.006,.005,.013,.043,.064,0);mark(head,'+',.006,.005,.031,.043,.064,0);
   mark(head,'ND FILTER',.027,.006,-.016,.044,.0615,0,'#b9bbbc');
+  }
   for(const [i,s] of ['◉','⊕','HFR','⌕','≡','▶'].entries()){
     const y=.028-i*.011; pocketBox(gripHead,.015,.008,.005,bezel,.060,y,.060,.0025); mark(gripHead,s,.010,.005,.060,y,.0631,0);
   }
 
-  head=lensHead;
+  buildCameraLens(lensHead,o);
+}
+// One detailed optical assembly shared by all bodies. Its front glass also
+// defines cameraPose(), so a body/model change never shifts the virtual lens.
+function buildCameraLens(head,o){
+  const {box:pocketBox,cylZ,flat,mapMat,text,screwZ}=cameraDetailKit(head,'camera-lens');
+  const bezel=mat('pocket-bezel','#1b1d20',{roughness:.48,metalness:.19}),recess=mat('pocket-recess','#101214',{roughness:.77});
+  const metal=mat('pocket-metal','#adb3b7',{roughness:.23,metalness:.87}),barrel=mat('pocket-lens-black','#212528',{roughness:.43,metalness:.30});
+  const canon=mat('pocket-canon-white','#d7d1c5',{roughness:.43,metalness:.15}),red=mat('pocket-red','#ba252d',{roughness:.36,metalness:.15});
   const {tele,length:L,mountZ,startZ,glassZ}=cameraLensProfile(o), frontZ=startZ-L;
   // Серебряный EF-байонет и чёрная прокладка: линза начинается на передней плоскости фланца.
   cylZ(head,.039,.039,.006,bezel,0,0,mountZ+.004,48);
@@ -9187,6 +9585,265 @@ function buildPocket6KBody(head, o) {
   };
   const glass=cachedMesh(head,'pocket-glass|'+radius.toFixed(5),glassGeo,optics,0,0,glassZ,true);glass.name='camera-front-glass';glass.userData.cameraDecal=true;
 }
+// Photographically referenced camera bodies. Optical axis is (0,0,-Z),
+// EF zoom flange -44 mm; bodies extend backwards from the mount/adaptor.
+// Shared details keep geometry/material caches bounded across repeated cameras.
+function cameraDetailKit(head,prefix){
+  const black=mat('camera-detail-black','#14171a',{roughness:.64,metalness:.2});
+  const silver=mat('camera-detail-silver','#afb5b9',{roughness:.26,metalness:.86});
+  const red=mat('camera-detail-red','#aa2028',{roughness:.42,metalness:.12});
+  const text=(c,s,x,y,size=27,col='#dedfdf',align='center',bold=false)=>{c.fillStyle=col;c.font=(bold?'600 ':'')+size+'px Arial, sans-serif';c.textAlign=align;c.textBaseline='middle';c.fillText(s,x,y);};
+  const mapMat=(key,w,h,draw,opt={})=>mat('camera-map|'+prefix+'|'+key,'#ffffff',{map:canvasTex('camera-map|'+prefix+'|'+key,w,h,draw),roughness:.6,...opt});
+  const box=(p,w,h,d,m,x,y,z,r=.003)=>{
+    r=Math.min(r,w*.42,h*.42,d*.42);
+    if(Math.min(w,h,d)<.0035||r<.001)return mbox(p,w,h,d,m,x,y,z);
+    return cachedMesh(p,'camera-round|'+geoKey([w,h,d,r]),()=>{
+      const g=roundBoxGeo(w,h,d,r,false).clone(),pos=g.attributes.position,n=g.attributes.normal,acc=new Map();
+      for(let i=0;i<pos.count;i++){const key=geoKey([pos.getX(i),pos.getY(i),pos.getZ(i)]),v=acc.get(key)||[0,0,0];v[0]+=n.getX(i);v[1]+=n.getY(i);v[2]+=n.getZ(i);acc.set(key,v);}
+      for(let i=0;i<pos.count;i++){const v=acc.get(geoKey([pos.getX(i),pos.getY(i),pos.getZ(i)])),l=Math.hypot(...v)||1;n.setXYZ(i,v[0]/l,v[1]/l,v[2]/l);}
+      return g;
+    },m,x,y,z);
+  };
+  const cylZ=(p,r0,r1,h,m,x,y,z,n=40)=>{const q=mcyl(p,r0,r1,h,m,x,y,z,n);q.rotation.x=Math.PI/2;return q;};
+  const flat=(p,m,w,h,x,y,z,turn=0)=>{const q=mesh(p,new THREE.PlaneGeometry(w,h),m,x,y,z,true);q.rotation.y=turn;q.userData.cameraDecal=true;q.receiveShadow=false;return q;};
+  const face=(p,side,x,y,z)=>{const g=new THREE.Group();g.position.set(x,y,z);if(side==='front')g.rotation.y=Math.PI;else if(side==='left')g.rotation.y=-Math.PI/2;else if(side==='right')g.rotation.y=Math.PI/2;else if(side==='top')g.rotation.x=-Math.PI/2;p.add(g);return g;};
+  const mark=(p,s,w,h,x,y,z,side='back',col='#dedfdf')=>{
+    const g=face(p,side,x,y,z),m=mapMat('mark|'+s+'|'+col,512,128,(c,W,H)=>{c.clearRect(0,0,W,H);text(c,s,W/2,H/2,58,col,'center',true);},{transparent:true,depthWrite:false});flat(g,m,w,h,0,0,0);return g;
+  };
+  const screw=(p,side,x,y,z,r=.0022)=>{const g=face(p,side,x,y,z);cylZ(g,r,r,.0014,silver,0,0,0,16);const slot=mbox(g,r*1.3,.0005,.0005,black,0,0,.0009,true);slot.rotation.z=.65;slot.userData.cameraDecal=true;};
+  const screwZ=(x,y,z,r=.002)=>screw(head,'front',x,y,z,r);
+  const rubber=mapMat('rubber',256,256,(c,w,h)=>{
+    c.fillStyle='#202225';c.fillRect(0,0,w,h);
+    for(let y=0;y<h;y+=5)for(let x=0;x<w;x+=5){const k=Math.abs(Math.sin(x*17.17+y*7.31));c.fillStyle=k>.5?'#303236':'#131619';c.beginPath();c.ellipse(x+k*3,y+1,1.1,1.7,.5,0,Math.PI*2);c.fill();}
+  },{roughness:.9,metalness:.05});
+  const carbon=mapMat('carbon',128,128,(c,w,h)=>{
+    c.fillStyle='#24282c';c.fillRect(0,0,w,h);
+    for(let y=0;y<h;y+=8)for(let x=0;x<w;x+=8){c.fillStyle=(x+y)%16?'#33383b':'#171b1e';c.fillRect(x,y,7,4);c.fillStyle='#292e31';c.fillRect(x+2,y+4,6,3);}
+  },{roughness:.46,metalness:.28});
+  const ribs=mapMat('dial-ribs',256,64,(c,w,h)=>{c.fillStyle='#25292c';c.fillRect(0,0,w,h);for(let x=0;x<w;x+=8){c.fillStyle='#101316';c.fillRect(x,0,3,h);c.fillStyle='#42474a';c.fillRect(x+3,0,1,h);}},{roughness:.73,metalness:.22});
+  const dial=(p,side,x,y,z,r=.008,label='')=>{
+    const g=face(p,side,x,y,z);cylZ(g,r,r,.004,ribs,0,0,0,32);cylZ(g,r*.82,r*.82,.0015,black,0,0,.0025,32);
+    if(label)mark(g,label,r*1.4,r*.65,0,0,.0034);return g;
+  };
+  const button=(p,side,x,y,z,label='',r=.0036,isRed=false)=>{
+    const g=face(p,side,x,y,z);cylZ(g,r,r,.0025,isRed?red:black,0,0,0,20);
+    if(label)mark(g,label,r*1.5,r*.8,0,0,.0018);return g;
+  };
+  const vent=(p,side,w,h,x,y,z,count=12)=>{
+    const g=face(p,side,x,y,z);box(g,w,h,.0035,black,0,0,0,.002);
+    const map=mapMat('vent|'+count,256,256,(c,W,H)=>{c.fillStyle='#080b0e';c.fillRect(0,0,W,H);c.strokeStyle='#393e41';c.lineWidth=3;for(let yy=6;yy<H;yy+=10){c.beginPath();c.moveTo(0,yy);c.lineTo(W,yy);c.stroke();}},{roughness:.8});
+    flat(g,map,w*.91,h*.86,0,0,.0019);
+    for(let i=0;i<count;i++)box(g,w*.86,.0011,.0015,black,0,(-.4+i*.8/Math.max(1,count-1))*h,.0027,.0003);
+    for(const sx of [-1,1])screw(g,'back',sx*(w/2-.003),0,.0021,.0012);
+    return g;
+  };
+  const port=(p,side,x,y,z,r=.0045,label='',pins=0)=>{
+    const g=face(p,side,x,y,z);cylZ(g,r*1.15,r*1.15,.003,black,0,0,0,24);
+    const ring=mesh(g,new THREE.TorusGeometry(r,.0008,6,24),silver,0,0,.002,true);ring.userData.cameraDecal=true;
+    cylZ(g,r*.78,r*.78,.0008,black,0,0,.0017,24);
+    for(let i=0;i<pins;i++){const a=i*Math.PI*2/pins;msph(g,.0007,brassContact(),Math.cos(a)*r*.4,Math.sin(a)*r*.4,.0022,true).userData.cameraDecal=true;}
+    if(label)mark(g,label,r*3.5,r*.65,0,-r*1.65,.0022);return g;
+  };
+  const screen=(p,side,w,h,x,y,z,kind='live')=>{
+    const g=face(p,side,x,y,z);box(g,w+.008,h+.009,.005,black,0,0,0,.003);
+    const material=mapMat('screen|'+kind,640,400,(c,W,H)=>{
+      c.fillStyle=kind==='mono'?'#9faea3':'#111b22';c.fillRect(0,0,W,H);
+      if(kind==='mono'){text(c,'25.000   180°',W/2,90,55,'#15211a');text(c,'ISO 800   5600K',W/2,205,42,'#15211a');text(c,'00:00:00:00',W/2,315,50,'#15211a');}
+      else {c.fillStyle='#354653';c.fillRect(12,56,W-24,H-110);c.fillStyle='#24313a';c.beginPath();c.moveTo(12,290);c.lineTo(180,170);c.lineTo(365,255);c.lineTo(500,140);c.lineTo(W-12,290);c.fill();c.strokeStyle='#748891';c.lineWidth=2;c.strokeRect(120,90,400,210);text(c,'STBY     25p     1/50',W/2,28,25,'#e4e6e4');text(c,'ISO 800     F2.8     5600K',W/2,H-27,25,'#d7dedc');c.fillStyle='#91bf86';for(let i=0;i<6;i++)c.fillRect(W-37,H-110-i*15,11,10);}
+    },{emissive:c3('#ffffff'),emissiveIntensity:.12,roughness:.48});
+    material.emissiveMap=material.map;flat(g,material,w,h,0,0,.0027);return g;
+  };
+  const mount=(p,r=.036,pl=false,blue=false)=>{
+    cylZ(p,r+.004,r+.004,.006,black,0,0,-.035,48);cylZ(p,r,r,.005,silver,0,0,-.0395,56);
+    const ring=mesh(p,new THREE.TorusGeometry(r-.003,.0013,8,48),silver,0,0,-.043,true);ring.userData.cameraDecal=true;
+    for(let i=0;i<6;i++){const a=.3+i*Math.PI/3;screw(p,'front',Math.cos(a)*(r-.002),Math.sin(a)*(r-.002),-.043,.0015);}
+    msph(p,.0015,red,0,r,-.0435,true).userData.cameraDecal=true;
+    if(pl){const lever=mat('camera-mount-blue',blue?'#1d7baf':'#737c83',{roughness:.35,metalness:.6});for(const a of [.45,2.6,4.65]){const q=box(p,.010,.021,.007,lever,Math.cos(a)*(r+.004),Math.sin(a)*(r+.004),-.043,.002);q.rotation.z=a-Math.PI/2;}}
+  };
+  const strap=(p,x,y,z)=>{box(p,.014,.006,.009,silver,x,y,z,.0015);box(p,.009,.003,.010,black,x,y+.003,z,.001);};
+  const prism=(p,key,points,depth,m,z)=>cachedMesh(p,'camera-prism|'+key+'|'+geoKey([depth,z]),()=>{
+    const shape=new THREE.Shape(points.map(([x,y])=>new THREE.Vector2(x,y))),g=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.0018,bevelThickness:.0018,curveSegments:8});g.translate(0,0,z);g.computeVertexNormals();return g;
+  },m,0,0,0);
+  return {box,cylZ,flat,face,text,mapMat,mark,screw,screwZ,rubber,carbon,ribs,dial,button,vent,port,screen,mount,strap,prism,black,silver,red};
+}
+
+function buildLibraryCameraBody(head,o){
+  const id=cameraModelId(o),type=cameraModel(o).body;
+  head.userData.cameraBody=id;
+  if(type==='pocket6'||type==='pocket4'){buildPocket6KBody(head,o);return;}
+  const kit=cameraDetailKit(head,id);
+  if(type==='sony')buildSonyCinemaBody(head,o,kit);
+  else if(['eosr','gh6','s1'].includes(type))buildHybridCameraBody(head,o,kit);
+  else if(type==='c70')buildCanonC70Body(head,o,kit);
+  else if(type==='komodo')buildKomodoBody(head,o,kit);
+  else if(type==='mini'||type==='minilf')buildAlexaMiniBody(head,o,kit);
+  else buildUrsaMiniBody(head,o,kit);
+  buildCameraLens(head,o);
+}
+
+function buildSonyCinemaBody(head,o,k){
+  const fx30=cameraModelId(o)==='sony-fx30',name=fx30?'FX30':'FX3';
+  const shell=mat('sony-shell|'+name,fx30?'#30373e':'#5a5e60',{roughness:.49,metalness:.37});
+  const {box,mark,button,dial,screw,vent,port,screen,mount,strap}=k;
+  box(head,.108,.071,.061,shell,-.010,-.002,.001,.007);
+  box(head,.109,.006,.061,shell,-.010,.035,.001,.002);
+  box(head,.034,.075,.083,shell,.047,-.001,-.007,.011);
+  box(head,.031,.059,.060,k.rubber,.050,-.009,-.019,.008);
+  const grip=k.face(head,'front',.050,-.006,-.051);k.flat(grip,k.rubber,.026,.052,0,0,0);
+  mount(head,.0305);mark(head,'SONY',.029,.007,-.038,.022,-.031,'front');mark(head,'α',.008,.009,.030,.021,-.032,'front');
+  mark(head,'Cinema Line',.030,.004,-.017,.039,.009,'top');mark(head,name,.025,.008,-.017,.039,-.005,'top');
+  box(head,.019,.003,.024,k.black,-.038,.039,.012,.001);for(const x of [-.044,-.032])box(head,.002,.003,.023,k.silver,x,.041,.012,.0005);
+  for(const [x,z] of [[-.055,-.020],[.013,-.020],[-.055,.023],[.013,.023]]){port(head,'top',x,.039,z,.0021);}
+  for(const [i,label] of ['IRIS','WB','ISO'].entries()){button(head,'top',-.013+i*.017,.039,-.021,'',.0038);mark(head,label,.011,.003,-.013+i*.017,.039,-.011,'top');}
+  dial(head,'top',.047,.039,.014,.009);button(head,'top',.047,.040,-.032,'',.0075,true);mark(head,'REC',.010,.004,.047,.043,-.032,'top');
+  button(head,'front',.024,-.019,-.032,'6',.003);button(head,'front',-.047,-.025,-.032,'',.0035);
+  screen(head,'back',.066,.040,-.021,-.003,.034);box(head,.007,.042,.010,k.black,-.059,-.004,.029,.002);
+  for(const [i,label] of ['MODE','MENU','FOCUS'].entries())button(head,'back',-.038+i*.029,.027,.034,label,.0031);
+  for(const [i,label] of ['AF','Fn','▶'].entries())button(head,'back',.047,.020-i*.012,.035,label,.0035);
+  dial(head,'back',.045,-.018,.036,.009,'SET');button(head,'back',.047,-.033,.035,'C',.0028);
+  for(const [x,y] of [[-.063,.029],[-.063,-.032],[.061,.029],[.061,-.033]])screw(head,'back',x,y,.033,.0016);
+  vent(head,'left',.039,.025,-.066,.017,.004,8);
+  const ports=k.face(head,'left',-.066,-.017,.000);box(ports,.046,.024,.003,k.black,0,0,0,.002);
+  for(let i=0;i<3;i++){box(ports,.012,.018,.0017,k.rubber,-.015+i*.015,0,.002,.001);k.mark(ports,['MIC','USB','HDMI'][i],.010,.003,-.015+i*.015,-.005,.003);}
+  vent(head,'right',.025,.019,.065,.010,.017,6);strap(head,-.060,.027,.023);strap(head,.063,.027,.024);
+  box(head,.078,.003,.040,k.black,-.009,-.038,.005,.002);for(const x of [-.043,.023])screw(head,'front',x,-.030,-.031,.0017);
+  box(head,.013,.004,.003,k.red,.025,.026,-.032,.001);
+}
+
+function buildHybridCameraBody(head,o,k){
+  const model=cameraModel(o),type=model.body,isR=type==='eosr',gh=type==='gh6',name=isR?'EOS R':gh?'GH6':'S1',brand=isR?'Canon':'LUMIX';
+  const [W,H,D]=model.size,bottom=model.mountBottom,top=H-bottom,front=-.032,back=front+D*.72;
+  const shell=mat('hybrid-shell|'+type,isR?'#24272a':gh?'#262b2e':'#2b3034',{roughness:.52,metalness:.19});
+  const {box,mark,button,dial,screen,screw,strap,port}=k;
+  box(head,W*.83,H*.68,D*.68,shell,-W*.055,-bottom+H*.34,front+D*.34,.008);
+  box(head,W*.27,H*.83,D*.96,shell,W*.34,-bottom+H*.415,front+D*.29,.012);
+  box(head,W*.235,H*.65,D*.66,k.rubber,W*.355,-bottom+H*.33,front+D*.13,.009);
+  const frontSkin=k.face(head,'front',-W*.075,-bottom+H*.34,front-.001);k.flat(frontSkin,k.rubber,W*.59,H*.50,0,0,0);
+  const shoulder=-bottom+H*.68;
+  k.prism(head,'finder|'+type,[[-.028,shoulder],[-.023,top-.008],[-.016,top],[.014,top],[.025,top-.009],[.031,shoulder]],D*.60,shell,front+.007);
+  box(head,.030,.004,.025,k.black,-.001,top+.001,front+D*.37,.001);for(const x of [-.010,.010])box(head,.002,.003,.026,k.silver,x,top+.003,front+D*.37,.0004);
+  mark(head,brand,isR?.032:.038,.009,0,top-.014,front+.004,'front');mark(head,name,.015,.005,W*.20,.013,front-.002,'front');
+  k.mount(head,isR?.0365:gh?.029:.0365);
+  const eyeY=top-.017,eyeZ=back+.007;
+  box(head,.040,.027,.016,k.black,-.001,eyeY,eyeZ,.007);box(head,.029,.019,.002,k.rubber,-.001,eyeY,eyeZ+.009,.005);
+  box(head,.021,.013,.002,mat('camera-evf-glass','#15262c',{roughness:.15,metalness:.35}),-.001,eyeY,eyeZ+.0105,.003);
+  const sw=isR?.067:gh?.070:.074,sh=isR?.045:.046;
+  screen(head,'back',sw,sh,-W*.095,-.006,back+.004);
+  if(gh){box(head,.011,.055,.015,k.black,-W*.46,-.003,back-.004,.003);box(head,.006,.026,.018,k.red,-W*.48,-.013,back+.001,.002);k.vent(head,'left',.030,.049,-W*.46,.002,front+.027,12);}
+  else {box(head,.060,.005,.009,k.black,-W*.09,-.033,back+.007,.002);for(const x of [-.036,.017])k.port(head,'back',x,-.033,back+.010,.0025);}
+  dial(head,'top',W*.34,shoulder+.006,front+.009,.010);dial(head,'back',W*.35,-.011,back+.008,.009,'SET');
+  for(const [i,label] of ['Q','AF','DISP','▶','DEL'].entries())button(head,'back',W*.35+(i%2?-.014:0),.021-Math.floor(i/2)*.021,back+.007,label,.0033);
+  for(const [i,label] of ['WB','ISO','REC'].entries())button(head,'top',W*.32-i*.016,shoulder+.005,front+.034,'',.0034,label==='REC');
+  if(isR||!gh){k.screen(head,'top',.024,.016,W*.22,shoulder+.004,front+.052,'mono');mark(head,isR?'MODE':'S1',.014,.004,W*.34,shoulder+.008,front+.008,'top');}
+  else {dial(head,'top',-W*.34,shoulder+.005,front+.020,.012,'M');box(head,.017,.003,.022,k.black,-W*.34,shoulder+.003,front+.050,.002);}
+  if(isR){box(head,.028,.006,.002,k.black,.028,eyeY,back+.005,.002);mark(head,'−       +',.024,.004,.028,eyeY,back+.006);button(head,'top',-W*.34,shoulder+.006,front+.018,'ON',.006);}
+  else {dial(head,'top',-W*.34,shoulder+.007,front+.015,.011,'M');const redRing=mesh(head,new THREE.TorusGeometry(.010,.0008,6,32),k.red,-W*.34,shoulder+.009,front+.015,true);redRing.rotation.x=Math.PI/2;redRing.userData.cameraDecal=true;}
+  for(let i=0;i<3;i++)box(head,.019,.002,.002,k.black,W*.35,-.014-i*.010,front-.018,.0005);
+  const ports=k.face(head,'left',-W*.47,-.008,front+D*.35);box(ports,.047,.058,.003,k.black,0,0,0,.003);
+  for(let i=0;i<3;i++){box(ports,.038,.015,.002,k.rubber,0,.019-i*.019,.002,.002);mark(ports,['MIC / REMOTE','HDMI','USB'][i],.030,.004,0,.019-i*.019,.0032);}
+  strap(head,-W*.47,.017,front+.012);strap(head,W*.47,.018,front+.014);
+  for(const sx of [-1,1])for(const yy of [-bottom+.009,shoulder-.005])screw(head,'back',sx*W*.44,yy,back+.003,.0018);
+  button(head,'front',W*.18,-.019,front-.002,'',.004);mark(head,isR?'RF':gh?'G':'L',.007,.006,-W*.25,-.022,front-.002,'front');
+}
+
+function buildCanonC70Body(head,o,k){
+  const {box,mark,button,dial,vent,port,screen,screw}=k,front=-.032,back=.065;
+  const shell=mat('c70-shell','#282b2e',{roughness:.53,metalness:.16});
+  k.prism(head,'c70',[[-.071,-.064],[-.077,-.044],[-.075,.036],[-.061,.052],[-.029,.058],[.023,.058],[.064,.048],[.076,.025],[.075,-.057],[.059,-.069],[-.052,-.069]],.079,shell,front+.006);
+  box(head,.045,.112,.113,shell,.057,-.008,.003,.014);box(head,.039,.090,.071,k.rubber,.062,-.013,-.014,.010);
+  const panel=k.face(head,'front',-.012,-.010,front-.001);k.flat(panel,k.rubber,.100,.092,0,0,0);
+  box(head,.116,.021,.064,shell,-.012,.048,.002,.009);mark(head,'Canon',.038,.010,-.005,.046,front-.002,'front');
+  k.mount(head,.0365);mark(head,'EOS',.013,.005,.037,.034,front-.002,'front');box(head,.009,.010,.002,k.red,.050,.034,front-.003,.001);mark(head,'C',.006,.007,.050,.034,front-.0045,'front');
+  for(const [x,y,s] of [[-.051,-.051,'11'],[.050,-.052,'12']])button(head,'front',x,y,front-.002,s,.005);
+  button(head,'top',.056,.052,-.027,'',.007,true);mark(head,'REC',.012,.004,.056,.056,-.027,'top');dial(head,'top',.060,.054,.005,.008);dial(head,'top',-.025,.061,.018,.008);
+  box(head,.024,.004,.030,k.black,-.003,.061,-.005,.002);for(const x of [-.012,.006])box(head,.002,.003,.027,k.silver,x,.064,-.005,.0005);
+  screen(head,'back',.094,.056,-.018,.020,back+.002);box(head,.008,.064,.012,k.black,-.071,.018,back-.003,.003);
+  box(head,.032,.107,.014,shell,.061,-.005,back-.006,.004);
+  box(head,.069,.042,.020,k.black,-.018,-.038,back-.003,.004);box(head,.060,.034,.004,k.rubber,-.018,-.038,back+.009,.003);mark(head,'BP-A30',.035,.006,-.018,-.041,back+.011);
+  for(const [i,label] of ['7','8','MENU','9','FUNC','CANCEL'].entries())button(head,'back',.054+(i%2)*.016,.047-Math.floor(i/2)*.019,back+.004,label,.0037);
+  dial(head,'back',.060,-.018,back+.007,.010,'SET');button(head,'back',.060,-.046,back+.006,'10',.004);
+  vent(head,'left',.043,.078,-.078,.007,.012,17);box(head,.004,.091,.020,shell,-.080,-.005,.043,.003);
+  port(head,'left',-.084,.022,.050,.006,'XLR1',3);port(head,'left',-.084,-.008,.050,.006,'XLR2',3);
+  for(const [i,label] of ['ND +','ND −','ISO','WB'].entries())button(head,'left',-.082,.043-i*.022,-.017,label,.004);
+  k.strap(head,-.075,.042,.032);k.strap(head,.078,.036,.034);
+  for(const x of [-.061,.041])for(const y of [-.057,.046])screw(head,'front',x,y,front-.002,.0021);
+  mark(head,'EOS C70',.044,.006,-.017,-.061,front-.003,'front');
+}
+
+function buildKomodoBody(head,o,k){
+  const {box,mark,button,screw,vent,port}=k,shell=mat('komodo-shell','#272c30',{roughness:.46,metalness:.47});
+  box(head,.100,.101,.100,shell,0,-.001,.014,.007);
+  box(head,.094,.094,.006,k.carbon,0,-.001,-.039,.004);k.mount(head,.0365);
+  mark(head,'RED DIGITAL CINEMA',.065,.005,0,.041,-.043,'front');mark(head,'KOMODO',.048,.006,0,-.043,-.043,'front');
+  for(const x of [-.041,.041])for(const y of [-.040,.039])screw(head,'front',x,y,-.044,.0023);
+  k.screen(head,'top',.066,.052,-.004,.051,.007);for(let i=0;i<3;i++)button(head,'top',.042,.053,-.011+i*.018,['↑','●','↓'][i],.0033);
+  for(const x of [-.040,.031])for(const z of [-.032,.049])port(head,'top',x,.051,z,.0026);
+  const door=k.face(head,'left',-.051,.000,.010);box(door,.073,.077,.003,k.black,0,0,0,.003);box(door,.062,.065,.002,k.carbon,0,0,.002,.002);mark(door,'RED',.040,.012,0,.010,.004);mark(door,'CFast',.025,.005,0,-.020,.004);
+  box(head,.037,.067,.027,k.black,-.023,-.002,.078,.004);box(head,.037,.067,.027,k.black,.023,-.002,.078,.004);
+  for(const x of [-.023,.023]){box(head,.031,.059,.004,k.rubber,x,-.002,.094,.002);mark(head,'RED',.023,.007,x,.010,.097);for(let i=0;i<3;i++)box(head,.029,.001,.002,k.black,x,-.013-i*.007,.097,.0004);button(head,'back',x,.038,.070,'',.0025);}
+  for(const [i,label] of ['EXT','SDI','DC IN'].entries())port(head,'back',-.033+i*.033,-.042,.069,.0045,label,i===1?1:4);
+  vent(head,'right',.053,.039,.052,.011,.010,10);button(head,'right',.053,-.028,-.014,'REC',.006,true);mark(head,'KOMODO 6K',.055,.006,.054,.039,.007,'right');
+  for(const side of ['left','right'])for(const z of [-.029,.049])for(const y of [-.041,.040])screw(head,side,side==='left'?-.052:.052,y,z,.0018);
+}
+
+function buildAlexaMiniBody(head,o,k){
+  const model=cameraModel(o),lf=model.body==='minilf',[W,H,D]=model.size,bottom=model.mountBottom,top=H-bottom,back=-.037+D;
+  const {box,mark,button,screw,port,vent}=k,frame=mat('arri-frame','#40464a',{roughness:.38,metalness:.58});
+  k.prism(head,'arri|'+model.body,[[-W*.44,-bottom],[-W*.50,-bottom+.016],[-W*.50,top-.015],[-W*.40,top],[W*.40,top],[W*.50,top-.015],[W*.50,-bottom+.016],[W*.43,-bottom]],D-.012,k.carbon,-.030);
+  box(head,W*.96,H*.94,.012,frame,0,(top-bottom)/2,-.034,.008);k.mount(head,lf?.049:.043,true,lf);
+  box(head,W*.94,.007,D*.82,frame,0,top+.002,back-D*.43,.002);
+  for(const x of [-W*.29,0,W*.29])for(const z of [-.008,.028,.065,.102])port(head,'top',x,top+.006,z,.0028);
+  const left=k.face(head,'left',-W/2-.002,0,back-D*.48);box(left,D*.76,H*.80,.004,k.carbon,0,0,0,.003);
+  mark(left,'ARRI',.071,.026,.006,.018,.003);mark(left,lf?'ALEXA Mini LF':'ALEXA Mini',.066,.006,.006,-.008,.003);
+  for(let i=0;i<4;i++)button(left,'back',-D*.31,.043-i*.018,.004,i?' '+i:'FN',.0039);
+  button(left,'back',-D*.31,-.039,.004,'',.006,true);mark(left,'REC',.017,.004,-D*.31,-.052,.003);
+  vent(head,'back',W*.66,H*.65,0,.006,back+.002,18);
+  mark(head,lf?'ALEXA MINI LF':'ALEXA MINI',.067,.007,0,top-.008,back+.005);
+  const rightX=W/2+.004;
+  for(const [i,label] of ['EVF','SDI 1','SDI 2','BAT','EXT','AUDIO'].entries())port(head,'right',rightX,top-.022-i*.020,back-.025,i<3?.0045:.006,label,i<3?1:4);
+  vent(head,'right',D*.43,H*.65,rightX-.001,.001,back-D*.47,14);
+  mark(head,lf?'Mini LF':'Mini',.041,.008,rightX+.001,-.052,back-.064,'right');
+  for(const x of [-W*.4,W*.4])for(const y of [-bottom+.010,top-.010])screw(head,'front',x,y,-.041,.0022);
+  for(const x of [-W*.40,W*.40])for(const y of [-bottom+.011,top-.011])screw(head,'back',x,y,back+.004,.0022);
+  for(const [x,z,len] of [[-W*.29,back-.028,.067],[W*.28,back-.043,.045]]){
+    mcyl(head,.005,.005,.010,k.black,x,top+.008,z,24);
+    const antenna=mcyl(head,.0011,.0024,len,k.black,x,top+.014+len/2,z,20);antenna.rotation.z=x<0?.06:-.08;
+  }
+  if(lf){box(head,.052,.085,.016,k.black,-W*.25,-.011,back+.013,.004);mark(head,'CODEX',.034,.007,-W*.25,-.014,back+.023);box(head,.017,.003,.003,k.red,-W*.35,.034,back+.023,.001);}
+}
+
+function buildUrsaMiniBody(head,o,k){
+  const model=cameraModel(o),twelve=model.body==='ursa12',[W,H,D]=model.size,front=-.036,back=front+D,bottom=model.mountBottom,top=H-bottom;
+  const shell=mat('ursa-mini-shell|'+model.body,twelve?'#343b3f':'#30383b',{roughness:.44,metalness:.48});
+  const {box,mark,button,dial,port,vent,screw}=k;
+  k.prism(head,'ursa|'+model.body,[[-W*.41,-bottom],[-W*.5,-bottom+.019],[-W*.5,top-.025],[-W*.32,top],[W*.32,top],[W*.5,top-.025],[W*.5,-bottom+.019],[W*.41,-bottom]],D-.012,shell,front+.008);
+  box(head,W*.94,H*.91,.010,k.black,0,0,front+.004,.008);k.mount(head,twelve?.047:.041,true,false);
+  for(let i=0;i<8;i++){const a=i*Math.PI/4+.25;const q=box(head,.017,.008,.008,shell,Math.cos(a)*.063,Math.sin(a)*.063,front-.001,.002);q.rotation.z=a;}
+  mark(head,'Blackmagicdesign',.060,.007,0,.061,front-.003,'front');mark(head,twelve?'12K':'4.6K G2',.024,.010,.039,.044,front-.004,'front','#d7aa4c');
+  box(head,.082,.006,D*.74,k.black,0,top+.001,front+D*.45,.003);
+  for(const x of [-.029,0,.029])for(const z of [front+.029,front+.065,front+.101,front+.139])port(head,'top',x,top+.005,z,.0027);
+  const left=k.face(head,'left',-W/2-.003,-.001,front+D*.45);
+  box(left,.122,.111,.004,k.black,0,0,0,.005);k.screen(left,'back',.047,.026,-.024,.025,.003,'mono');
+  for(const [i,label] of ['ISO','SHUTTER','WB'].entries()){button(left,'back',-.047+i*.020,-.003,.004,label,.0035);}
+  for(const [i,label] of ['HFR','AUTO','IRIS','FOCUS'].entries())button(left,'back',-.047+i*.021,-.028,.004,label,.0034);
+  dial(left,'back',.041,.025,.006,.013,'ND');button(left,'back',.042,-.013,.005,'REC',.006,true);
+  for(let i=0;i<2;i++){box(left,.025,.003,.003,k.silver,-.031+i*.045,-.045,.004,.0008);mark(left,i?'AUDIO 2':'AUDIO 1',.022,.004,-.031+i*.045,-.052,.004);}
+  // Hinged 4-inch monitor: a real side accessory with hinge and rear shell.
+  const monitor=new THREE.Group();monitor.position.set(-W/2-.010,.013,front+D*.64);monitor.rotation.y=-Math.PI*.30;head.add(monitor);
+  box(monitor,.108,.071,.008,k.black,-.052,0,0,.004);k.screen(monitor,'back',.096,.058,-.052,0,.004);
+  for(const y of [-.026,.026])mcyl(monitor,.004,.004,.017,k.silver,0,y,0,20);
+  mark(monitor,'Blackmagicdesign',.055,.005,-.052,-.034,.0047);
+  const right=k.face(head,'right',W/2+.003,0,front+D*.52);box(right,D*.83,H*.78,.004,k.black,0,0,0,.006);
+  vent(right,'back',.071,.079,-.026,.002,.004,17);port(right,'back',.043,.032,.006,.008,'XLR 1',3);port(right,'back',.043,-.003,.006,.008,'XLR 2',3);
+  for(const [i,label] of ['SDI OUT','SDI IN','12V'].entries())port(head,'back',-.048+i*.048,-.048,back+.003,.006,label,i===2?4:1);
+  box(head,.088,.105,.037,k.black,0,.005,back+.019,.006);box(head,.076,.092,.005,k.rubber,0,.005,back+.040,.004);
+  const vmark=k.face(head,'back',0,.005,back+.043);for(const sign of [-1,1]){const bar=box(vmark,.007,.046,.003,k.black,sign*.009,0,0,.001);bar.rotation.z=sign*.55;}
+  mark(head,'URSA MINI PRO',.067,.006,0,.049,back+.043);mark(head,twelve?'12K':'4.6K G2',.041,.009,0,-.025,back+.044);
+  for(const x of [-.060,.060])for(const y of [-.057,.053])screw(head,'front',x,y,front-.003,.0022);
+  // Low top handle, two supporting feet and a textured grip.
+  for(const z of [front+.049,back-.027])box(head,.020,.020,.027,k.black,0,top+.014,z,.003);
+  box(head,.026,.018,D*.68,k.rubber,0,top+.031,front+D*.51,.005);mark(head,'Blackmagicdesign',.068,.005,.014,top+.030,front+D*.51,'right');
+}
 // бытовые светильники: геометрия от пола (или от столешницы), лампа — точечный источник у абажура
 function polishedChrome(key='chrome2') { return mat(key, '#D9DBDE', { roughness: 0.14, metalness: 0.95 }); }
 function buildPractical(sc, g, o, L, lit, col, emi, budget, hq) {
@@ -9246,30 +9903,31 @@ function buildPractical(sc, g, o, L, lit, col, emi, budget, hq) {
     const smp = shadowMapFor(k, hq, l.angle); l.shadow.mapSize.set(smp, smp);
     l.shadow.radius = shadowRadiusFor(k, smp, l.angle, Math.min(4, l.distance || 4)); l.shadow.bias = -0.002; l.shadow.camera.near = 0.08; } };
   if (k === 'p_desk') {   // настольная — направленный конус из плафона вперёд-вниз
-    withShadow(spot(2.2, L.len * 2.5, 50, 0.55, Wp(0, bulb.y + 0.02, bulb.z - 0.02), Wp(0, bulb.y - 0.62, bulb.z + 0.79)));
+    withShadow(spot(1.6, L.len * 2.5, 45, 0.65, Wp(0, bulb.y + 0.02, bulb.z - 0.02), Wp(0, bulb.y - 0.62, bulb.z + 0.79)));
   } else if (k === 'p_torch') {   // торшер: абажур-барабан открыт сверху и снизу — мягкий свет вниз и вверх, ткань светится слабо, тени мягкие
     withShadow(spot(1.0, 5, 62, 1, Wp(0, bulb.y + 0.06, 0), Wp(0, bulb.y - 3, 0)));
     spot(0.6, 4, 48, 1, Wp(0, bulb.y - 0.04, 0), Wp(0, bulb.y + 3, 0));
-    glow(0.3, 3, Wp(0, bulb.y + 0.05, 0));
+    glow(0.18, 3, Wp(0, bulb.y + 0.05, 0));
   } else if (k === 'p_floor') {   // напольная: купол закрыт сверху — светит только вниз
     withShadow(spot(1.5, 5, 58, 0.8, Wp(0, bulb.y + 0.05, bulb.z), Wp(0, bulb.y - 3, bulb.z)));
-    glow(0.12, 1.2, Wp(0, bulb.y - 0.08, bulb.z));
+    glow(0.035, 1.2, Wp(0, bulb.y - 0.08, bulb.z));
   } else if (k === 'p_fabric') {
     withShadow(spot(0.65, 3.5, 62, 1, Wp(0, bulb.y, 0), Wp(0, bulb.y - 2, 0)));
-    glow(0.35, 2.5, Wp(0, bulb.y, 0));
+    spot(0.2, 3, 55, .95, Wp(0, bulb.y, 0), Wp(0, bulb.y + 2, 0));
+    glow(0.16, 2.5, Wp(0, bulb.y, 0));
   } else if (k === 'p_neon') {
     if (THREE.RectAreaLight && THREE.RectAreaLightUniformsLib) {
       if (!T3.rectInit) { THREE.RectAreaLightUniformsLib.init(); T3.rectInit = true; }
       const D = neonDims(o), intensity = Math.min(8, 0.73 / Math.max(0.04, D.w * D.h));
       for (const dir of [-1, 1]) {
         const ra = new THREE.RectAreaLight(col, intensity * (o.wall && dir === -1 ? 0.18 : 1), D.w, D.h);
-        ra.position.copy(Wp(0, bulb.y, bulb.z)); ra.lookAt(Wp(0, bulb.y, bulb.z + dir * 3)); ra.userData.soft = 0.5; sc.add(ra);
+        ra.position.copy(Wp(0, bulb.y, bulb.z)); ra.lookAt(Wp(0, bulb.y, bulb.z + dir * 3)); ra.userData.soft = 0.5; ra.userData.areaOcclusion = true; sc.add(ra);
       }
     } else glow(0.35, 3.5, Wp(0, bulb.y, bulb.z));
   }
-  else if (k === 'p_candle') { glow(0.32, 1.7, Wp(0, bulb.y, 0)); }
+  else if (k === 'p_candle') { glow(0.045, 2.5, Wp(0, bulb.y, 0)); }
   else {   // ночник: маленький и тусклый, светит только вокруг себя
-    glow(0.28, 2.2, Wp(0, bulb.y, 0));
+    glow(0.16, 3.2, Wp(0, bulb.y, 0));
   }
 }
 // Astera: при нулевой высоте стоит на маленькой треноге или лежит на поверхности; выше нуля — закреплена за центр на C-stand
@@ -9350,17 +10008,14 @@ function buildAstera(sc, g, o, L, lit, col, emi, budget, hq) {
   // свет идёт сплошной мягкой полосой по всей длине трубки: прямоугольный (площадной) источник, обращённый вперёд
   const fwd = tg.localToWorld(V(0, 0, -1)).sub(tg.getWorldPosition(V(0, 0, 0))).normalize();
   const c = tube.getWorldPosition(V(0, 0, 0)), L2 = len - 0.06;
-  if (THREE.RectAreaLight && THREE.RectAreaLightUniformsLib) {
-    if (!T3.rectInit) { THREE.RectAreaLightUniformsLib.init(); T3.rectInit = true; }
-    const ra = new THREE.RectAreaLight(col, 14 * Math.pow(len, -0.2), o.horiz ? L2 : 0.1, o.horiz ? 0.1 : L2);
-    ra.position.copy(c).addScaledVector(fwd, r + 0.004); ra.lookAt(V(0, 0, 0).copy(ra.position).add(fwd)); sc.add(ra);
-  } else {   // запасной вариант без площадных источников: частая цепочка мягких прожекторов вдоль трубки
-    const n = Math.max(4, Math.min(10, Math.round(len / 0.15)));
-    for (let i = 0; i < n; i++) {
-      const p = tube.localToWorld(V(0, (i + 0.5) / n * L2 - L2 / 2, 0));
-      const sp = new THREE.SpotLight(col, 3 * Math.pow(len, 0.8) / n, 4 + len, 45 * RAD, 1, 1.5); sp.position.copy(p).addScaledVector(fwd, -0.15);
-      sp.target.position.copy(p).addScaledVector(fwd, 3); sc.add(sp.target); sc.add(sp);
-    }
+  // True geometry shadows along the tube, avoiding box-shaped self-occlusion.
+  const shadow=shadowOK(o,budget), n=shadow&&hq&&T3.areaShadowId===o.id&&budget.n>=3?3:1;
+  for(let i=0;i<n;i++){
+    const p=tube.localToWorld(V(0,n===1?0:((i+.5)/n-.5)*L2,0));
+    const sp=new THREE.SpotLight(col, .8*Math.pow(len,.8)/n, 12, 80*RAD, .9, 2);
+    sp.position.copy(p).addScaledVector(fwd,r+.01);sp.target.position.copy(sp.position).addScaledVector(fwd,3);
+    if(shadow){budget.n--;sp.castShadow=true;sp.shadow.mapSize.set(1024,1024);sp.shadow.camera.near=.1;sp.shadow.bias=-.0007;sp.shadow.radius=-Math.max(3,Math.min(8,len*4));setPcss(sp,o.horiz?L2:.07,o.horiz?.07:L2);}
+    sc.add(sp.target,sp);
   }
 }
 // корпус COB-прибора (как amaran 300c): серый короб с ручкой сзади и крепление-вилка снизу; возвращает z передней грани
@@ -9377,9 +10032,26 @@ function cobBody(head) {
   head.userData.ay = AY;   // ось оптики выше точки крепления — свет выходим строго по ней
   return { AY, z0, gry, dk };
 }
+function fixtureHeadShadows(head,owner){
+  const depth=new THREE.ShaderMaterial({side:THREE.DoubleSide,
+    uniforms:{skipFixture:{value:0}},
+    vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'#include <packing>\nuniform float skipFixture;void main(){if(skipFixture>.5)discard;gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}'
+  });depth.userData.own=true;
+  head.traverse(m=>{
+    if(!m.isMesh)return;
+    m.geometry.computeBoundingBox();const size=m.geometry.boundingBox.getSize(V(0,0,0)).toArray().sort((a,b)=>b-a);
+    if(size[1]<.025)return; // ribs/trim do not add a second silhouette
+    m.castShadow=true;m.userData.noMerge=true;m.userData.fixtureHeadOwner=owner;m.customDepthMaterial=depth;
+    m.onBeforeShadow=(_r,_o,_camera,shadowCamera)=>{
+      depth.uniforms.skipFixture.value=shadowCamera.userData.fixtureOwner===owner?1:0;
+      depth.uniformsNeedUpdate=true;
+    };
+  });
+}
 function buildLight(sc, g, o, lit, shadowBudget) {
   const L = LIGHTS[o.kind] || LIGHTS.fresnel; const I = 1; const col = o.kind === 'sun' ? kelvin3(5600) : lightColor(o); // цвет — из режима CCT/HSI прибора
-  const h = o.h ?? 2; const [dx, dy] = dirOf(o.rot || 0); const hq = T3.quality === 'high';
+  const h = o.kind==='practical'?Math.min(o.h??1.6,practicalMaxHeight(o)):(o.h ?? 2); const [dx, dy] = dirOf(o.rot || 0); const hq = T3.quality === 'high';
   const emi = ownMat({ color: col, emissive: col, emissiveIntensity: lit ? 0.5 + 1.6 * I : 0.2, roughness: 0.6, side: THREE.DoubleSide });
   const black = mat('fixture', '#24262B', { roughness: 0.5, metalness: 0.4 }), steel = mat('steel', '#8A8F96', { roughness: 0.3, metalness: 0.8 });
   if (o.kind === 'sun') {
@@ -9618,7 +10290,12 @@ function buildLight(sc, g, o, lit, shadowBudget) {
   if(inverted){const ay=head.userData.ay||0;head.position.add(V(0,2*ay,0).applyQuaternion(head.quaternion));head.rotateZ(Math.PI);}
   if(mount==='boom'&&invertible)rollFixtureToBoom(head,o,mountPivot);
   else if(mount==='boom'&&k==='china')rollFixtureToBoom(head,o,head.userData.chinaPivot,true);
-  if(showHardware){
+  if(k==='practical'){
+    const top=Math.min(WALL_H-g.position.y,Math.max(.11,h+.11));
+    const ceiling=Math.max(top,WALL_H-g.position.y);
+    if(ceiling-top>.005)mrod(g,V(0,top,0),V(0,ceiling,0),.006,black,true);
+    mcyl(g,.05,.05,.018,black,0,ceiling-.009,0,20,true);
+  }else if(showHardware){
     g.updateWorldMatrix(true,true);const clear=new THREE.Box3().setFromObject(head).max.y+.06;
     if(k==='china'&&mount==='stand'){
       head.updateMatrix();const pivot=head.userData.chinaPivot.clone().applyMatrix4(head.matrix);buildDirectFixtureMount(g,o,pivot,false,clear);
@@ -9630,24 +10307,27 @@ function buildLight(sc, g, o, lit, shadowBudget) {
       buildDirectFixtureMount(g,o,pivot,above,clear,mount==='boom'&&invertible?V(1,0,0).applyQuaternion(head.quaternion):null);
     }
   }
+  fixtureHeadShadows(head,o.id);
   if (!lit) return;
   const wp = V(o.x, h+g.position.y, o.y);
   if (k === 'china') {
-    // Свет исходит из рассеивателя под юбкой. Широкий мягкий спад
-    // имитирует её экранирование без проекции силуэта корпуса на пол.
-    const sp = new THREE.SpotLight(col, 1.6 * I, 10, 79 * RAD, 0.9, 1.2);
+    // Wide emission with the original soft falloff.
+    const sp = new THREE.SpotLight(col, 1.6 * I, 10, CHINA_HALF * RAD, CHINA_PENUMBRA, 1.2);
     g.updateWorldMatrix(true,true);
     sp.position.copy(head.localToWorld(V(0,-0.09,0)));
     if (hq && shadowOK(o, shadowBudget)) {
       shadowBudget.n--;
       sp.castShadow = true;
       sp.shadow.mapSize.set(1024, 1024);
-      // Карта теней покрывает весь конус, включая мягкий край.
-      sp.shadow.radius = 12;
+      // A perspective shadow camera cannot exceed 180 degrees. Retain its
+      // previous 168-degree coverage while the faint outer light extends higher.
+      sp.shadow.focus = 84 / CHINA_HALF;
+      sp.shadow.radius = -12; // Opt into receiver-plane PCF correction, retaining the soft radius.
       sp.shadow.bias = -0.001;
+      sp.shadow.camera.near = .1;
     }
     sp.target.position.copy(head.localToWorld(V(0,-3,0))); sc.add(sp.target); sc.add(sp);
-    const fill = new THREE.PointLight(col, 0.25 * I, 5, 1.5); fill.position.copy(head.localToWorld(V(0,-.2,0))); sc.add(fill);   // слабое заполнение вокруг шара
+    const fill = new THREE.PointLight(col, 0.25 * I, 5, 1.5); fill.position.copy(head.localToWorld(V(0,-.2,0))); sc.add(fill);
   } else if (k === 'practical') {
     // подвесной абажур: основной свет вниз из раструба, немного вверх на потолок и слабое свечение ткани
     const dn = new THREE.SpotLight(col, 1.5 * I, 6, 65 * RAD, 1, 1.5); dn.position.copy(wp).add(V(0, 0.08, 0)); dn.target.position.copy(wp).add(V(0, -3, 0)); sc.add(dn.target);
@@ -9665,7 +10345,7 @@ function buildLight(sc, g, o, lit, shadowBudget) {
     const c = head.localToWorld(V(0, ay, -0.03)), n = head.localToWorld(V(0, ay, -1)).sub(head.localToWorld(V(0, ay, 0))).normalize();
     T3.refl.push({ c, n, r: 0.5, oid: o.id });
   } else {
-    const beam = lightBeam(o, head), ang = beam.half * RAD, power = (k === 'spot' ? 3.2 : 2.6) * I;
+    const beam = lightBeam(o, head), ang = beam.half * RAD, power = (k === 'spot' ? 3.2 : 2.6) * I * fixtureOpticalGain(o);
     g.updateWorldMatrix(true, true); const fz = (head.userData.front || -0.2) - 0.06;
     const ay = head.userData.ay || 0, gobo = k === 'spot' ? goboInfo(o) : null;
     const frame = beam.frame;
@@ -9673,16 +10353,23 @@ function buildLight(sc, g, o, lit, shadowBudget) {
     // Разносим точки вдоль светящейся поверхности, если бюджет вмещает ещё две карты теней.
     const areaShadow = hasShadow && T3.areaShadowId === o.id && shadowBudget.n >= 3;
     const { w, h: faceH } = beam.size;
-    const offset = Math.max(w, faceH) * 0.32;
+    const offset = Math.max(w, faceH) * 0.38;
+    const broad = ['softbox','stripbox','mat','panel','kino'].includes(k);
     const samples = areaShadow ? [[-offset, 0.27], [0, 0.46], [offset, 0.27]] : [[0, 1]];
+    const rotation = head.getWorldQuaternion(new THREE.Quaternion()), right=V(1,0,0).applyQuaternion(rotation), up=V(0,1,0).applyQuaternion(rotation);
+    if(broad&&!o.grid&&!hasShadow){
+      if(!T3.rectInit){THREE.RectAreaLightUniformsLib.init();T3.rectInit=true;}
+      const ra=new THREE.RectAreaLight(col,power*3/Math.max(.1,w*faceH),w,faceH);
+      ra.position.copy(V(...beam.origin));ra.quaternion.copy(rotation);ra.userData.areaOcclusion=true;sc.add(ra);return;
+    }
     for (const [shift, weight] of samples) {
-      const x = w >= faceH ? shift : 0, y = ay + (w < faceH ? shift : 0);
+      const x = w >= faceH ? shift : 0, y = w < faceH ? shift : 0;
       const sp = new THREE.SpotLight(col, power * weight, beam.range * 3.2, ang, beam.penumbra, 1.3);
       if (frame) {
-        sp.position.set(frame.x - x * frame.dz, frame.y, frame.z + x * frame.dx);
+        sp.position.copy(V(frame.x,frame.y,frame.z)).addScaledVector(right,x).addScaledVector(up,y);
         sp.target.position.copy(sp.position).addScaledVector(V(...beam.direction),3);
       } else {
-        sp.position.copy(shift ? head.localToWorld(V(x, y, fz)) : V(...beam.origin));
+        sp.position.copy(V(...beam.origin)).addScaledVector(right,x).addScaledVector(up,y);
         sp.target.position.copy(sp.position).addScaledVector(V(...beam.direction),3);
       }
       if (gobo) { sp.map = gobo.texture; sp.userData.goboGain = gobo.gain; }
@@ -9693,8 +10380,10 @@ function buildLight(sc, g, o, lit, shadowBudget) {
         const size = Math.min(shadowMapFor(k, hq, ang), areaShadow ? 1024 : Infinity);
         sp.shadow.mapSize.set(size, size);
         sp.shadow.bias = k === 'spot' ? -0.00005 : -0.0008;
+        sp.shadow.normalBias = broad ? .012 : .008;
         sp.shadow.camera.near = 0.1;
         sp.shadow.radius = shadowRadiusFor(k, size, ang, Math.min(3, L.len * 3.2), o);
+        if(broad)setPcss(sp,w,faceH);
       }
       sc.add(sp.target, sp);
       if (gobo) syncGoboProjection(sp);
@@ -10109,11 +10798,12 @@ function neonTextTex(text, col, aspect) {
 }
 // какие приборы получат тени (их число ограничено): сначала те, что сильнее всего светят на героев —
 // яркость прибора × близость к герою × попадание героя в луч. Без героев — по яркости и близости к центру площадки.
-const SHADOW_KINDS_OFF = ['sun', 'astera', 'reflector', 'p_small', 'p_neon', 'p_candle'];
+const SHADOW_KINDS_OFF = ['sun', 'reflector', 'p_small', 'p_neon', 'p_candle'];
 function shadowPicks(n, hq) {
   const heroes = objs().filter(o => o.type === 'hero');
   const b = t3bounds(), cx = (b.minx + b.maxx) / 2, cy = (b.miny + b.maxy) / 2;
   const targets = (heroes.length ? heroes.map(h => [h.x, h.y, stageElevation(h)+(h.pose === 'sit' ? 1.1 : 1.5)]) : [[cx, cy, 1.2+stageElevationAt(cx,cy)]]).concat(objs().filter(o=>isReflector(o)||o.type==='light'&&o.kind==='reflector').map(r=>{if(isReflector(r)){const [x,y,z]=flagPose(r).center;return [x,z,y];}return [r.x,r.y,stageElevation(r)+(r.h||2)-.5];}));
+  const props=objs().filter(o=>o.type==='prop'&&!isStage(o)).map(o=>[o.x,o.y,stageElevation(o)+(o.h||1)*.65]);
   const cand = objs().filter(o => o.type === 'light' && !SHADOW_KINDS_OFF.includes(o.kind)).map(o => {
     const L = LIGHTS[o.kind] || LIGHTS.fresnel, prac = PRAC_FIXED.includes(o.kind) || o.kind === 'practical';
     const beam = lightBeam(o), omni = beam.omni && !L.rotIcon;
@@ -10130,17 +10820,38 @@ function shadowPicks(n, hq) {
       if (!omni) { const ang = Math.acos(Math.max(-1, Math.min(1, (vx * ax + vy * az + vz * ay) / (Math.sqrt(d2) || 1e-3)))) / RAD, half = beam.half || 45; cone = ang <= half ? 1 : Math.max(0, 1 - (ang - half) / 35); }
       s += cone / (0.5 + d2);
     });
-    return { id: o.id, score: base * power * (s + 0.0001) };
-  }).filter(Boolean).sort((a, b) => b.score - a.score);
+    // A fixture lighting a nearby prop must not lose its depth map simply
+    // because its beam misses the actors. Preserve visible set-dressing shadows.
+    for(const [x,y,z] of props){
+      const vx=x-ox,vy=y-oz,vz=z-oy,d2=vx*vx+vy*vy+vz*vz;
+      const cosine=(vx*ax+vy*az+vz*ay)/(Math.sqrt(d2)||1e-3);
+      const cone=omni?1:Math.max(0,1-Math.max(0,Math.acos(Math.max(-1,Math.min(1,cosine)))/RAD-(beam.half||45))/15);
+      s=Math.max(s,2*cone/(.5+d2));
+    }
+    return { id: o.id, sharp: ['fresnel','spot'].includes(o.kind)&&s>.01?1:0, score: base * power * (s + 0.0001) };
+  }).filter(Boolean).sort((a, b) => b.sharp-a.sharp || b.score - a.score);
   return new Set(cand.slice(0, n).map(c => c.id));
 }
 const shadowOK = (o, budget) => budget.n > 0 && (!T3.shadowIds || T3.shadowIds.has(o.id));
 function areaShadowFixture(picks, limit) {
-  if (T3.quality !== 'high' || limit - picks.size < 2) return null;
-  return [...picks].find(id => {
-    const o = byId(id);
-    return ['softbox', 'stripbox', 'panel', 'mat'].includes(o?.kind) && emitOf(o.kind, o) >= 0.5;
-  }) || null;
+  return null; // PCSS uses one shadow map per finite emitter.
+}
+function windowShadowLimit(high){
+  const limit=high?4:2;
+  if((T3.r?.capabilities.maxTextures||16)>16)return limit;
+  const fixtures=objs().filter(o=>o.type==='light'&&!SHADOW_KINDS_OFF.includes(o.kind)&&lightEnabled(o)&&lightPower(o)>0).length;
+  // Reserve most maps for real fixtures on a dressed set; previously four
+  // windows could consume the budget and remove direct prop shadows.
+  return fixtures>4?1:limit;
+}
+function fixtureShadowLimit(high){
+  const limit=high?HIGH_LIGHT_SHADOWS:3;
+  // D3D11/mobile GPUs often expose only 16 fragment texture units. Reserve
+  // space for material maps, LTC, wall/flag atlases and gobo projections.
+  if((T3.r?.capabilities.maxTextures||16)>16)return limit;
+  const windows=Math.min(windowShadowLimit(high),objs().filter(o=>o.type==='window'&&windowLightPower(o)>0).length);
+  const extra=objs().filter(o=>o.type==='light'&&(o.kind==='sun'||o.kind==='spot'&&o.gobo)).length;
+  return Math.max(0,limit-windows-extra);
 }
 const sunRoofMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
 // подписи, закрепление, формат кадра и т. п. на 3D-сцену не влияют — их правка не должна пересобирать сцену
@@ -10155,6 +10866,7 @@ function objectModelKey(o) {
   if(o.type==='hero')return o.sex==='f'?'f:'+HUMAN.fState:'m:'+HUMAN.state+':'+!!HUMAN.mLod;
   if(o.type!=='prop')return '';
   if(o.kind==='plant')return PLANT.states[plantKey(o)]==='ready'?'plant:'+plantKey(o):'placeholder';
+  if(o.kind==='christmas_tree')return CHRISTMAS_TREE.model?'model':'placeholder';
   if(o.kind==='ochair')return CHAIR.model?'model':'placeholder';
   if(o.kind==='cabinet')return CABINET.model?'model':'placeholder';
   if(o.kind==='curtain')return CURTAIN_MODEL.model?'model':'placeholder';
@@ -10252,12 +10964,16 @@ function t3build(lit, sync, directOnly=false) {
   if (lit) sc.add(new THREE.HemisphereLight(c3('#C9D3E2'), c3('#3A2E24'), 0.28));
   else { sc.add(new THREE.HemisphereLight(0xffffff, c3('#6A5E52'), 0.95)); const dl = new THREE.DirectionalLight(0xffffff, 0.45); dl.position.set(cx + 3, 7, cz + 5); sc.add(dl); }
   buildWalls(sc);
-  const budget = { n: T3.quality === 'high' ? HIGH_LIGHT_SHADOWS : 3 };
+  const budget = { n: fixtureShadowLimit(T3.quality === 'high') };
   T3.shadowIds = shadowPicks(budget.n, T3.quality === 'high');
   T3.areaShadowId = areaShadowFixture(T3.shadowIds, budget.n);
+  // Dedicated, bounded map budget for window area shadows.
+  const windows=objs().filter(o=>o.type==='window'&&windowLightPower(o)>0).sort((a,b)=>windowLightPower(b)*segOf(b).len*(winTop(b)-winSill(b))-windowLightPower(a)*segOf(a).len*(winTop(a)-winSill(a)));
+  const windowBudget=windowShadowLimit(T3.quality==='high');
+  const windowMaps=new Map(windows.slice(0,windowBudget).map(o=>[o.id,1]));
   const buildObject = o => {
     if (retained.has(o.id)) { const g = retained.get(o.id); T3.byId[o.id] = g; sc.add(g); }
-    else if (o.type === 'window' || o.type === 'door') buildOpening(sc, o, lit);
+    else if (o.type === 'window' || o.type === 'door') buildOpening(sc, o, lit, windowMaps.get(o.id)||0);
     else t3obj(sc, o, lit, budget);
   };
   const finishBuild = () => {
@@ -10294,7 +11010,8 @@ function t3obj(sc, o, lit, budget) {
     else if (o.type === 'light') {
       const n0 = sc.children.length; buildLight(sc, g, o, lit, budget);
       const nodes = sc.children.slice(n0); (T3.nodesOf || (T3.nodesOf = {}))[o.id] = nodes;   // источники, их цели и солнечный диск живут в корне сцены — удаляем вместе с прибором
-      const ls = nodes.filter(l => l.isLight); ls.forEach(l => { l.userData.base = l.intensity; l.userData.oid = o.id; l.userData.soft = softR2(o.kind) * (o.kind === 'softbox' || o.kind === 'stripbox' ? emitOf(o.kind, o) / 0.9 : o.kind === 'panel' ? Math.max(panelW(o), panelH(o)) / 0.5 : 1); if (l.castShadow && l.shadow) l.shadow.normalBias = l.userData.sun ? 0.01 : o.kind === 'spot' ? 0.005 : 0.03; });
+      nodes.filter(l=>l.isLight&&l.shadow).forEach(l=>l.shadow.camera.userData.fixtureOwner=o.id);
+      const ls = nodes.filter(l => l.isLight); ls.forEach(l => { l.userData.base = l.intensity; l.userData.oid = o.id; l.userData.soft = softR2(o.kind) * (o.kind === 'softbox' || o.kind === 'stripbox' ? emitOf(o.kind, o) / 0.9 : o.kind === 'panel' ? Math.max(panelW(o), panelH(o)) / 0.5 : 1); if (l.castShadow && l.shadow) l.shadow.normalBias = l.userData.sun ? 0.01 : l.userData.pcss ? .002 : o.kind === 'spot' ? 0.005 : 0.008; });
       if (o.kind !== 'sun' && (o.h || 0)+g.position.y < WALL_H) ls.forEach(l => {
         const drop = l.position.y - (WALL_H - 0.03);
         if (drop > 0) { l.position.y -= drop; if (l.target) l.target.position.y -= drop; }
@@ -10327,8 +11044,8 @@ function t3partial(sc, lit, K,directOnly=false) {
   if ([...ids].some(id => { const o = byId(id) || was(id); return o && (isStage(o)||SUPPORT_H[o.kind] !== undefined); }))
     objs().forEach(o => { if ((o.type==='prop'||o.type==='light')&&ON_TABLE.includes(o.kind)) ids.add(o.id); });
   let camsChanged = false, other = false, lightChanged = [...ids].some(id => { const o = byId(id) || was(id); return o && o.type === 'light'; });
-  const maxShadows = T3.quality === 'high' ? HIGH_LIGHT_SHADOWS : 3, budget = { n: maxShadows };
-  if (lightChanged || [...ids].some(id => {const o=byId(id)||was(id);return o?.type==='hero'||isReflector(o);})) {
+  const maxShadows = fixtureShadowLimit(T3.quality === 'high'), budget = { n: maxShadows };
+  if (lightChanged || [...ids].some(id => {const o=byId(id)||was(id);return o?.type==='hero'||o?.type==='prop';})) {
     const picks = shadowPicks(maxShadows, T3.quality === 'high'), old = T3.shadowIds || new Set();
     const areaId = areaShadowFixture(picks, maxShadows);
     if (areaId !== T3.areaShadowId) {
@@ -10406,10 +11123,10 @@ function draftBounce(sc){
   const wallHit=(p,d,max)=>{let hit=null;for(const w of walls){const ex=w.x2-w.x1,ez=w.y2-w.y1,den=d.x*ez-d.z*ex;if(Math.abs(den)<1e-7)continue;const wx=w.x1-p.x,wz=w.y1-p.z,t=(wx*ez-wz*ex)/den,u=(wx*d.z-wz*d.x)/den,y=p.y+t*d.y;if(t>.06&&t<max&&u>=0&&u<=1&&y>=0&&y<=WALL_H){const n=V(-ez,0,ex).normalize();if(n.dot(d)>0)n.negate();hit={t,n,col:w.col};max=t;}}return hit;};
   const panelHit=(p,d,max)=>panels.some(q=>{const n=V(...q.normal),den=n.dot(d);if(Math.abs(den)<1e-6)return false;const t=V(...q.center).sub(p).dot(n)/den;if(t<.06||t>max-.08)return false;const v=p.clone().addScaledVector(d,t).sub(V(...q.center));return Math.abs(v.dot(V(...q.tangent)))<q.hw&&Math.abs(v.dot(V(...q.up)))<q.hh;});
   const axis=l=>l.isSpotLight||l.userData.sun?l.target.position.clone().sub(l.position).normalize():l.isRectAreaLight?V(0,0,-1).applyQuaternion(l.quaternion):V(0,-1,0);
-  const energy=(l,p,n)=>{const v=p.clone().sub(l.position),dist=v.length();if(dist<.06)return 0;v.divideScalar(dist);const cos=Math.max(0,-v.dot(n));if(!cos)return 0;const dot=axis(l).dot(v);let cone=1;if(l.isSpotLight){const edge=Math.cos(l.angle),core=Math.cos(l.angle*(1-l.penumbra));cone=Math.max(0,Math.min(1,(dot-edge)/Math.max(.001,core-edge)));}else if(l.isRectAreaLight)cone=Math.max(0,dot);const att=l.isRectAreaLight?l.width*l.height*1.2/Math.max(1,dist*dist):Math.pow(Math.max(0,1-dist/(l.distance||25)),l.decay||1)/(1+(dist/2.5)**2);return l.intensity*cone*cos*att*(l.userData.goboGain??1);};
+  const energy=(l,p,n,legacy=false)=>{const v=p.clone().sub(l.position),dist=v.length();if(dist<.06)return 0;v.divideScalar(dist);const cos=Math.max(0,-v.dot(n));if(!cos)return 0;const dot=axis(l).dot(v);let cone=1;if(l.isSpotLight){const edge=Math.cos(l.angle),core=Math.cos(l.angle*(1-l.penumbra));cone=Math.max(0,Math.min(1,(dot-edge)/Math.max(.001,core-edge)));}else if(l.isRectAreaLight)cone=Math.max(0,dot);const att=l.isRectAreaLight?l.width*l.height*1.2/Math.max(1,dist*dist):legacy?Math.pow(Math.max(0,1-dist/(l.distance||25)),l.decay||1)/(1+(dist/2.5)**2):fixtureDistanceFalloff(dist,l.distance||0);return l.intensity*cone*cos*att*(l.userData.goboGain??1);};
   const add=(l,p,d,sunArea=0)=>{let hit=wallHit(p,d,25),max=hit?.t??25;const plane=(y,n,col,valid)=>{if(Math.abs(d.y)<1e-7)return;const t=(y-p.y)/d.y,x=p.x+t*d.x,z=p.z+t*d.z;if(t>.06&&t<max&&valid(x,z)){hit={t,n,col};max=t;}};plane(0,V(0,1,0),floorColor,inside);if(walls.length)plane(WALL_H,V(0,-1,0),ceilColor,inside);for(const s of stages)plane(s.h,V(0,1,0),c3(floorCol(s)).multiplyScalar(.65),(x,z)=>Math.abs(x-s.x)<=s.w/2&&Math.abs(z-s.y)<=s.d/2);if(!hit||panelHit(p,d,hit.t))return;const q=p.clone().addScaledVector(d,hit.t),E=sunArea?l.intensity*Math.max(0,-d.dot(hit.n)):energy(l,q,hit.n);if(E<.002)return;const area=Math.min(3.24,Math.max(.12,sunArea||hit.t*hit.t*.20)),col=l.color.clone().multiply(hit.col).multiplyScalar(E*.7);const power=Math.max(col.r,col.g,col.b);if(power>0)candidates.push({p:q.addScaledVector(hit.n,.07),n:hit.n,col,power,area,weight:power*area});};
   for(const l of sources){if(l.userData.sun){const d=axis(l);for(const w of objects.filter(o=>o.type==='window')){const p=V((w.x1+w.x2)/2,(winSill(w)+winTop(w))/2,(w.y1+w.y2)/2),sg=segOf(w),[nx,nz]=outward(p.x,p.z,sg.nx,sg.ny),inc=-(nx*d.x+nz*d.z);if(inc>.05)add(l,p.addScaledVector(d,.13/inc),d,Math.min(3.24,sg.len*(winTop(w)-winSill(w))*inc));}}else if(l.isSpotLight||l.isRectAreaLight||l.isPointLight)add(l,l.position,axis(l));}
-  for(const o of objects.filter(isReflector)){const rf=reflectorPose(o),col=new THREE.Color(0,0,0);for(const l of sources){if(l.userData.sun)continue;const d=rf.c.clone().sub(l.position),dist=d.length();if(dist<.06)continue;d.divideScalar(dist);if(wallHit(l.position,d,dist-.08)||panelHit(l.position,d,dist))continue;const E=energy(l,rf.c,rf.n)*.576;col.r+=l.color.r*E;col.g+=l.color.g*E;col.b+=l.color.b*E;}const power=Math.min(1.32,Math.max(col.r,col.g,col.b)),area=Math.min(2,4*rf.hw*rf.hh);if(power>.001)candidates.push({p:rf.c.clone().addScaledVector(rf.n,.07),n:rf.n,col,power,area,weight:power*area});}
+  for(const o of objects.filter(isReflector)){const rf=reflectorPose(o),col=new THREE.Color(0,0,0);for(const l of sources){if(l.userData.sun)continue;const d=rf.c.clone().sub(l.position),dist=d.length();if(dist<.06)continue;d.divideScalar(dist);if(wallHit(l.position,d,dist-.08)||panelHit(l.position,d,dist))continue;const E=energy(l,rf.c,rf.n,true)*.576;col.r+=l.color.r*E;col.g+=l.color.g*E;col.b+=l.color.b*E;}const power=Math.min(1.32,Math.max(col.r,col.g,col.b)),area=Math.min(2,4*rf.hw*rf.hh);if(power>.001)candidates.push({p:rf.c.clone().addScaledVector(rf.n,.07),n:rf.n,col,power,area,weight:power*area});}
   candidates.sort((a,b)=>b.weight-a.weight);const chosen=candidates.slice(0,areas.length),total=chosen.reduce((s,c)=>s+c.weight,0),scale=Math.min(1,1.68/Math.max(.001,total));
   chosen.forEach((c,i)=>{const {l,index}=areas[i];l.color.copy(c.col).multiplyScalar(1/Math.max(.001,Math.max(c.col.r,c.col.g,c.col.b)));l.intensity=c.power*scale;l.width=l.height=Math.sqrt(c.area);l.position.copy(c.p);l.lookAt(c.p.clone().add(c.n));if(index<16)WOCC.raReach[index]=((l.width+l.height)/2+Math.sqrt(l.intensity*c.area/.004))**2;});
   if(hemi&&candidates.length){const tint=new THREE.Color(0,0,0);for(const c of candidates){tint.r+=c.col.r*c.area;tint.g+=c.col.g*c.area;tint.b+=c.col.b*c.area;}const roomArea=Math.max(15,(bounds.maxx-bounds.minx)*(bounds.maxy-bounds.miny)*2+walls.reduce((s,w)=>s+Math.hypot(w.x2-w.x1,w.y2-w.y1)*WALL_H,0));tint.multiplyScalar((areas.length?.6:1.8)/roomArea);tint.r=Math.min(.25,tint.r);tint.g=Math.min(.25,tint.g);tint.b=Math.min(.25,tint.b);hemi[0].color.add(tint);hemi[0].groundColor.add(tint);}
@@ -10441,15 +11158,15 @@ function t3bounceRun(sc) {
     return rc.intersectObjects(isSun ? sunBlockers : blockers, false).some(hit => !sourceId || owners.get(hit.object) !== sourceId);
   };
   // освещённость точки p с нормалью n от источника l (как в шейдере three r128: затухание по distance/decay, мягкий край конуса, закон косинуса)
-  const irr = (l, p, n) => {
+  const irr = (l, p, n, legacy=false) => {
     const pos = l.position, v = p.clone().sub(pos), d = v.length(); if (d < 1e-3) return 0; v.divideScalar(d);
-    const att = l.isRectAreaLight ? 1 / Math.max(1, d * d) : l.distance > 0 ? Math.pow(Math.max(0, 1 - d / l.distance), l.decay || 1) : (l.decay ? 1 / Math.max(1, d * d) : 1);   // площадной (Astera) гаснет как 1/d², солнце (decay 0) не затухает
+    const att = l.isRectAreaLight ? 1 / Math.max(1, d * d) : legacy ? (l.distance>0?Math.pow(Math.max(0,1-d/l.distance),Math.abs(l.decay)||1):(l.decay?1/Math.max(1,d*d):1)) : l.decay<0?Math.pow(Math.max(0,1-d/l.distance),-l.decay):l.decay?fixtureDistanceFalloff(d,l.distance||0):1;   // площадной (Astera) гаснет как 1/d², солнце (decay 0) не затухает
     let sf = 1, I = l.intensity * (l.userData.goboGain == null ? 1 : l.userData.goboGain);
     if (l.isSpotLight) { const ax = l.target.position.clone().sub(pos).normalize(); sf = ss(Math.cos(l.angle), Math.cos(l.angle * (1 - l.penumbra)), v.dot(ax)); }
     if (l.isRectAreaLight) { const ax = V(0, 0, -1).applyQuaternion(l.quaternion); sf = Math.max(0, v.dot(ax)); I = l.intensity * l.width * l.height * 1.2; }
     // Direct fixtures use the legacy artistic falloff; the reflected energy
     // must also account for the distance travelled before hitting a surface.
-    const travel=l.isRectAreaLight||l.userData.bounce?1:1/(1+(d/2.5)**2);
+    const travel=legacy&&!l.isRectAreaLight&&!l.userData.bounce?1/(1+(d/2.5)**2):1;
     const cs = Math.max(0, -v.dot(n)); return I * att * sf * cs * travel;
   };
   const added = [];
@@ -10464,7 +11181,7 @@ function t3bounceRun(sc) {
       const sunDir = l.userData.sun ? l.position.clone().sub(l.target.position).normalize() : null;
       let energy = 0;
       for (const p of points) {
-        const e = sunDir ? l.intensity * Math.max(0, rf.n.dot(sunDir)) : irr(l, p, rf.n);
+        const e = sunDir ? l.intensity * Math.max(0, rf.n.dot(sunDir)) : irr(l, p, rf.n, true);
         const from = sunDir ? p.clone().addScaledVector(sunDir, l.shadow.camera.far) : l.position;
         if (e > 0.005 && !blocked(from, p, l.userData.oid, sunDir)) energy += e;
       }
@@ -10476,7 +11193,7 @@ function t3bounceRun(sc) {
     // A passive 1 m disk cannot illuminate a whole room like a powered lamp.
     // Rapid, smooth decay approximates its finite emitting area in the legacy renderer.
     const areaScale=rf.hw!=null?Math.min(2,4*rf.hw*rf.hh):1;
-    const sp = new THREE.SpotLight(cc, Math.min(1.32, 0.576 * E)*areaScale, 4.5, 80 * RAD, 0.9, 3.5); sp.userData.bounce = true;sp.userData.oid=rf.oid;sp.userData.reflectorArea=areaScale;
+    const sp = new THREE.SpotLight(cc, Math.min(1.32, 0.576 * E)*areaScale, 4.5, 80 * RAD, 0.9, -3.5); sp.userData.bounce = true;sp.userData.oid=rf.oid;sp.userData.reflectorArea=areaScale;
     sp.position.copy(rf.c).addScaledVector(rf.n, 0.05); sp.target.position.copy(rf.c).addScaledVector(rf.n, 3); sc.add(sp.target); sc.add(sp); added.push(sp);
   });
   if (T3.quality === 'high' && added.length && sc.children.filter(l => l.isLight && l.castShadow && !l.userData.sun).length < 7) {
@@ -10572,7 +11289,10 @@ function t3bounceRun(sc) {
   // maps or render passes: the same visibility atlas is used for each patch.
   const budget=Math.max(0,Math.min(hq?4:2,16-sc.children.filter(l=>l.isRectAreaLight).length));
   const strongest=[...patches.values()].sort((a,b)=>b.weight-a.weight).slice(0,budget);
-  const total=strongest.reduce((sum,b)=>sum+b.weight,0),gain=.7*Math.min(1,2.4/Math.max(total,.001));
+  // A diffuse surface returns radiance E * albedo / pi. A room-wide fixed
+  // flux ceiling made a brightly lit white wall stop responding to its source.
+  // Distance, incidence and material absorption were already applied above.
+  const gain=1/Math.PI;
   strongest.forEach(b => {
     const p=b.p.multiplyScalar(1/b.weight),area=Math.max(.12,Math.min(cells*cells,b.area)),w=Math.sqrt(area),h=w;
     const color=b.flux.clone().multiplyScalar(gain/Math.max(b.area,.01));
@@ -10606,7 +11326,7 @@ function shadowPreviewSize(l,preview){
   if(preview){
     if(saved||Math.max(sh.mapSize.x,sh.mapSize.y)<=512)return;
     l.userData.previewShadow=[sh.mapSize.x,sh.mapSize.y,sh.radius];
-    const scale=512/Math.max(sh.mapSize.x,sh.mapSize.y);sh.mapSize.set(Math.round(sh.mapSize.x*scale),Math.round(sh.mapSize.y*scale));sh.radius=Math.max(1,sh.radius*scale);
+    const scale=512/Math.max(sh.mapSize.x,sh.mapSize.y);sh.mapSize.set(Math.round(sh.mapSize.x*scale),Math.round(sh.mapSize.y*scale));sh.radius=Math.sign(sh.radius||1)*Math.max(1,Math.abs(sh.radius)*scale);
   }else{
     if(!saved)return;sh.mapSize.set(saved[0],saved[1]);sh.radius=saved[2];delete l.userData.previewShadow;
   }
@@ -10616,6 +11336,8 @@ function shadowPreviewSize(l,preview){
 function shadowSync(r, skip, preview=false) {
   r.shadowMap.autoUpdate = false;
   if (!r.userData) r.userData = {}; if (!r.userData.rid) r.userData.rid = 'r' + (++SH_RID);
+  const cached=r.userData.shadowSyncState;
+  if(!skip&&cached&&cached.scene===T3.scene&&cached.project===S.project&&cached.rev===S.rev&&cached.occ===T3.occVer&&cached.ver===T3.ver&&cached.preview===preview&&cached.direct===T3.directOnly&&!r.shadowMap.needsUpdate)return;
   const rid = r.userData.rid, occ = T3.occVer || 0, per = sceneKeys().per; let any = false;
   if (T3.scene) T3.scene.traverse(l => {
     if (!l.isLight || !l.castShadow || !l.shadow) return;
@@ -10626,6 +11348,9 @@ function shadowSync(r, skip, preview=false) {
     l.shadow.needsUpdate = need; if (need) { sv[rid] = key; any = true; }
   });
   r.shadowMap.needsUpdate = any;
+  // Camera motion changes none of these inputs. A culled camera pass clears
+  // the memo so its deferred lights are reconsidered by the following view.
+  r.userData.shadowSyncState=skip?null:{scene:T3.scene,project:S.project,rev:S.rev,occ:T3.occVer,ver:T3.ver,preview,direct:T3.directOnly};
 }
 /* кадр камеры: приборы, чей свет (сфера дальности) не попадает в угол зрения камеры, на время кадра гасятся,
    и их тени не пересчитываются — считается только то, что видно в кадре */
@@ -10649,7 +11374,7 @@ function viewExposure(r, sc, lit) {
   const E = 0.67 * Math.max(0.32, Math.min(1.12, 1.05 * Math.pow(18 / Math.max(6, power), 0.42)));
   T3.exposure = E; T3.expKey = ek; return E;
 }
-const EXPOSURE_SETTLE = 400, EXPOSURE_FADE = 650, EXPOSURE_CACHE_VERSION = 10;
+const EXPOSURE_SETTLE = 400, EXPOSURE_FADE = 650, EXPOSURE_CACHE_VERSION = 19;
 // Стойки и крепёж меняют геометрию/локальные тени, но не настройки света.
 // Их положение и вид не должны заставлять автоматику затемнять весь кадр.
 const EXPOSURE_LABELS = new Set(['name', 'cap', 'locked', 'showLbl', 'lbl', 'desc', 'stand', 'mount', 'boomDx', 'boomDy']);
@@ -10714,7 +11439,7 @@ function frameExposure(r, sc) {
     const measured = !!saved && saved.version===EXPOSURE_CACHE_VERSION && saved.signature === exposureSignature(token);
     // Из старого алгоритма не наследуем заведомо пересвеченный первый кадр.
     const estimate=viewExposure(r,sc,true);
-    const target=saved?.version===EXPOSURE_CACHE_VERSION?saved.target:estimate;
+    const target=saved?.version>=11?saved.target:estimate;
     exposureState = { project: S.pid, token, target, start: 0, due: 0, measured };
   } else if (exposureState.token !== token) {
     const value = exposureValue(exposureState);
@@ -10846,16 +11571,15 @@ function measureExposureStats(bitmap, faces, current, estimate, mask, depths) {
   // Ориентируемся на наиболее светлое лицо, а не на среднее лицо в тени.
   const face = faceMid.length ? current * Math.min(
     exposureLinear(174) / exposureLinear(Math.max(...faceMid)),
-    exposureLinear(204) / exposureLinear(Math.max(...faceHigh)),
-    3
+    exposureLinear(185) / exposureLinear(Math.max(...faceHigh))
   ) : Infinity;
-  return { face, highlight, fallback: Math.min(estimate * 1.4, highlight) };
+  return { face, highlight, fallback: Math.min(estimate * 1.4, highlight), facePeak:faceHigh.length?Math.max(...faceHigh):0, bright };
 }
 function exposureTarget(samples) {
   const face = Math.min(...samples.map(s=>s.face));
   const highlight = Math.min(...samples.map(s=>s.highlight));
   const fallback = Math.min(...samples.map(s=>s.fallback));
-  return Math.max(0.04, Math.min(1.12, Number.isFinite(face) ? face : fallback, highlight));
+  return Math.max(0.04, Math.min(32, Number.isFinite(face) ? face : fallback, highlight));
 }
 function measureExposure(bitmap, faces, current, estimate, mask) {
   return exposureTarget([measureExposureStats(bitmap, faces, current, estimate, mask)]);
@@ -10929,7 +11653,7 @@ function probeExposureScene(pc,width,height,estimate,probe,{overview=false,heroI
     const {mask,depths}=exposureMaskPass(r,pc,target,width,height);
     const faces=overview?[]:exposureFaces(pc,width,height,!!heroId).filter(f=>!heroId||f.id===heroId);
     const stats=measureExposureStats(ldrFrameCanvas(frame),faces,probe,estimate,mask,depths);
-    if(heroId){stats.highlight=Infinity;stats.fallback=Infinity;}
+    if(heroId&&Number.isFinite(stats.face)){stats.highlight=Infinity;stats.fallback=Infinity;}
     return {stats,frame,mask,depths};
   }finally{
     cl?.restore();visible.forEach(([o,v])=>o.visible=v);
@@ -10978,21 +11702,42 @@ function meterExposure(entry, source, cam, sourceW, sourceH) {
   const valid = () => exposureState === entry && S.pid === entry.project && exposureLightKey() === entry.token;
   const samples = [];
   entry.pending = (async () => {
-    const probe=Math.min(.42,Math.max(.15,estimate));
+    const probe=Math.min(.18,Math.max(.06,estimate));
     do {
       await new Promise(resolve=>setTimeout(resolve,50));
       if(!valid()||!T3.lit)return false;
     }while(planPreviewMotion()||T3.pendingBuild||T3.compileBusy||!t3compile(T3.r,T3.scene,cam));
-    for(const v of sceneExposureViews()){
+    const views=sceneExposureViews();
+    for(const v of views){
       // Один общий замер на изменение света: не зависит от ракурса или списка камер.
       await new Promise(resolve=>setTimeout(resolve,24));
       while(valid()&&(planPreviewMotion()||T3.compileBusy||T3.pendingBuild||V3.motionUntil>performance.now()))await new Promise(resolve=>setTimeout(resolve,80));
       if(!valid()||!T3.lit)return false;
       const result=probeExposureScene(v.pc,v.width,v.height,estimate,probe,v);
-      if(result)samples.push(result.stats);
+      if(result)samples.push({view:v,stats:result.stats});
     }
     if (!valid() || !samples.length) return false;
-    const next = exposureTarget(samples);
+    let next = exposureTarget(samples.map(row=>row.stats));
+    // Validate the predicted target in both directions: LDR/ACES inversion is
+    // approximate, so dark faces may need a further increase as well as a cut.
+    let candidates=samples.filter(row=>exposureTarget([row.stats])<=next*1.18);
+    for(let pass=0;pass<4&&candidates.length;pass++){
+      // Retain all other views' limits: an increase must still protect bright
+      // set details and every face, including those not re-rendered this pass.
+      for(const row of candidates){
+        const v=row.view;
+        await new Promise(resolve=>setTimeout(resolve,24));
+        while(valid()&&(planPreviewMotion()||T3.compileBusy||T3.pendingBuild||V3.motionUntil>performance.now()))await new Promise(resolve=>setTimeout(resolve,80));
+        if(!valid()||!T3.lit)return false;
+        const result=probeExposureScene(v.pc,v.width,v.height,estimate,next,v);
+        if(result)row.stats=result.stats;
+      }
+      const verified=exposureTarget(samples.map(row=>row.stats));
+      const converged=Math.abs(Math.log2(verified/next))<.04;
+      next=verified;
+      if(converged)break;
+      candidates=samples.filter(row=>exposureTarget([row.stats])<=next*1.18);
+    }
     T3.exposureThumbnails=null;
     entry.measured = true;
     const changed = Math.abs(Math.log2(next / current)) >= 0.03;
@@ -11006,7 +11751,7 @@ function meterExposure(entry, source, cam, sourceW, sourceH) {
     scheduleExposureRedraw(0);
     return true;
     })().catch(error => { console.warn('Exposure meter',error); return false; })
-    .finally(() => { entry.pending = null;if(exposureMaskResources){exposureMaskResources.scene.clear();exposureMaskResources.scene.add(exposureMaskResources.quad);exposureMaskResources.ver=null;exposureMaskResources.source=null;} });
+    .finally(() => { entry.pending = null;if(exposureState===entry&&entry.measured&&S.view==='3d')V3.dirty=true;if(exposureMaskResources){exposureMaskResources.scene.clear();exposureMaskResources.scene.add(exposureMaskResources.quad);exposureMaskResources.ver=null;exposureMaskResources.source=null;} });
   return entry.pending;
 }
 
@@ -11029,23 +11774,31 @@ function renderFrame3(cv, cam, opts) {
     : null;
   r.toneMappingExposure = opts?.exposureProbe ?? (motion?(exposureState?.project===S.pid?exposureValue(exposureState):T3.exposure||r.toneMappingExposure):(entry ? (opts?.exportFrame ? entry.target : exposureValue(entry)) : (lit && exposureState?.project===S.pid && exposureState.token===exposureLightKey() ? exposureValue(exposureState) : viewExposure(r, sc, lit))));
   if (T3.helpers) T3.helpers.visible = false;
-  let restoreDraft=()=>{},cl={restore:()=>{}};
+  let restoreDraft=()=>{},cl={restore:()=>{}};const previousMotion=WOCC_MOTION.value;
   try {
-    if(motion)restoreDraft=draftBounce(sc);
+    if(opts?.thumbnailDraft)WOCC_MOTION.value=1;
+    if(motion||opts?.thumbnailDraft)restoreDraft=draftBounce(sc);
     if(!opts?.fastPreview){cl=cullLights(sc,pc);shadowSync(r,cl.off,motion);}
     setCuts(null);
+    if(opts?.shadowStep){
+      if(r.shadowMap.needsUpdate){const lights=[];sc.traverseVisible(l=>{if(l.isLight&&l.castShadow)lights.push(l);});sc.updateMatrixWorld();pc.updateMatrixWorld();r.shadowMap.render(lights,sc,pc);}
+      shadowHistoryStep(r,sc,pc,opts.shadowStep,W,H);return true;
+    }
+    if(opts?.shadowHistory)bindShadowHistory(opts.shadowHistory,0,cameraHdr?0:BH-H);
     if(opts?.fastPreview)draw3Fast(r,sc,pc);
     else if (cameraHdr) {
       try { cv._focusDistance = renderCameraDof(r, sc, pc, cam, W, H, BH, opts.thumbnail); }
       catch (error) {
         console.warn('Camera depth of field', error);
         r.setViewport(0, BH - H, W, H); r.setScissor(0, BH - H, W, H); r.setScissorTest(true);
+        if(opts?.shadowHistory)WOCC_U.sbShadowOffset.value.set(0,BH-H);
         r.render(sc, pc);
       }
     } else r.render(sc, pc);
-  } finally { cl.restore();restoreDraft();if(own)own.visible=true; }
+  } finally { WOCC_U.sbShadowCached.value=0;WOCC_U.sbShadowOffset.value.set(0,0);SHADOW_PHASE.value=0;WOCC_MOTION.value=previousMotion;cl.restore();restoreDraft();if(own)own.visible=true; }
   const ctx = cv.getContext('2d'); ctx.clearRect(0, 0, cv.width, cv.height); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(r.domElement, 0, 0, W, H, 0, 0, cv.width, cv.height);
-  cv._meter = entry && !opts?.thumbnail && !opts?.fastPreview ? meterExposure(entry, cv, pc, cv.width, cv.height) : null;
+  const openingPreview=S.view==='cams'&&VIEW_LOAD.active&&!opts?.dof&&!opts?.meter;
+  cv._meter = entry && !opts?.thumbnail && !opts?.fastPreview && !openingPreview ? meterExposure(entry, cv, pc, cv.width, cv.height) : null;
   return true;
 }
 function renderPlanMotionFrame(cv,cam,opts){
@@ -11062,8 +11815,9 @@ function renderPlanMotionFrame(cv,cam,opts){
 function renderFrame(cv, cam, opts) {
   if(opts?.planMotion)return renderPlanMotionFrame(cv,cam,opts);
   if (t3init()) {
-    const pairs=SHADOW_PAIRS.value;if(opts?.exportFrame||opts?.planFinal)SHADOW_PAIRS.value=8;
-    try { return renderFrame3(cv, cam, opts); } catch (e) { console.error(e); T3.failed = true; } finally {SHADOW_PAIRS.value=pairs;}
+    const pairs=SHADOW_PAIRS.value;if(opts?.exportFrame||opts?.planFinal||opts?.shadowStep||opts?.shadowHistory)SHADOW_PAIRS.value=8;
+    else if(opts?.shadowPreviewPairs!=null)SHADOW_PAIRS.value=opts.shadowPreviewPairs;
+    try { return renderFrame3(cv, cam, opts); } catch (e) { if(opts?.shadowStep||opts?.shadowHistory)throw e;console.error(e); T3.failed = true; } finally {SHADOW_PAIRS.value=pairs;}
   }
   renderFrameLegacy(cv, cam, opts); return true;
 }
@@ -11277,7 +12031,7 @@ function renderCameraDof(r, sc, pc, cam, W, H, BH, thumbnail) {
   if (!thumbnail && (d.blurTarget.width !== bw || d.blurTarget.height !== bh)) d.blurTarget.setSize(bw, bh);
   const oldShadow = r.shadowMap.enabled;
   try {
-    const rawKey=frameSceneKey()+'|'+T3.ver+'|'+T3.lit+'|'+(T3.exposureTextureRev||0)+'|'+cam.id+'|'+W+'x'+H+'|'+r.toneMappingExposure.toFixed(4)+'|'+SHADOW_PAIRS.value;
+    const rawKey=frameSceneKey()+'|'+T3.ver+'|'+T3.lit+'|'+(T3.exposureTextureRev||0)+'|'+cam.id+'|'+W+'x'+H+'|'+r.toneMappingExposure.toFixed(4)+'|'+SHADOW_PAIRS.value+'|history'+WOCC_U.sbShadowCached.value;
     const rawReady=!thumbnail&&d.rawKey===rawKey;
     if(!rawReady){r.setRenderTarget(target);r.render(sc, pc);if(!thumbnail){d.rawKey=rawKey;d.blurKey='';}}
     r.shadowMap.enabled = false;
@@ -11332,7 +12086,7 @@ function renderCameraDof(r, sc, pc, cam, W, H, BH, thumbnail) {
 }
 const VIEW_LOAD = { active: false, view: null, progress: 0, gen: 0, hideT: 0 };
 let shadowRefineTimer=0;
-function resetShadowRefinement(){clearTimeout(shadowRefineTimer);shadowRefineTimer=0;SHADOW_PAIRS.value=2;}
+function resetShadowRefinement(){clearTimeout(shadowRefineTimer);shadowRefineTimer=0;SHADOW_PAIRS.value=2;V3.shadowPreviewPairs=2;}
 function scheduleShadowRefinement(){
   if(SHADOW_PAIRS.value===8||shadowRefineTimer||!T3.lit||!T3.scene)return;
   const project=S.pid;
@@ -11341,7 +12095,9 @@ function scheduleShadowRefinement(){
     if(project!==S.pid||SHADOW_PAIRS.value===8)return;
     if(S.view==='plan')return;
     if(T3.compileBusy||T3.pendingBuild||V3.motionUntil>performance.now()||V3.drag||performance.now()-lastAct<700||exposureState?.pending||exposureState?.start){scheduleShadowRefinement();return;}
-    SHADOW_PAIRS.value=Math.min(8,SHADOW_PAIRS.value+2);
+    // The 3D preview stays at its initial quality until the complete shadow
+    // history can be presented. Intermediate PCSS levels are not displayed.
+    SHADOW_PAIRS.value=(S.view==='3d'||S.view==='cams')?8:Math.min(8,SHADOW_PAIRS.value+2);
     V3.dirty=true;
     if(S.view==='cams')renderCams();
     if(SHADOW_PAIRS.value<8)scheduleShadowRefinement();
@@ -11366,7 +12122,8 @@ function viewLoadProgress(value) {
   const stage = done ? 'Готово' : VIEW_LOAD.preview ? (VIEW_LOAD.view === 'cams' ? 'Уточняем свет, материалы и ГРИП' : 'Уточняем свет и материалы') : VIEW_LOAD.progress >= 62 ? 'Подготавливаем освещение и материалы' : VIEW_LOAD.progress >= 32 ? 'Собираем сцену' : 'Загружаем модели и текстуры';
   if (sub && sub.textContent !== stage) sub.textContent = stage;
   const pct = el.querySelector('.view-load-pct');
-  const hint = done ? 'Открываем вид…' : VIEW_LOAD.preview ? 'Предварительный кадр уже доступен' : 'При первом открытии это может занять несколько секунд';
+  const hint = done ? 'Открываем вид…' : VIEW_LOAD.preview ? '' : 'При первом открытии это может занять несколько секунд';
+  if(pct)pct.hidden=!hint;
   if (pct && pct.textContent !== hint) pct.textContent = hint;
 }
 function viewLoadPreview(view) {
@@ -11392,8 +12149,227 @@ function viewLoadCancel() {
   document.body.classList.remove('view-loading');
 }
 // ---------- 3D view ----------
-const V3 = { r: null, az: 0.9, el: 0.62, dist: 10, tgt: null, dirty: true, raf: 0, lit: true, drag: null, fullFrame: false, fastStart: false, fastHoldUntil: 0, motionUntil: 0, needsClear: true };
-const V3_MOTION_IDLE = 140, V3_NEAR_SCALE = 0.8, V3_MOTION_PIXELS=650000;
+const V3 = { r: null, az: 0.9, el: 0.62, dist: 10, tgt: null, dirty: true, raf: 0, lit: true, drag: null, fullFrame: false, fastStart: false, fastHoldUntil: 0, motionUntil: 0, needsClear: true, shadowPreviewPairs: 2 };
+const V3_MOTION_IDLE = 50, V3_NEAR_SCALE = 0.8, V3_MOTION_PIXELS=650000;
+const V3_ACCUM_FRAMES=8;
+// While navigating, shade each pixel once and smooth edges in a short pass.
+// A stationary/exported frame retains the original hardware antialiasing.
+const V3_OUTPUT={target:null};
+function v3RenderFrame(r,sc,cam){
+  if(V3.exporting||(!V3.drag&&V3.motionUntil<=performance.now())){
+    r.setRenderTarget(null);r.render(sc,cam);V3.frameStats={calls:r.info.render.calls,triangles:r.info.render.triangles};return;
+  }
+  const o=V3_OUTPUT,w=r.domElement.width,h=r.domElement.height;
+  if(!o.target){o.target=makeLdrTarget(w,h);o.target.samples=0;}
+  if(o.target.width!==w||o.target.height!==h)o.target.setSize(w,h);
+  if(!o.scene){
+    o.material=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,uniforms:{image:{value:null},pixel:{value:new THREE.Vector2(1/w,1/h)}},
+      vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader:`varying vec2 uv0;uniform sampler2D image;uniform vec2 pixel;
+        void main(){
+          vec4 center=texture2D(image,uv0);vec3 luma=vec3(.299,.587,.114);
+          vec3 nw=texture2D(image,uv0+vec2(-1.,-1.)*pixel).rgb,ne=texture2D(image,uv0+vec2(1.,-1.)*pixel).rgb;
+          vec3 sw=texture2D(image,uv0+vec2(-1.,1.)*pixel).rgb,se=texture2D(image,uv0+vec2(1.,1.)*pixel).rgb;
+          float m=dot(center.rgb,luma),nwl=dot(nw,luma),nel=dot(ne,luma),swl=dot(sw,luma),sel=dot(se,luma);
+          float lo=min(m,min(min(nwl,nel),min(swl,sel))),hi=max(m,max(max(nwl,nel),max(swl,sel)));
+          if(hi-lo<max(.0312,hi*.125)){gl_FragColor=center;return;}
+          vec2 direction=vec2(-(nwl+nel-swl-sel),nwl+swl-nel-sel);
+          float reduce=max((nwl+nel+swl+sel)*.03125,.0078125);
+          direction=clamp(direction/(min(abs(direction.x),abs(direction.y))+reduce),vec2(-8.),vec2(8.))*pixel;
+          vec3 a=.5*(texture2D(image,uv0-direction/6.).rgb+texture2D(image,uv0+direction/6.).rgb);
+          vec3 b=a*.5+.25*(texture2D(image,uv0-direction*.5).rgb+texture2D(image,uv0+direction*.5).rgb);
+          float bl=dot(b,luma);gl_FragColor=vec4(bl<lo||bl>hi?a:b,center.a);
+        }`});
+    o.scene=new THREE.Scene();o.camera=new THREE.Camera();const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),o.material);quad.frustumCulled=false;o.scene.add(quad);
+  }
+  try{
+    r.setRenderTarget(o.target);r.render(sc,cam);
+    V3.frameStats={calls:r.info.render.calls,triangles:r.info.render.triangles};
+    o.material.uniforms.image.value=o.target.texture;
+    o.material.uniforms.pixel.value.set(1/w,1/h);
+    r.setRenderTarget(null);r.setScissorTest(false);r.setViewport(0,0,w/r.getPixelRatio(),h/r.getPixelRatio());r.render(o.scene,o.camera);
+  }finally{r.setRenderTarget(null);}
+}
+const V3_ACCUM={key:'',count:0,source:null,history:null,started:0,elapsed:0,fence:null,idleUntil:0,task:0,ticket:0};
+const V3_ACCUM_TASK=new MessageChannel();
+function v3AccumContinue(ticket){
+  if(ticket!==V3_ACCUM.ticket)return;
+  V3_ACCUM.task=0;
+  if(S.view!=='3d'||document.hidden||V3.exporting)return;
+  try{draw3();}catch(error){v3AccumReset();console.error('3D shadow refinement',error);}
+}
+V3_ACCUM_TASK.port1.onmessage=e=>{if(V3_ACCUM.task===-1)v3AccumContinue(e.data);};
+function v3AccumSchedule(delay=0){
+  if(V3_ACCUM.task)return;
+  const ticket=++V3_ACCUM.ticket;
+  if(delay>0)V3_ACCUM.task=setTimeout(()=>v3AccumContinue(ticket),delay);
+  else {V3_ACCUM.task=-1;V3_ACCUM_TASK.port2.postMessage(ticket);}
+}
+function v3AccumCancelTask(){
+  if(V3_ACCUM.task>0)clearTimeout(V3_ACCUM.task);
+  V3_ACCUM.task=0;V3_ACCUM.ticket++;
+}
+function shadowHistoryResources(r,sc,a,w,h){
+  const lights=[];a.renderer=r;
+  sc.traverseVisible(l=>{if(l.isSpotLight)lights.push(l);});
+  // Match WebGLLights / updateWallUniforms, including zero-power window carriers.
+  lights.sort((x,y)=>(y.castShadow?2:0)-(x.castShadow?2:0)+(y.map?1:0)-(x.map?1:0));
+  a.lights=lights.filter(l=>l.castShadow).slice(0,32);
+  const layers=Math.max(1,Math.ceil(a.lights.length/4))+1;
+  if(!a.scene){
+    const declarations=`uniform sampler2D receiverPosition,shadow0,shadow1,shadow2,shadow3;
+      uniform highp sampler2DArray previousShadows;
+      uniform mat4 projection0,projection1,projection2,projection3;
+      uniform vec4 parameters0,parameters1,parameters2,parameters3;
+      uniform vec4 settings0,settings1,settings2,settings3;
+      uniform vec2 mapSize0,mapSize1,mapSize2,mapSize3;
+      uniform float radius0,radius1,radius2,radius3;
+      uniform float layer,weight,depthOnly;
+      uniform vec3 receiverEye;
+      varying vec2 uv0;`;
+    // Reuse exactly the same PCSS evaluator as the material shaders. Only the
+    // receiver metadata is read here: no albedo, BRDF, LTC, bounce or normal maps.
+    let pcss=THREE.ShaderChunk.shadowmap_pars_fragment;
+    pcss=pcss.replace('uniform float sbReceiverBias;','float sbReceiverBias;').replace('uniform float sbPlanarReceiver;','float sbPlanarReceiver;');
+    const calls=[0,1,2,3].map(i=>`if(settings${i}.w>.5){
+      float nb=settings${i}.z;
+      if(hero){vec3 x=vec3(projection${i}[0].x,projection${i}[1].x,projection${i}[2].x),w=vec3(projection${i}[0].w,projection${i}[1].w,projection${i}[2].w);nb=max(nb,.008)+(1.-smoothstep(.09,.5,length(x-.5*w)))*.025;}
+      visibility[${i}]=sbPcssShadow(shadow${i},mapSize${i},settings${i}.x,settings${i}.y,radius${i},projection${i}*vec4(p.xyz+normal*nb,1.),parameters${i});
+    }`).join('\n');
+    const uniforms={receiverPosition:{value:null},previousShadows:{value:null},layer:{value:0},weight:{value:1},depthOnly:{value:0},receiverEye:{value:new THREE.Vector3()},sbMotionShadow:{value:0},sbShadowPairs:{value:8},sbShadowPhase:SHADOW_PHASE};
+    for(let i=0;i<4;i++)Object.assign(uniforms,{['shadow'+i]:{value:null},['projection'+i]:{value:new THREE.Matrix4()},['parameters'+i]:{value:new THREE.Vector4()},['settings'+i]:{value:new THREE.Vector4()},['radius'+i]:{value:1},['mapSize'+i]:{value:new THREE.Vector2(1,1)}});
+    a.filter=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,uniforms,
+      defines:{USE_SHADOWMAP:'',SHADOWMAP_TYPE_PCF:'',NUM_DIR_LIGHT_SHADOWS:0,NUM_POINT_LIGHT_SHADOWS:0,NUM_SPOT_LIGHT_SHADOWS:0,NUM_SPOT_LIGHT_COORDS:0},
+      vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader:'#include <common>\n#include <packing>\n'+declarations+'\n'+pcss+`\nvoid main(){
+        vec4 p=texture2D(receiverPosition,uv0),visibility=vec4(1.);
+        if(depthOnly>.5){gl_FragColor=p.w>0.?packDepthToRGBA(distance(p.xyz,receiverEye)/1024.):vec4(0.);return;}
+        float encoded=max(0.,p.w-1.),flags=floor(encoded/65536.);
+        if(p.w>0.&&mod(floor(flags/4.),2.)>.5){
+          float xy=mod(encoded,65536.);vec2 oct=vec2(mod(xy,256.),floor(xy/256.))/255.*2.-1.;
+          vec3 normal=vec3(oct,1.-abs(oct.x)-abs(oct.y));
+          if(normal.z<0.)normal.xy=(1.-abs(normal.yx))*mix(vec2(-1.),vec2(1.),step(vec2(0.),normal.xy));
+          normal=normalize(normal);bool hero=mod(floor(flags/2.),2.)>.5;
+          sbReceiverBias=hero?.015:.0015;sbPlanarReceiver=mod(flags,2.)*(1.+mod(floor(flags/8.),2.));
+          ${calls}
+        }
+        if(weight<1.)visibility=mix(texture(previousShadows,vec3(uv0,layer)),visibility,weight);
+        gl_FragColor=visibility;
+      }`});
+    a.scene=new THREE.Scene();a.camera=new THREE.Camera();a.quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),a.filter);a.quad.frustumCulled=false;a.scene.add(a.quad);
+  }
+  if(a.source&&(a.source.width!==w||a.source.height!==h||a.layers!==layers)){
+    a.source.dispose();a.history.forEach(t=>t.dispose());a.source=null;
+  }
+  if(!a.source){
+    a.source=new THREE.WebGLRenderTarget(w,h,{type:THREE.FloatType,colorSpace:THREE.SRGBColorSpace,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:true});
+    // Capture returns before tone mapping. Keep screen output defines so all
+    // existing skinned/material programs can be reused instead of recompiled.
+    a.source.isXRRenderTarget=true;
+    a.history=[0,1].map(()=>new THREE.WebGLArrayRenderTarget(w,h,layers,{depthBuffer:false,stencilBuffer:false,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter}));
+    a.layers=layers;
+  }
+}
+function captureShadowReceivers(r,sc,cam,a){
+  const hidden=[],materials=new Map(),background=sc.background,clear=r.getClearColor(new THREE.Color()),alpha=r.getClearAlpha(),shadowUpdate=r.shadowMap.needsUpdate;
+  try{
+    sc.traverseVisible(o=>{
+      if(o.isLine||o.isPoints||o.isSprite){hidden.push(o);return;}
+      if(!o.isMesh)return;const list=Array.isArray(o.material)?o.material:[o.material];
+      if(list.some(m=>!m.isMeshStandardMaterial)){hidden.push(o);return;}
+      list.forEach(m=>{if(!materials.has(m)){materials.set(m,[m.blending,m.depthWrite]);m.blending=THREE.NoBlending;m.depthWrite=true;}});
+    });
+    hidden.forEach(o=>o.visible=false);sc.background=null;r.setClearColor(0,0);r.shadowMap.needsUpdate=false;
+    WOCC_U.sbShadowCapture.value=1;WOCC_U.sbShadowCached.value=0;
+    r.setRenderTarget(a.source);r.setScissorTest(false);r.clear();r.render(sc,cam);
+  }finally{
+    WOCC_U.sbShadowCapture.value=0;hidden.forEach(o=>o.visible=true);
+    materials.forEach(([blending,depthWrite],m)=>{m.blending=blending;m.depthWrite=depthWrite;});
+    sc.background=background;r.setClearColor(clear,alpha);r.shadowMap.needsUpdate=shadowUpdate;r.setRenderTarget(null);
+  }
+}
+function releaseShadowHistory(a){
+  if(a.fence){a.renderer.getContext().deleteSync(a.fence);a.fence=null;}
+  if(a.source){
+    if(a.history.some(t=>t.texture===WOCC_U.sbShadowHistory.value)){WOCC_U.sbShadowCached.value=0;WOCC_U.sbShadowHistory.value=null;}
+    a.source.dispose();a.history.forEach(t=>t.dispose());a.source=null;a.history=null;
+  }
+  if(a.filter){a.filter.uniforms.receiverPosition.value=null;a.filter.uniforms.previousShadows.value=null;for(let i=0;i<4;i++)a.filter.uniforms['shadow'+i].value=null;}
+  a.count=0;a.key='';a.lights=null;
+}
+function bindShadowHistory(a,x=0,y=0){
+  WOCC_U.sbShadowHistory.value=a.history[(a.count-1)%2].texture;
+  WOCC_U.sbShadowDepthLayer.value=a.layers-1;
+  WOCC_U.sbShadowScreen.value.set(a.source.width,a.source.height);
+  WOCC_U.sbShadowOffset.value.set(x,y);
+  WOCC_U.sbShadowCached.value=1;
+}
+function v3AccumReset(release=false){
+  v3AccumCancelTask();
+  const a=V3_ACCUM;SHADOW_PHASE.value=0;WOCC_U.sbShadowCached.value=0;a.key='';a.count=0;a.elapsed=0;
+  WOCC_U.sbShadowHistory.value=null;
+  if(a.fence){V3.r.getContext().deleteSync(a.fence);a.fence=null;}
+  if(release)releaseShadowHistory(a);
+  if(release&&V3_OUTPUT.target){V3_OUTPUT.target.dispose();V3_OUTPUT.target=null;V3_OUTPUT.material.uniforms.image.value=null;}
+}
+function v3AccumBefore(r,exposure,moving,quiet){
+  if(quiet)return 0;
+  const ready=S.view==='3d'&&V3.lit&&!moving&&!V3.drag&&!v3Keys.size&&!document.hidden&&!V3.exporting
+    &&!T3.pendingBuild&&!T3.compileBusy&&!T3.bounceDirty&&!sceneAssetsPending()
+    &&exposure?.measured&&SHADOW_PAIRS.value===8&&r.extensions.has('EXT_color_buffer_float');
+  if(!ready){v3AccumReset();return 0;}
+  const t=V3.tgt,source=r.domElement;
+  // Visibility is independent of exposure; adapting brightness must not restart it.
+  const key=[S.pid,S.rev,T3.ver,T3.occVer,T3.exposureTextureRev,
+    source.width,source.height,V3.az,V3.el,V3.dist,t.x,t.y,t.z].join('|');
+  if(V3_ACCUM.key!==key){v3AccumReset();V3_ACCUM.key=key;V3_ACCUM.started=performance.now();}
+  if(V3_ACCUM.count===V3_ACCUM_FRAMES)return 2;
+  if(performance.now()<V3_ACCUM.idleUntil){V3.dirty=true;v3AccumSchedule(Math.ceil(V3_ACCUM.idleUntil-performance.now()));return 3;}
+  // Never queue accumulated full-resolution renders ahead of new input. Poll one GPU
+  // fence with a zero timeout; pointer/keyboard handlers can cancel at once.
+  if(V3_ACCUM.fence){
+    const gl=r.getContext(),status=gl.clientWaitSync(V3_ACCUM.fence,0,0);
+    if(status===gl.TIMEOUT_EXPIRED){V3.dirty=true;v3AccumSchedule(1);return 3;}
+    gl.deleteSync(V3_ACCUM.fence);V3_ACCUM.fence=null;
+  }
+  SHADOW_PHASE.value=V3_ACCUM.count*2.39996323;
+  return 1;
+}
+function v3AccumPresent(r,sc,cam){
+  const a=V3_ACCUM;
+  V3.shadowPreviewPairs=8;
+  bindShadowHistory(a);
+  try{r.setRenderTarget(null);r.setScissorTest(false);r.setViewport(0,0,r.domElement.width/r.getPixelRatio(),r.domElement.height/r.getPixelRatio());v3RenderFrame(r,sc,cam);}
+  finally{WOCC_U.sbShadowCached.value=0;}
+}
+function shadowHistoryStep(r,sc,cam,a,w,h){
+  SHADOW_PHASE.value=a.count*2.39996323;
+  if(!a.count){shadowHistoryResources(r,sc,a,w,h);captureShadowReceivers(r,sc,cam,a);}
+  const u=a.filter.uniforms;u.receiverPosition.value=a.source.texture;u.previousShadows.value=a.history[(a.count+1)%2].texture;u.weight.value=1/(a.count+1);u.receiverEye.value.copy(cam.position);
+  r.setScissorTest(false);
+  for(let layer=0;layer<a.layers;layer++){
+    u.layer.value=layer;
+    u.depthOnly.value=layer===a.layers-1?1:0;
+    if(u.depthOnly.value&&a.count>1)continue;
+    for(let i=0;i<4;i++){
+      const index=layer*4+i,l=a.lights[index],sh=l?.shadow;
+      u['settings'+i].value.set(sh?.intensity??1,sh?.bias||0,sh?.normalBias||0,sh?.map?1:0);
+      u['radius'+i].value=sh?.radius||1;
+      if(!sh?.map)continue;
+      u['shadow'+i].value=sh.map.texture;u['projection'+i].value.copy(sh.matrix);u['mapSize'+i].value.copy(sh.mapSize);
+      u['parameters'+i].value.fromArray(PCSS_SPOTS,index*4);
+    }
+    r.setRenderTarget(a.history[a.count%2],layer);r.render(a.scene,a.camera);
+  }
+  r.setRenderTarget(null);a.count++;a.elapsed=performance.now()-a.started;
+  const gl=r.getContext();if(a.count<V3_ACCUM_FRAMES&&gl.fenceSync){a.fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();}
+}
+function v3AccumAfter(r,sc,cam){
+  const a=V3_ACCUM;shadowHistoryStep(r,sc,cam,a,r.domElement.width,r.domElement.height);
+  // Keep the immediate preview untouched until every shadow sample is ready.
+  if(a.count===V3_ACCUM_FRAMES)v3AccumPresent(r,sc,cam);
+  if(a.count<V3_ACCUM_FRAMES){V3.dirty=true;if(!V3.exporting)v3AccumSchedule();}
+}
 
 // На больших экранах ограничиваем число освещаемых пикселей только при движении.
 // Если драйвер поддерживает GPU-тайминг, дополнительно подстраиваем масштаб без ожидания GPU на CPU.
@@ -11426,6 +12402,8 @@ function v3GpuBegin(r,active){
 function v3GpuEnd(r,q){if(q){r.getContext().endQuery(V3.gpuExt.TIME_ELAPSED_EXT);V3.gpuQuery=q;}}
 
 function v3CameraMoved() {
+  v3AccumReset();
+  V3_ACCUM.idleUntil=performance.now()+50;
   V3.motionUntil = performance.now() + V3_MOTION_IDLE;
   V3.dirty = true;
 }
@@ -11465,18 +12443,36 @@ function v3MoveKeys(now){
   if(len){const step=Math.max(1.2,Math.min(7,V3.dist*.7))*dt/len,sa=Math.sin(V3.az),ca=Math.cos(V3.az);V3.tgt.x+=(-ca*f+sa*r)*step;V3.tgt.z+=(-sa*f-ca*r)*step;}
   v3CameraMoved();
 }
-// исходный вид 3D: вся площадка целиком помещается в кадр при любой форме окна (на телефоне — узкий вертикальный)
+// Conservative full-scene distance for export and near-view thresholds.
 function v3fitDist(aspect) {
   const b = t3bounds(), R = Math.hypot(b.maxx - b.minx, b.maxy - b.miny) / 2 + 0.3, vf = 45 * RAD, hf = 2 * Math.atan(Math.tan(vf / 2) * aspect);
   return Math.max(4, R / Math.sin(Math.min(vf, hf) / 2) * (aspect < 1 ? 1.12 : 0.85));   // в узком окне углы комнаты уходят дальше к краям — запас больше
 }
 function v3HomeView() {
   const b = t3bounds(), w = $('v3wrap').getBoundingClientRect(), ar = w.width > 50 && w.height > 50 ? w.width / w.height : 16 / 9;
-  V3.az = 0.9; V3.el = 0.62; V3.tgt = V((b.minx + b.maxx) / 2, 0.8, (b.miny + b.maxy) / 2); V3.dist = v3fitDist(ar);
+  V3.az = 0.9; V3.el = 0.62; V3.tgt = V((b.minx + b.maxx) / 2, 0.8, (b.miny + b.maxy) / 2);
+  // Frame the actual room corners, rather than its enclosing sphere. Fill
+  // the window with a small side margin and allow a slight vertical crop.
+  const ca=Math.cos(V3.az),sa=Math.sin(V3.az),ce=Math.cos(V3.el),se=Math.sin(V3.el),tan=Math.tan(45*RAD/2);
+  const corners=[],top=.98,bottom=1.06;
+  let distance=4;
+  for(const x of [b.minx,b.maxx])for(const z of [b.miny,b.maxy])for(const y of [0,WALL_H]){
+    const dx=x-V3.tgt.x,dy=y-V3.tgt.y,dz=z-V3.tgt.z;
+    const depth=dx*ce*ca+dy*se+dz*ce*sa,right=dx*sa-dz*ca,up=-dx*se*ca+dy*ce-dz*se*sa;
+    corners.push({depth,up});
+    distance=Math.max(distance,depth+Math.abs(right)/(tan*ar*.96));
+  }
+  // Centre the projected height, leaving the far wall near the top edge
+  // instead of wasting space above it while the near floor is cropped.
+  for(const a of corners)for(const c of corners)distance=Math.max(distance,(a.up-c.up+tan*(top*a.depth+bottom*c.depth))/(tan*(top+bottom)));
+  const low=Math.max(...corners.map(c=>c.up-tan*top*(distance-c.depth))),high=Math.min(...corners.map(c=>c.up+tan*bottom*(distance-c.depth)));
+  V3.tgt.addScaledVector(V(-se*ca,ce,-se*sa),(low+high)/2);
+  V3.dist=distance;
   v3CameraSettled();
 }
 function start3d() {
   if (!ensureV3()) { start3d0(); viewLoadCancel(); return; }
+  if(!V3.fullFrame&&S.view==='3d')v3HomeView();
   // WebGL-холст общий: до первого кадра нового вида очищаем его, чтобы не мелькал кадр прошлой вкладки
   if (V3.needsClear) {
     V3.r.setRenderTarget(null); V3.r.setScissorTest(false); V3.r.clear(true, true, true);
@@ -11489,7 +12485,7 @@ function start3d() {
     const now = performance.now();
     v3MoveKeys(now);
     if (now >= V3.motionUntil) v3CameraSettled();
-    if (V3.dirty && now >= V3.fastHoldUntil) {
+    if (!V3.exporting && V3.dirty && !V3_ACCUM.task && now >= V3.fastHoldUntil) {
       try { draw3(); } catch (e) { console.error(e); }
     }
     V3.raf = requestAnimationFrame(tick);
@@ -11617,6 +12613,7 @@ function draw3Fast(r, sc, cam) {
   }
 }
 function draw3(quiet) {
+  if(!quiet)v3AccumCancelTask();
   // полную сборку (стены, режим света, качество, догрузка моделей) показываем через плашку; точечная правка прибора её не требует
   if (!VIEW_LOAD.active && !quiet) {
     const key = sceneKeys().full + '|' + V3.lit + '|' + T3.quality, K = sceneKeys();
@@ -11632,7 +12629,8 @@ function draw3(quiet) {
   v3GpuPoll(r,interactive);
   const ratio=moving?v3MotionRatio(W,H,near,V3.lit,dpr):Math.min(T3.quality==='high'?2:1,dpr);
   if (T3.helpers) T3.helpers.visible = false;
-  const cam = new THREE.PerspectiveCamera(45, W / H, 0.05, 200); const t = V3.tgt;
+  const cam=V3.camera||(V3.camera=new THREE.PerspectiveCamera(45,W/H,.05,200));
+  if(cam.aspect!==W/H){cam.aspect=W/H;cam.updateProjectionMatrix();}const t=V3.tgt;
   cam.position.set(t.x + V3.dist * Math.cos(V3.el) * Math.cos(V3.az), t.y + V3.dist * Math.sin(V3.el), t.z + V3.dist * Math.cos(V3.el) * Math.sin(V3.az)); cam.lookAt(t);
   setCuts(cam.position, near); (T3.corr || []).forEach(c => c.visible = false); (T3.ceil || []).forEach(c => c.visible = cam.position.y < WALL_H - 0.05);
   if (V3.fastStart && !quiet) {
@@ -11652,12 +12650,22 @@ function draw3(quiet) {
   const exposure = V3.lit && !quiet ? frameExposure(r, sc) : null;
   r.toneMappingExposure = exposure ? exposureValue(exposure) : viewExposure(r, sc, V3.lit);
   shadowSync(r);
-  setCuts(cam.position, near);
   WOCC_MOTION.value=interactive?1:0;
+  ORBIT_DRAFT.value=moving&&V3.lit?1:0;
+  const accumulate=v3AccumBefore(r,exposure,moving,quiet);
+  if(accumulate===3)return true;
   const timing=v3GpuBegin(r,interactive&&!r.shadowMap.needsUpdate);
-  try{r.render(sc,cam);}finally{v3GpuEnd(r,timing);WOCC_MOTION.value=0;}
+  try{
+    if(accumulate===2)v3AccumPresent(r,sc,cam);
+    else if(accumulate===1)v3AccumAfter(r,sc,cam);
+    else {
+      const pairs=SHADOW_PAIRS.value;
+      if(!quiet&&V3.lit&&r.extensions.has('EXT_color_buffer_float'))SHADOW_PAIRS.value=Math.min(pairs,V3.shadowPreviewPairs);
+      try{r.setRenderTarget(null);v3RenderFrame(r,sc,cam);}finally{SHADOW_PAIRS.value=pairs;}
+    }
+  }finally{v3GpuEnd(r,timing);WOCC_MOTION.value=0;ORBIT_DRAFT.value=0;SHADOW_PHASE.value=0;}
   V3.fullFrame = true;
-  if (exposure && !moving) meterExposure(exposure, r.domElement, cam, r.domElement.width, r.domElement.height);
+  if (exposure && !moving && (accumulate===0||V3_ACCUM.count===V3_ACCUM_FRAMES)) meterExposure(exposure, r.domElement, cam, r.domElement.width, r.domElement.height);
   if (!quiet) {viewLoadFinish('3d');scheduleShadowRefinement();}
   if (quiet) {   // высокий LOD загружаем в GPU заранее; крошечный scissor не тратит время на лишние пиксели
     const states = [];
@@ -11855,11 +12863,12 @@ function renderInspector() {
   if (o.type === 'camera') {
     h += `<div class="ins-head"><span class="kind">Камера</span></div>`;
     h += capBlock(o);
+    h += field('Модель', `<select id="inCameraModel">${CAMERA_MODELS.map(c=>`<option value="${c.id}" ${c.id===cameraModelId(o)?'selected':''}>${c.name}</option>`).join('')}</select>`);
     h += '<h3 class="ins-section">Кадр</h3>';
     h += `<canvas id="insCanvas" aria-label="Вид с камеры"></canvas>`;
     h += field('Формат', `<select id="inAspect">${ASPECTS.map(a => `<option value="${a[0]}" ${a[0] === o.aspect ? 'selected' : ''}>${a[1]}</option>`).join('')}</select>`);
     h += '<h3 class="ins-section">Оптика</h3>';
-    h += `<span class="seg" role="group" aria-label="Тип">${['S35', 'FF'].map(k => `<button data-act="sensor" data-v="${k}" aria-pressed="${o.sensor === k}">${k === 'FF' ? 'Full Frame' : 'S35'}</button>`).join('')}</span>`;
+    h += `<div class="camera-sensor-info">Сенсор ${cameraSensor(o).map(v=>fx(v,2)).join(' × ')} мм · Кроп кадра ×${fx(cameraCropFactor(o),2)}</div>`;
     h += field('Объектив', `<select id="inLens">${LENSES.map(l => `<option value="${l}" ${l === o.lens ? 'selected' : ''}>${l} мм</option>`).join('')}</select>`);
     h += '<h3 class="ins-section">Положение</h3>';
     h += field('Высота', `<input type="number" id="inH" step="0.05" min="0.1" max="5" value="${cameraHeight(o)}" title="Высота оптической оси над полом при нулевом наклоне"> м`);
@@ -11879,7 +12888,7 @@ function renderInspector() {
       if(mount!=='hang')h += `<label class="chk solo"><input type="checkbox" id="inStand" ${o.stand!==false?'checked':''}> Показать стойку</label>`;
     }
     if(o.kind==='astera')h += field('Высота', `<input type="number" id="inAH" step="0.1" min="${lightMount(o)==='stand'?0:.5}" max="8" value="${asteraBaseH(o)}"> м`);
-    if (!PRAC_FIXED.includes(o.kind) && o.kind !== 'astera' && o.kind !== 'sun') h += field('Высота', `<input type="number" id="inH" step="0.1" min="0" max="8" value="${o.h}"> м`);
+    if (!PRAC_FIXED.includes(o.kind) && o.kind !== 'astera' && o.kind !== 'sun') h += field('Высота', `<input type="number" id="inH" step="0.1" min="${o.kind==='practical'?.15:0}" max="${o.kind==='practical'?practicalMaxHeight(o):8}" value="${o.kind==='practical'?Math.min(o.h??1.6,practicalMaxHeight(o)):o.h}"> м`);
     if (tiltable(o)) h += tiltBlock(o);
     if (o.kind === 'astera') { h += field('Длина', `<input type="number" id="inALen" step="0.1" min="0.3" max="2.5" value="${asteraLen(o)}"> м`); h += `<span class="seg" role="group" aria-label="Положение"><button data-act="horiz" data-v="v" aria-pressed="${!o.horiz}">Вертикально</button><button data-act="horiz" data-v="h" aria-pressed="${!!o.horiz}">Горизонтально</button></span>`; }
     if (o.kind === 'p_neon') {
@@ -12028,7 +13037,6 @@ $('inspector').addEventListener('click', (e) => {
   if(a==='lightToggle'&&o.type==='light'){if(lightEnabled(o))o.enabled=false;else delete o.enabled;}
   if (a === 'goboMode') o.gobo = Object.assign({ text: '', preset: 'blinds' }, o.gobo || {}, { mode: b.dataset.v });
   if (a === 'goboPreset') o.gobo = Object.assign({ mode: 'preset' }, o.gobo || {}, { mode: 'preset', preset: b.dataset.v });
-  if (a === 'sensor') o.sensor = b.dataset.v;
   if (a === 'color') { o.color = +b.dataset.v; delete o.hcol; }
   if (a === 'fc') o.fc = b.dataset.v;
   if (a === 'pictureReset' && o.kind === 'picture') delete o.pictureImage;
@@ -12140,11 +13148,12 @@ $('inspector').addEventListener('input', (e) => {
   switch (t.id) {
     case 'inName': o.name = t.value; if (o.type === 'camera') { const m = t.value.match(/\b([A-ZА-Я0-9]{1,2})$/); if (m) o.letter = m[1]; } break;
     case 'inLens': o.lens = +t.value; break;
+    case 'inCameraModel': if(CAMERA_MODEL_BY_ID[t.value]){o.model=t.value;delete o.sensor;renderInspector();} break;
     case 'inWFin': o.fin = t.value; delete o.wcol; renderInspector(); break;   // новая отделка — со своим цветом по умолчанию
     case 'inAspect': o.aspect = t.value; break;
     case 'inH': {
       if (!Number.isFinite(num)) break;
-      const height = Math.max(0, num);
+      const height = o.kind==='practical'?Math.max(.15,Math.min(practicalMaxHeight(o),num)):Math.max(0, num);
       if (height === o.h) break;
       // Сохраняем текущий угол старых приборов перед изменением высоты.
       if (o.type === 'light' && tiltable(o) && o.ltilt == null) o.ltilt = lightTilt(o);
@@ -12298,8 +13307,8 @@ function renderMenus() {
     }).join('');
     const subHead = (label) => `<div class="sub-head"><button class="sub-back" data-sub="add" aria-label="Назад к категориям"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><strong>${label}</strong><button class="menu-x" data-close-menu aria-label="Закрыть"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
     const T = {
-      'add-cam': { head: 'Тип камеры', cls: 'row', top: 30,
-        tiles: ['S35', 'FF'].map(k => `<button class="tile" role="menuitem" data-add="camera" data-v="${k}">${ICO(CAM_ICON(k), 36, 'var(--cam)')}${k === 'FF' ? 'Full Frame' : 'S35'}</button>`).join('') },
+      'add-cam': { head: 'Камера', cls: 'grid6 camera-model-grid', top: 30,
+        tiles: CAMERA_MODELS.map(c => `<button class="tile" role="menuitem" data-add="camera" data-v="${c.id}">${ICO(CAM_ICON(c.id), 36, 'var(--cam)')}<span>${c.name}</span></button>`).join('') },
       'add-hero': { head: 'Цвет героя', cls: 'row', top: 72,
         tiles: HERO_COLORS.map((c, i) => `<button class="tile sq" role="menuitem" data-add="hero" data-v="${i}" aria-label="Герой, цвет ${i + 1}">${ICO(HERO_ICON, 34, `var(--${c})`)}</button>`).join('') },
       'add-light': { head: 'Свет', cls: 'grid6', top: 114,
@@ -12356,9 +13365,9 @@ function addObject(type, v) {
   checkpoint(); S.pop = null;
   const r = plan.getBoundingClientRect(); let [cx, cy] = S2W(r.width / 2, r.height / 2); cx = snap(cx); cy = snap(cy);
   let o;
-  if (type === 'camera') { const l = nextLetter(); o = { type, letter: l, cap: l, name: 'Камера ' + l, desc: '', x: cx, y: cy, rot: 0, sensor: v || 'S35', lens: 35, h: 1.4, tilt: 0, aspect: '1.78' }; }
+  if (type === 'camera') { const l = nextLetter(); o = { type, letter: l, cap: l, name: 'Камера ' + l, desc: '', x: cx, y: cy, rot: 0, model: cameraModelId({model:v,sensor:v}), lens: 35, h: 1.4, tilt: 0, aspect: '1.78' }; }
   else if (type === 'hero') { o = { type, name: '', x: cx, y: cy, rot: 180, color: +v || 0, pose: 'stand' }; }
-  else if (type === 'light') { const L = LIGHTS[v]; o = { type, kind: v, name: L.name, x: cx, y: cy, rot: LIGHTS[v].rotIcon ? 180 : 0, h: v === 'practical' ? 1.6 : 2.0, power: DEFAULT_LIGHT_POWER }; if (v === 'astera') { o.alen = 1; o.ah = 0; o.h = asteraH(o); } if (v === 'softbox') o.size = 90; if (v === 'panel') { o.w = 0.62; o.ph = 0.3; } if (v === 'p_fabric') o.h = 0.42; if (v === 'p_neon') { o.h = 1.5; o.neonText = 'NEON'; o.letterH = 25; o.w = neonDims(o).w; o.d = 0.04; o.name = ''; o.showLbl = false; } if (v === 'p_candle') o.h = 0.14; }
+  else if (type === 'light') { const L = LIGHTS[v]; o = { type, kind: v, name: L.name, x: cx, y: cy, rot: LIGHTS[v].rotIcon ? 180 : 0, h: v === 'practical' ? 1.6 : 2.0, power: defaultLightPower(v) }; if (v === 'astera') { o.alen = 1; o.ah = 0; o.h = asteraH(o); } if (v === 'softbox') o.size = 90; if (v === 'panel') { o.w = 0.62; o.ph = 0.3; } if (v === 'p_fabric') o.h = 0.42; if (v === 'p_neon') { o.h = 1.5; o.neonText = 'NEON'; o.letterH = 25; o.w = neonDims(o).w; o.d = 0.04; o.name = ''; o.showLbl = false; } if (v === 'p_candle') o.h = 0.14; }
   else if (type === 'prop') { const P = PROPS[v]; o = { type, kind: v, name: P.name, x: cx, y: cy, rot: 0, w: P.w, d: ON_TABLE.includes(v) ? P.d : Math.max(0.2, P.d), h: P.h }; if (v === 'shelf') { o.shelves = 5; o.h = 2.206; } if (FURN_DEF[v]) o.fc = FURN_DEF[v]; normalizePropSizes(o); }
   else if (type === 'stage') { type='prop';o={type,kind:'stage',name:'Сцена',x:cx,y:cy,rot:0,w:3,d:3,h:Math.min(.6,stageMaxHeight())}; }
   else if (ROOM[type]) { const L = ROOM[type].len; if (type === 'wall') { cx = snap(cx, WALL_STEP); cy = snap(cy, WALL_STEP); } o = { type, x1: cx - L / 2, y1: cy, x2: cx + L / 2, y2: cy }; if (type === 'door') o.open = true; if (type === 'window') o.view = 'street'; }
@@ -12926,6 +13935,8 @@ async function export3D() {
   if (!has3()) { toast('3D-движок не загрузился'); return; }
   const prevView = S.view; if (S.view !== '3d') { setView('3d'); await frames(3); await new Promise(r => setTimeout(r, 400)); }
   if (!V3.r) { toast('3D-вид ещё не готов'); return; }
+  V3.exporting=true;v3AccumReset();
+  try {
   // снимок всегда горизонтальный 1920×1080 с текущего ракурса, но с расстоянием, при котором видна вся площадка
   const W = 1920, H = 1080, r = V3.r, sc = t3build(V3.lit, true), b = t3bounds();
   const t = V((b.minx + b.maxx) / 2, 0.8, (b.miny + b.maxy) / 2), d = Math.max(v3fitDist(W / H), 1.2);
@@ -12947,10 +13958,23 @@ async function export3D() {
     if (T3.scene !== sc) return;
     if (changed) render();
   }
+  if(lit&&r.extensions.has('EXT_color_buffer_float')){
+    V3_ACCUM.started=performance.now();
+    for(let i=0;i<V3_ACCUM_FRAMES;i++){
+      await frames(1);
+      if(T3.scene!==sc)return;
+      const gl=r.getContext();
+      while(V3_ACCUM.fence&&gl.clientWaitSync(V3_ACCUM.fence,0,0)===gl.TIMEOUT_EXPIRED)await frames(1);
+      if(V3_ACCUM.fence){gl.deleteSync(V3_ACCUM.fence);V3_ACCUM.fence=null;}
+      SHADOW_PHASE.value=i*2.39996323;
+      try{v3AccumAfter(r,sc,cam);}finally{SHADOW_PHASE.value=0;}
+    }
+  }
   const blob = await toBlob(r.domElement);
   V3.dirty = true;   // вернуть обычный кадр окна
   if (prevView !== '3d') setView(prevView);
   if (blob) await saveFile('3D-вид.png', blob);
+  } finally {v3AccumReset();V3.exporting=false;V3.dirty=true;}
 }
 async function exportCams() {
   const list = cams(); if (!list.length) { toast('На схеме нет камер'); return; }
@@ -12972,7 +13996,7 @@ async function exportCams() {
     for (let i = 0; i < cols; i++) {
       const s = shots[r * cols + i]; if (!s) continue; const x = pad + i * (CW + pad);
       g.drawImage(s.cv, x, y); g.fillStyle = '#F2F2F2'; g.font = '600 26px system-ui, sans-serif'; g.textBaseline = 'middle';
-      const t = camName(s.c), info = `${s.c.lens} мм · ${s.c.sensor === 'FF' ? 'Full Frame' : 'S35'}`;
+      const t = camName(s.c), info = `${s.c.lens} мм · ${cameraModel(s.c).name}`;
       g.fillText(t, x, y + s.cv.height + cap / 2); const tw = g.measureText(t).width; g.fillStyle = '#9A9DA6'; g.font = '22px system-ui, sans-serif'; g.fillText(info, x + tw + 16, y + s.cv.height + cap / 2);
     }
     y += rh[r] + pad;
@@ -13112,6 +14136,8 @@ document.body.dataset.view = 'plan';
 $('saveBackup').onclick = saveProjectFile;
 // ---------- camera view ----------
 function setView(v) {
+  if(v!=='cams')cameraShadowsCancel();
+  if(v!=='3d')v3AccumReset(true);
   if(v!=='3d')v3ClearKeys();
   if (v !== 'plan' && S.placing) endPlacing(false);
   if (v !== 'plan' && S.wallDraw) endWallDraw();
@@ -13133,10 +14159,103 @@ const THUMB = {}; let THUMB_T = 0, THUMB_G = 0, CAMD = 0, THUMB_PROJECT = null;
 const CAM_MAIN={key:'',final:false};
 function mainCamKey(c,w,h,lit){
   const e=lit&&exposureState?.project===S.pid?exposureValue(exposureState):0;
-  return [S.pid,c.id,w,h,lit,frameSceneKey(),(T3.exposureRev||0),Math.round(e*1000),SHADOW_PAIRS.value].join('|');
+  return [S.pid,c.id,w,h,lit,frameSceneKey(),T3.ver,(T3.exposureRev||0),Math.round(e*1000)].join('|');
+}
+// One cancelable GPU history for the whole tab, with completed images cached
+// on the CPU. Never allocate eight histories per camera or publish partials.
+const CAM_SHADOW={state:{count:0,source:null,history:null,fence:null},job:null,timer:0,ticket:0,cache:new Map(),failed:new Set(),context:null,project:null,completed:[]};
+// Yield to the browser between passes without a fixed frame-length timer or
+// nested setTimeout clamping. Invalidated messages can never resume old jobs.
+const CAM_SHADOW_TASK=new MessageChannel();
+CAM_SHADOW_TASK.port1.onmessage=e=>{
+  if(e.data!==CAM_SHADOW.ticket||CAM_SHADOW.timer!==-1)return;
+  CAM_SHADOW.timer=0;cameraShadowsPump();
+};
+function cameraShadowsCancel(clear=false){
+  if(CAM_SHADOW.timer>0)clearTimeout(CAM_SHADOW.timer);CAM_SHADOW.ticket++;CAM_SHADOW.timer=0;CAM_SHADOW.job=null;releaseShadowHistory(CAM_SHADOW.state);
+  if(clear){CAM_SHADOW.cache.clear();CAM_SHADOW.failed.clear();CAM_SHADOW.completed=[];}
+}
+function cameraShadowsSync(){
+  const key=frameSceneKey()+'|'+S.ov.lit;
+  if(CAM_SHADOW.project!==S.project||CAM_SHADOW.context!==key){cameraShadowsCancel(true);CAM_SHADOW.project=S.project;CAM_SHADOW.context=key;}
+}
+function cameraShadowKey(c,cv,kind){return mainCamKey(c,cv.width,cv.height,S.ov.lit)+'|'+kind;}
+function cameraShadowMainSize(c){
+  const st=$('stage').getBoundingClientRect(),ar=aspectOf(c),raw=Math.min(st.width,st.height*ar),dpr=Math.min(1.5,window.devicePixelRatio||1);
+  const w=Math.max(80,Math.floor(raw)),h=Math.max(40,Math.floor(raw/ar));
+  return {w,h,width:Math.round(w*dpr),height:Math.round(h*dpr)};
+}
+function cameraShadowThumbSize(c,cv){const w=Math.max(1,Math.min(cv.width,Math.round(cv.height*aspectOf(c))));return {width:w,height:Math.max(1,Math.round(w/aspectOf(c)))};}
+function cameraShadowThumbCanvas(id){return [...$('camlist').querySelectorAll('[data-cam]')].find(b=>b.dataset.cam===id)?.querySelector('canvas');}
+function cameraShadowStoreThumb(c,image){
+  const cv=cameraShadowThumbCanvas(c.id);if(!cv)return;
+  const size=cameraShadowThumbSize(c,cv),cached=document.createElement('canvas');cached.width=cv.width;cached.height=cv.height;
+  const g=cached.getContext('2d');g.fillStyle='#151413';g.fillRect(0,0,cv.width,cv.height);
+  g.drawImage(image,Math.round((cv.width-size.width)/2),Math.round((cv.height-size.height)/2),size.width,size.height);
+  const entry={key:frameSceneKey()+'|'+S.ov.lit+'|'+(T3.exposureRev||0),cv:cached,shadowKey:cameraShadowKey(c,size,'thumb')};
+  THUMB[c.id]=entry;cv.getContext('2d').drawImage(cached,0,0);cv._thumbCached=entry;
+}
+function cameraShadowsRequest(delay=150){
+  if(S.view!=='cams'||!S.ov.lit)return;
+  cameraShadowsSync();
+  if(!CAM_SHADOW.timer){
+    if(delay===0){CAM_SHADOW.timer=-1;CAM_SHADOW_TASK.port2.postMessage(++CAM_SHADOW.ticket);}
+    else CAM_SHADOW.timer=setTimeout(cameraShadowsPump,delay);
+  }
+}
+function cameraShadowsPump(){
+  const q=CAM_SHADOW;q.timer=0;
+  if(S.view!=='cams'||!S.ov.lit){cameraShadowsCancel();return;}
+  cameraShadowsSync();
+  const r=T3.r;if(!r)return;
+  if(!r.extensions.has('EXT_color_buffer_float'))return;
+  if(T3.pendingBuild||T3.compileBusy||T3.bounceDirty||sceneAssetsPending()||drag||S.placing||SHADOW_PAIRS.value!==8||!exposureState?.measured||exposureState.pending||exposureState.start){cameraShadowsRequest(60);return;}
+  const main=byId(S.activeCam),mc=$('mainCanvas');
+  if(!main){cameraShadowsCancel();return;}
+  if(!CAM_MAIN.final||CAM_MAIN.cam!==main.id||CAM_MAIN.key!==mainCamKey(main,CAM_MAIN.w,CAM_MAIN.h,S.ov.lit)){cameraShadowsRequest(60);return;}
+  const mainKey=cameraShadowKey(main,mc,'main');
+  const jobCamera=q.job&&byId(q.job.id),jobSize=jobCamera&&cameraShadowMainSize(jobCamera),mainPending=!q.cache.has(mainKey)&&!q.failed.has(mainKey);
+  if(q.job&&(!jobCamera||q.job.key!==cameraShadowKey(jobCamera,q.job.cv,q.job.kind)||(q.job.kind==='main'&&(q.job.cv.width!==jobSize.width||q.job.cv.height!==jobSize.height))||(mainPending&&(q.job.kind!=='main'||q.job.id!==main.id))))cameraShadowsCancel();
+  if(!q.job){
+    let c=main,kind='main',size=mc,key=mainKey;
+    if(q.cache.has(key)||q.failed.has(key)){
+      // Prewarm full frames as soon as the tab opens, without requiring the
+      // user to open each camera. The selected unfinished camera wins priority.
+      c=cams().find(item=>{const k=cameraShadowKey(item,cameraShadowMainSize(item),'main');return !q.cache.has(k)&&!q.failed.has(k);});
+      if(c){size=cameraShadowMainSize(c);key=cameraShadowKey(c,size,kind);}
+      else return; // Cards never request their own eight-pass history.
+    }
+    const cv=document.createElement('canvas');cv.width=size.width;cv.height=size.height;
+    releaseShadowHistory(q.state);q.state.started=performance.now();q.state.key=key;
+    q.job={id:c.id,kind,key,cv};
+  }
+  const job=q.job,c=byId(job.id),a=q.state;
+  if(!c){cameraShadowsCancel();cameraShadowsRequest(16);return;}
+  try{
+    if(a.fence){const gl=r.getContext(),status=gl.clientWaitSync(a.fence,0,0);if(status===gl.TIMEOUT_EXPIRED){cameraShadowsRequest(1);return;}gl.deleteSync(a.fence);a.fence=null;}
+    if(a.count<V3_ACCUM_FRAMES){
+      if(!renderFrame(job.cv,c,{lit:true,shadowStep:a})){cameraShadowsRequest(60);return;}
+      if(a.count<V3_ACCUM_FRAMES){cameraShadowsRequest(0);return;}
+    }
+    // Only this final render touches a canvas; DOF is evaluated once, after
+    // all eight shadow passes, rather than independently for every sample.
+    if(!renderFrame(job.cv,c,job.kind==='main'?{lit:true,dof:true,shadowHistory:a}:{lit:true,thumbnail:true,directThumbnail:true,shadowHistory:a})){cameraShadowsRequest(60);return;}
+    if(job.key!==cameraShadowKey(c,job.cv,job.kind)){cameraShadowsCancel();cameraShadowsRequest(16);return;}
+    if(job.kind==='main'){
+      // Keep the latest finished frame of every camera. A three-frame LRU
+      // discarded unchanged views as soon as a fourth camera was opened.
+      for(const [key,entry] of q.cache)if(entry.id===c.id)q.cache.delete(key);
+      q.cache.set(job.key,{id:c.id,cv:job.cv,focus:job.cv._focusDistance});
+      if(S.activeCam===c.id&&mc.width===job.cv.width&&mc.height===job.cv.height){mc.getContext('2d').clearRect(0,0,mc.width,mc.height);mc.getContext('2d').drawImage(job.cv,0,0);mc._focusDistance=job.cv._focusDistance;CAM_MAIN.key=mainCamKey(c,CAM_MAIN.w,CAM_MAIN.h,true);}
+    }
+    cameraShadowStoreThumb(c,job.cv);
+    q.completed.push({id:c.id,kind:job.kind,passes:a.count,ms:performance.now()-a.started});if(q.completed.length>32)q.completed.shift();
+    releaseShadowHistory(a);q.job=null;cameraShadowsRequest(0);
+  }catch(error){console.warn('Camera shadow refinement',error);q.failed.add(job.key);cameraShadowsCancel();cameraShadowsRequest(16);}
 }
 function renderCams() {
   if (S.view !== 'cams') return;
+  cameraShadowsSync();
   const list = cams(); const cl = $('camlist');
   if (THUMB_PROJECT !== S.project) { THUMB_PROJECT = S.project; clearTimeout(THUMB_T); THUMB_T = 0; THUMB_G++; cl._listKey = null; Object.keys(THUMB).forEach(id => delete THUMB[id]); }
   const none = !list.length; cl.hidden = none; $('stage').hidden = none; $('camEmpty').hidden = !none;   // без камер — только подсказка по центру
@@ -13144,11 +14263,11 @@ function renderCams() {
   if (none) { cl.innerHTML = ''; cl._listKey = null; clearTimeout(THUMB_T); THUMB_T = 0; THUMB_G++; Object.keys(THUMB).forEach(id => delete THUMB[id]); viewLoadFinish('cams'); return; }
   let c = byId(S.activeCam); if (!c || c.type !== 'camera') { c = list[0]; S.activeCam = c.id; }
   const aspect = (ASPECTS.find(a => a[0] === c.aspect) || ASPECTS[0])[1];
-  $('camMeta').innerHTML = `<strong>${esc(camName(c))}</strong><span>${esc(c.lens)} мм · f/2.8 · ${esc(aspect)}</span><span class="cam-position">${list.indexOf(c) + 1} из ${list.length}</span>`;
+  $('camMeta').innerHTML = `<strong>${esc(camName(c))}</strong><span>${esc(cameraModel(c).name)} · ${esc(c.lens)} мм · f/2.8 · ${esc(aspect)}</span><span class="cam-position">${list.indexOf(c) + 1} из ${list.length}</span>`;
   const listKey = JSON.stringify(list.map(k => [k.id, camName(k)]));
   if (cl._listKey !== listKey) {
     cl._listKey = listKey;
-    cl.innerHTML = list.map(k => `<button class="camcard" data-cam="${k.id}"><canvas width="440" height="184" aria-hidden="true"></canvas><span class="t">${esc(camName(k))}</span></button>`).join('');
+    cl.innerHTML = list.map(k => `<button class="camcard" data-cam="${k.id}"><canvas width="220" height="92" aria-hidden="true"></canvas><span class="t">${esc(camName(k))}</span></button>`).join('');
   }
   cl.querySelectorAll('[data-cam]').forEach(b => b.setAttribute('aria-current', b.dataset.cam === c.id));
   // миниатюры: берём из кэша; если сцена изменилась — перерисовываем с задержкой, а не на каждое действие
@@ -13165,9 +14284,9 @@ function renderCams() {
     THUMB_T = setTimeout(function next() {
       THUMB_T = 0;
       if (gen !== THUMB_G || S.view !== 'cams') return;
-      // После первого видимого кадра не ждём ни ГРИП, ни полного экспозамера.
-      // Итоговый замер инвалидирует кэш через exposureRev и уточняет миниатюры.
-      if ((VIEW_LOAD.active && !VIEW_LOAD.preview && VIEW_LOAD.progress < 100) || sceneAssetsPending() || T3.compileBusy || drag || S.placing) { THUMB_T = setTimeout(next, 60); return; }
+      // The full main camera takes priority over offscreen materials and thumbnails.
+      // Only the shared exposure refinement may still be pending afterwards.
+      if ((VIEW_LOAD.active && VIEW_LOAD.progress < 100) || sceneAssetsPending() || T3.compileBusy || drag || S.placing) { THUMB_T = setTimeout(next, 60); return; }
       const L2 = cams(), b2 = frameSceneKey() + '|' + S.ov.lit + '|' + (T3.exposureRev || 0), cvs = $('camlist').querySelectorAll('canvas');
       // Сначала заполняем пустые карточки; устаревшие кадры уточняем после них.
       let i = L2.findIndex(k => !THUMB[k.id]);
@@ -13177,16 +14296,15 @@ function renderCams() {
       off.width = Math.max(1, Math.min(cv.width, Math.round(cv.height * ar))); off.height = Math.max(1, Math.round(off.width / ar));
       const probe=S.ov.lit&&T3.exposureThumbnails?.key===frameSceneKey()?T3.exposureThumbnails.frames.get(k.id):null;
       if(probe){drawExposureThumbnail(off,probe,exposureState?.target||viewExposure(T3.r,T3.scene,true));}
-      else if (!renderFrame(off, k, { lit: S.ov.lit, thumbnail: true, directThumbnail: true })) { THUMB_T = setTimeout(next, 60); return; }
+      else if (!renderFrame(off, k, { lit: S.ov.lit, thumbnail: true, directThumbnail: true, thumbnailDraft:true, shadowPreviewPairs:0 })) { THUMB_T = setTimeout(next, 60); return; }
       const g = cv.getContext('2d'); g.fillStyle = '#151413'; g.fillRect(0, 0, cv.width, cv.height);
       g.drawImage(off, Math.round((cv.width - off.width) / 2), Math.round((cv.height - off.height) / 2));
       const cached = document.createElement('canvas'); cached.width = cv.width; cached.height = cv.height; cached.getContext('2d').drawImage(cv, 0, 0);
-      cv._thumbCached = THUMB[k.id] = { key: b2, cv: cached };
+      cv._thumbCached = THUMB[k.id] = { key: b2, cv: cached };cameraShadowsRequest();
       THUMB_T = setTimeout(next, 16);   /* отдаём основной поток интерфейсу между миниатюрами */
     }, 30);
   }
-  const st = $('stage').getBoundingClientRect(); const ar = aspectOf(c);
-  let w = Math.min(st.width, st.height * ar), h = w / ar; w = Math.max(80, Math.floor(w)); h = Math.max(40, Math.floor(h));
+  const {w,h}=cameraShadowMainSize(c);
   $('camMeta').style.width = `${w}px`;
   const fr = $('frame'); fr.style.width = w + 'px'; fr.style.height = h + 'px';
   const mc = $('mainCanvas'); clearTimeout(CAMD);
@@ -13195,7 +14313,13 @@ function renderCams() {
     const dpr = Math.min(1.5, window.devicePixelRatio || 1);
     const resized = mc.width !== Math.round(w * dpr) || mc.height !== Math.round(h * dpr);
     const key=mainCamKey(c,w,h,S.ov.lit);
-    if(!resized&&CAM_MAIN.key===key&&CAM_MAIN.final){viewLoadFinish('cams');scheduleShadowRefinement();return;}
+    const meterDue=S.ov.lit&&exposureState?.project===S.pid&&!exposureState.measured&&!exposureState.pending&&performance.now()>=exposureState.due;
+    const ready=CAM_SHADOW.cache.get(cameraShadowKey(c,{width:Math.round(w*dpr),height:Math.round(h*dpr)},'main'));
+    if(ready&&!meterDue){
+      if(resized||CAM_MAIN.key!==key||CAM_MAIN.cam!==c.id){sizeCanvas(mc,w,h,1.5);mc.getContext('2d').drawImage(ready.cv,0,0);mc._focusDistance=ready.focus;}
+      Object.assign(CAM_MAIN,{key,final:true,cam:c.id,w,h});firstFrameDone=true;stopLoadingFrame(mc);viewLoadFinish('cams');cameraShadowsRequest();return;
+    }
+    if(!resized&&CAM_MAIN.key===key&&CAM_MAIN.final&&!meterDue){viewLoadFinish('cams');scheduleShadowRefinement();cameraShadowsRequest();return;}
     const canvas = resized ? document.createElement('canvas') : mc;
     sizeCanvas(canvas, w, h, 1.5);
     // Сначала обычный кадр без ГРИП, если постэффект ещё не подготовлен. После
@@ -13203,7 +14327,8 @@ function renderCams() {
     const dofReady=cameraDof?.preparedRenderer===T3.r&&cameraDof?.preparedVer===T3.ver;
     const preview=!dofReady&&(CAM_MAIN.key!==key||resized);
     const cold=!T3.scene||T3.compiledVer==null||T3.compiledVer!==T3.ver;
-    if (renderFrame(canvas, c, preview?{lit:S.ov.lit,q:.65,fastPreview:cold}:{lit:S.ov.lit,dof:true}) === false) {
+    const shadowPreviewPairs=S.ov.lit&&T3.r?.extensions.has('EXT_color_buffer_float')?2:SHADOW_PAIRS.value;
+    if (renderFrame(canvas, c, preview?{lit:S.ov.lit,q:.65,fastPreview:cold,shadowPreviewPairs}:{lit:S.ov.lit,dof:true,shadowPreviewPairs}) === false) {
       if (!firstFrameDone) loadingFrame(mc);
       return;
     }
@@ -13211,9 +14336,9 @@ function renderCams() {
       sizeCanvas(mc, w, h, 1.5);
       mc.getContext('2d').drawImage(canvas, 0, 0);
     }
-    CAM_MAIN.key=mainCamKey(c,w,h,S.ov.lit);CAM_MAIN.final=!preview;
+    CAM_MAIN.key=mainCamKey(c,w,h,S.ov.lit);CAM_MAIN.final=!preview;CAM_MAIN.cam=c.id;CAM_MAIN.w=w;CAM_MAIN.h=h;
     firstFrameDone = true; stopLoadingFrame(mc);
-    if (preview) viewLoadPreview('cams'); else {viewLoadFinish('cams');scheduleShadowRefinement();}
+    if (preview) viewLoadPreview('cams'); else {viewLoadFinish('cams');scheduleShadowRefinement();cameraShadowsRequest();}
     if (preview) requestAnimationFrame(() => { if (S.view === 'cams') renderCams(); });
   }, 30);
 }
@@ -13305,7 +14430,7 @@ function frameSceneKey() {
     FRAME_KEYS.token = token; FRAME_KEYS.project = S.project;
     FRAME_KEYS.key = sceneKeys().full + '|' + T3.quality + '|' + (T3.modelRev || 0) + '|' +(T3.textureRev||0)+'|'+
       JSON.stringify(objs().filter(o => o.type === 'light'), (k, v) => ['name', 'cap', 'locked', 'showLbl', 'lbl', 'desc'].includes(k) ? undefined : v) + '|' +
-      JSON.stringify(cams().map(c => [c.id, c.sensor, c.aspect]));
+      JSON.stringify(cams().map(c => [c.id, cameraModelId(c), c.aspect]));
     if(T3.exposureThumbnails&&T3.exposureThumbnails.key!==FRAME_KEYS.key)T3.exposureThumbnails=null;
   }
   return FRAME_KEYS.key;
