@@ -1,0 +1,7 @@
+2.5k Followers Christmas Special
+Author: Mateusz Woliński (jeandiz)
+https://sketchfab.com/jeandiz
+Source: https://sketchfab.com/3d-models/25k-followers-christmas-special-1fd1cdc4c2d94ecfa8d80a25f1818e8c
+License: Creative Commons Attribution 4.0
+http://creativecommons.org/licenses/by/4.0/
+Original GLB supplied by the user. Geometry is batched at runtime for rendering.
