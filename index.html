@@ -1124,6 +1124,46 @@ body.native-android .top { height: calc(60px + max(28px, env(safe-area-inset-top
 .inspector .sld-v input { font-variant-numeric: tabular-nums; }
 .camera-sensor-info { color: var(--muted); font-size: var(--type-small); line-height: 1.45; margin: 0 0 12px; }
 #menus .camera-model-grid .tile span { max-width: 100%; overflow-wrap: anywhere; }
+
+/* Shared project exposure compensation, beside the view controls. */
+.exposure-control {display:flex;align-items:center;justify-content:space-between;align-self:stretch;gap:8px;padding:0 2px 6px;font-size:var(--type-body);color:var(--fg);}
+.exposure-label {color:var(--muted);font-size:var(--type-body);}
+.exposure-stepper {display:flex;align-items:center;}
+.exposure-control button {box-sizing:border-box;width:32px;height:32px;display:grid;place-items:center;flex:none;padding:0;border:0;border-radius:var(--r-btn);background:transparent;color:var(--muted);cursor:pointer;touch-action:manipulation;}
+.exposure-control button:hover:not(:disabled) {background:color-mix(in srgb,var(--fg) 11%,transparent);color:var(--fg);}
+.exposure-control button svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;}
+.exposure-control button:disabled {opacity:.35;cursor:default;}
+.exposure-readout {display:flex;align-items:baseline;justify-content:center;gap:5px;min-width:66px;font-variant-numeric:tabular-nums;}
+.exposure-control output {min-width:3.5ch;text-align:right;font-size:var(--type-body);font-weight:var(--type-medium);}
+.exposure-unit {font-size:var(--type-small);color:var(--muted);}
+body:is([data-view="3d"],[data-view="cams"]) .ctrlcard {box-sizing:border-box;width:208px;max-width:calc(100% - 24px);padding:8px;gap:0;align-items:stretch;border:1px solid var(--hair2);border-radius:14px;background:linear-gradient(145deg,var(--raised),var(--panel));box-shadow:0 12px 40px var(--shadow),inset 0 1px 0 color-mix(in srgb,var(--fg) 3%,transparent);}
+body[data-view="cams"] .exposure-control {padding-bottom:0;}
+body[data-view="3d"] .ctrlcard .d3-only {box-sizing:border-box;min-height:40px;height:auto;width:100%;padding:0 2px;gap:8px;border:0;border-top:1px solid var(--hair);border-radius:0;background:transparent;box-shadow:none;font-size:var(--type-body);font-weight:var(--type-regular);color:var(--muted);}
+body[data-view="3d"] .ctrlcard .d3-only:hover {background:transparent;}
+body[data-view="3d"] .ctrlcard .d3-only svg {width:21px;height:21px;flex:none;stroke-width:1.6;}
+body[data-view="3d"] .ctrlcard #v3Lit {color:var(--muted);}
+.view-light-switch {margin-left:auto;position:relative;width:31px;height:19px;flex:none;border-radius:20px;background:var(--line3);}
+.view-light-switch:after {content:"";position:absolute;top:3px;left:3px;width:13px;height:13px;border-radius:50%;background:var(--muted);}
+#v3Lit[aria-pressed="true"] .view-light-switch {background:var(--brand);}
+#v3Lit[aria-pressed="true"] .view-light-switch:after {left:15px;background:var(--ink);}
+.view-home-icon {margin-left:auto;width:32px;height:32px;display:grid;place-items:center;flex:none;border-radius:var(--r-btn);color:var(--muted);}
+#v3Home:hover .view-home-icon {background:color-mix(in srgb,var(--fg) 11%,transparent);color:var(--fg);}
+body[data-view="plan"] .exposure-control {display:none;}
+body[data-view="cams"] .ctrlcard {display:flex !important;}
+@media(max-width:760px){.exposure-control button {width:40px;height:40px;}body[data-view="3d"] .ctrlcard .d3-only {min-height:42px;}}
+
+/* The plan is an interactive drawing surface, not selectable page content. */
+#plan, #plan * {-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+#plan:focus {outline:none;}
+#menus .menu.compact-catalog {display:grid;grid-template-columns:repeat(4,82px);gap:4px;width:max-content;}
+#menus .menu.compact-catalog .sub-head {grid-column:1 / -1;}
+#menus .menu.hero-catalog {grid-template-columns:repeat(4,48px);}
+@media(max-width:700px){
+  #menus .menu.compact-catalog {right:auto;width:max-content;max-width:calc(100vw - 16px);}
+  #menus .menu.hero-catalog {grid-template-columns:repeat(4,52px);gap:6px;}
+  #menus .menu.room-catalog {width:min(374px,calc(100vw - 16px));grid-template-columns:repeat(4,minmax(0,1fr));}
+  #menus .menu.room-catalog .tile {width:auto;min-width:0;padding-inline:2px;}
+}
 </style>
 </head>
 <body>
@@ -1159,15 +1199,15 @@ body.native-android .top { height: calc(60px + max(28px, env(safe-area-inset-top
     <div class="tools" role="toolbar" aria-orientation="vertical" aria-label="Добавить объект">
       <button class="rtool type" id="rtCam" title="Добавить камеру" aria-label="Добавить камеру" aria-haspopup="menu" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.6" y="6.8" width="12.6" height="10.4" rx="2.6" fill="currentColor" fill-opacity=".25"/><path d="M15.2 10.8l6.2-3.4v9.2l-6.2-3.4"/></svg></button>
       <button class="rtool type" id="rtLight" title="Свет" aria-label="Свет" aria-haspopup="menu" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16c0 8-4 13-8 13S4 13 4 5z" fill="currentColor" fill-opacity=".25"/></svg></button>
-      <button class="rtool type" id="rtPrac" title="Свет в кадре" aria-label="Свет в кадре" aria-haspopup="menu" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 3h11.6l2 5.8H4.2z" fill="currentColor" fill-opacity=".25"/><path d="M12 8.8v11.6M8.6 20.4h6.8"/></svg></button>
       <button class="rtool type" id="rtProp" title="Реквизит" aria-label="Реквизит" aria-haspopup="menu" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.4 14.6h9.2l-1.1 6.8H8.5z" fill="currentColor" fill-opacity=".25"/><path d="M12 14.6V6.2M12 11.2L7.2 7.4M12 9.6l4.5-3.5"/><path d="M7.2 8.2C3.9 7.7 3.4 4.9 3.6 3.1c3.2-.2 5.5 1.4 5.6 4.5zM11.9 6.8C9.7 4.4 11 1.9 12.7 1.3c2.1 1.8 2.3 4.2-.8 5.5zM13 8.2c.7-3.4 3.6-4.3 6.2-3.5-.1 3.1-2.1 5.3-5.5 4.8z" fill="currentColor" fill-opacity=".32"/></svg></button>
+      <button class="rtool type" id="rtPrac" title="Свет в кадре" aria-label="Свет в кадре" aria-haspopup="menu" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 3h11.6l2 5.8H4.2z" fill="currentColor" fill-opacity=".25"/><path d="M12 8.8v11.6M8.6 20.4h6.8"/></svg></button>
       <button class="rtool type" id="rtHero" title="Герой" aria-label="Герой" aria-haspopup="menu" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.4" r="2.4" fill="currentColor" fill-opacity=".4"/><path d="M8.6 9.8c0-1.8 1.5-3 3.4-3s3.4 1.2 3.4 3l-.4 4.2h-6z" fill="currentColor" fill-opacity=".25"/><path d="M8.8 10l-1.6 4.6M15.2 10l1.6 4.6"/><path d="M10.4 14.6l-.8 6M13.6 14.6l.8 6"/><path d="M8.4 20.6h2.2M13.4 20.6h2.2"/></svg></button>
       <button class="rtool type" id="rtRoom" title="Объекты комнаты" aria-label="Объекты комнаты" aria-haspopup="menu" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 2.4v19.2L3.4 18.2V5.8z" fill="currentColor" fill-opacity=".22"/><path d="M16.2 3.6h4.4v16.8h-4.4"/><circle cx="10.4" cy="12" r=".9" fill="currentColor" stroke="none"/></svg></button>
       <button class="rtool type" id="rtNote" title="Заметка" aria-label="Заметка"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 3.4h14.4v10.4l-4 4H4.8z" fill="currentColor" fill-opacity=".2"/><path d="M15.2 17.8v-4H19.2"/><path d="M8 7.8h8M8 11.2h5.4"/></svg></button>
       <span class="rsep"></span>
       <button class="rtool type" id="rtPip" title="Вид с камеры" aria-label="Вид с камеры"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="5" width="18.4" height="13.2" rx="2.4"/><rect x="5.4" y="7.4" width="7.8" height="5.6" rx="1.2" fill="currentColor" fill-opacity=".3"/></svg></button>
       <span class="rsep"></span>
-      <button class="rtool" id="drawBtn" title="Рисование (D)" aria-label="Рисование" aria-pressed="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.4 19.6l.9-4.2L15.6 5.1l3.3 3.3L8.6 18.8z"/><path d="M13.7 7l3.3 3.3"/></svg></button>
+      <button class="rtool" id="drawBtn" title="Рисование (B)" aria-label="Рисование" aria-pressed="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.4 19.6l.9-4.2L15.6 5.1l3.3 3.3L8.6 18.8z"/><path d="M13.7 7l3.3 3.3"/></svg></button>
       <button class="rtool" id="rulerBtn" title="Линейка (R)" aria-label="Линейка" aria-pressed="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.4 16.6L16.6 3.4l4 4L7.4 20.6z"/><path d="M7.4 12.6l1.8 1.8M10.4 9.6l1.8 1.8M13.4 6.6l1.8 1.8"/></svg></button>
       <button class="rtool" hidden id="addBtn" aria-label="Добавить" aria-haspopup="menu" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg></button>
     </div>
@@ -1184,7 +1224,7 @@ body.native-android .top { height: calc(60px + max(28px, env(safe-area-inset-top
             <button class="btn" type="submit">Создать</button>
           </form>
         </section>
-        <svg id="plan" tabindex="0" role="application" aria-label="Схема площадки. Tab — выбрать следующий объект, стрелки — сдвиг на 5 см (с Shift — 50 см), Delete — удалить"></svg>
+        <svg id="plan" role="application" aria-label="Схема площадки. W, A, S, D — перемещение обзора; стрелки — сдвиг объекта на 5 см (с Shift — 50 см), Delete — удалить"></svg>
         <div class="inspector" id="inspector" hidden></div>
       </div>
     </section>
@@ -1218,9 +1258,13 @@ body.native-android .top { height: calc(60px + max(28px, env(safe-area-inset-top
       <button class="rtool plan-only" id="lyCones" aria-pressed="false" title="Углы обзора" aria-label="Углы обзора"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12L20 4a17 17 0 0 1 0 16Z" fill="currentColor" fill-opacity=".18"/><circle cx="4" cy="12" r="1.4" fill="currentColor"/></svg></button>
       <button class="rtool plan-only" id="lyLight" aria-pressed="false" title="Лучи света" aria-label="Лучи света"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5A9.9 6.8 0 0 1 10.4 18.8Z" fill="currentColor" fill-opacity=".22"/><path d="M7.2 7.8L3.8 5.4M7 12H2.8M7.2 16.2L3.8 18.6"/></svg></button>
       <button class="rtool plan-only" id="helpBtn" title="Подсказки (?)" aria-label="Подсказки"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.3-2.5 3.8"/><circle cx="12" cy="16.9" r=".95" fill="currentColor" stroke="none"/></svg></button>
-      <button class="rtool d3-only" id="v3Lit" aria-pressed="true" title="Освещение" aria-label="Освещение"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.1 14.1a6.2 6.2 0 1 1 7.8 0c-.8.7-1.2 1.5-1.2 2.4H9.3c0-.9-.4-1.7-1.2-2.4z" fill="currentColor" fill-opacity=".2"/><path d="M9.4 19h5.2M10.2 21h3.6"/><path d="M9.7 10.2l2.3 2.3 2.3-2.3M12 12.5v4"/></svg><span>Освещение</span></button>
+      <div class="exposure-control" id="exposureControl" role="group" aria-label="Коррекция автоэкспозиции, EV">
+        <span class="exposure-label">Exp</span><div class="exposure-stepper"><button id="expMinus" type="button" aria-label="Уменьшить экспозицию на 0,5 EV"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><span class="exposure-readout"><output id="expValue" aria-live="polite">0.0</output><span class="exposure-unit">EV</span></span><button id="expPlus" type="button" aria-label="Увеличить экспозицию на 0,5 EV"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button></div>
+      </div>
+      <button class="rtool d3-only" id="v3Lit" aria-pressed="true" title="Освещение" aria-label="Освещение"><span>Освещение</span><span class="view-light-switch" aria-hidden="true"></span></button>
+
       <button class="rtool plan-only" id="zFit" title="Показать всё" aria-label="Показать всё"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.8 9V3.8H9M15 3.8h5.2V9M20.2 15v5.2H15M9 20.2H3.8V15"/></svg></button>
-      <button class="rtool d3-only" id="v3Home" title="Исходный вид" aria-label="Исходный вид"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.8 9V3.8H9M15 3.8h5.2V9M20.2 15v5.2H15M9 20.2H3.8V15"/></svg><span>Исходный вид</span></button>
+      <button class="rtool d3-only" id="v3Home" title="Исходный вид" aria-label="Исходный вид"><span>Исходный вид</span><span class="view-home-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 9V3.8H9M15 3.8h5.2V9M20.2 15v5.2H15M9 20.2H3.8V15"/></svg></span></button>
     </div>
 
     <div class="wallhint" id="wallHint" hidden>
@@ -5179,8 +5223,9 @@ Object.assign(LIGHTS, {
   p_candle: { name: 'Свеча', prac: true, cct: 2200, omni: true, len: 0.8, icon: `<path d="M9 10h6v11H9zM12 8V6M12 6c-2-2-1-4 0-5 2 3 2 4 0 5z" ${F}/>` }
 });
 // порядок в меню «Реквизит»: мебель → растения → мелкие предметы
-const PROP_ORDER = ['armchair', 'sofa', 'chair', 'ochair', 'trect', 'tround', 'tcoffee', 'cabinet', 'shelf', 'wardrobe', 'tv', 'carpet', 'curtain', 'plant', 'christmas_tree', 'picture', 'laptop', 'mic', 'monitor', 'books', 'cup'];
+const PROP_ORDER = ['armchair', 'sofa', 'chair', 'ochair', 'trect', 'tround', 'tcoffee', 'cabinet', 'shelf', 'wardrobe', 'tv', 'carpet', 'curtain', 'plant', 'christmas_tree', 'mirror', 'picture', 'laptop', 'mic', 'monitor', 'books', 'cup'];
 const carpetHeight = o => o.rugTexture === 'pile' ? 0.035 : 0.016;
+const carpetSupportHeight = o => carpetHeight(o)*(o.rugTexture==='pile'?1.075:1.035);
 const PRAC_FIXED = ['p_desk', 'p_torch', 'p_floor', 'p_small', 'p_fabric', 'p_neon', 'p_candle'];
 const ON_TABLE = ['laptop', 'mic', 'monitor', 'books', 'cup', 'plant', 'tv', 'p_desk', 'p_small', 'p_fabric', 'p_candle', 'p_neon'];   // ставятся на стол/тумбу, если поставить поверх
 const FLAG_PIN=.14, FLAG_THICKNESS=.01;
@@ -5221,9 +5266,10 @@ const PROPS = {
   monitor: { name: 'Монитор', w: .6, d: .2, h: .45, icon: `<rect x="3" y="12.5" width="18" height="2.4" rx=".8" ${F}/><path d="M12 12.5V8.5M8.5 8h7"/>` },
   books: { name: 'Стопка книг', w: .26, d: .2, h: .15, icon: `<rect x="5.5" y="6.5" width="13" height="11" rx=".8" ${F}/><path d="M5.5 10h13M5.5 13.8h13"/>` },
   cup: { name: 'Чашка', w: .12, d: .09, h: .1, icon: `<circle cx="10.5" cy="12" r="5" ${F}/><path d="M15.5 10.4h1.6a1.6 1.6 0 0 1 0 3.2h-1.6"/>` },
+  mirror: { name: 'Зеркало (напольное)', w: .6, d: .45, h: 1.8, icon: `<rect x="5" y="3" width="14" height="17" rx=".7" ${F}/><path d="M8 15l8-8M9 18l7-7M5 21h14"/>` },
   picture: { name: 'Картина', w: .8, d: .04, h: .6, icon: `<rect x="4" y="5" width="16" height="14" rx=".5" ${F}/><path d="M6.5 16.5l4-4.5 3 3 2-2 2.5 3.5"/><circle cx="9" cy="8.5" r="1.2"/>` }
 };
-const PROP_DIMS = { flag: ['w', 'h'], reflector:['w','h'], ochair: [], mic: [], cup: ['h'], books: ['h'], carpet: ['w', 'd'], picture: ['w', 'h'], monitor: ['w', 'h'], tv: ['w', 'h'], curtain: ['w'], plant: [], shelf: ['w', 'd'] };
+const PROP_DIMS = { christmas_tree: ['h'], mirror: ['w','h'], flag: ['w', 'h'], reflector:['w','h'], ochair: [], mic: [], cup: ['h'], books: ['h'], carpet: ['w', 'd'], picture: ['w', 'h'], monitor: ['w', 'h'], tv: ['w', 'h'], curtain: ['w'], plant: [], shelf: ['w', 'd'] };
 PROPS.christmas_tree = { name: 'Новогодняя елка', w: 1.6, d: 1.6, h: 2.2, icon: `<path d="M12 1.5l3 5h-1.6L18 12h-2.5l5 7H3.5l5-7H6l4.6-5.5H9z" ${F}/><path d="M10 19v3h4v-3"/><circle cx="10" cy="11" r=".8"/><circle cx="14" cy="16" r=".8"/>` };
 const propDims = (o) => PROP_DIMS[o.kind] || ['w', 'd', 'h'];
 const isStage = o => o?.type==='prop'&&o.kind==='stage';
@@ -5231,6 +5277,7 @@ const STAGE_HEADROOM=1.8;
 const stageMaxHeight=(project=S.project)=>Math.max(.05,Math.floor((Math.max(2.3,project?.wh||3)-STAGE_HEADROOM+1e-9)*20)/20);
 const propSize5 = (v) => Math.round((Number(v) + 1e-9) * 20) / 20;
 function propSizeLimits(o, k, project=S.project) {
+  if(o.kind==='christmas_tree'&&k==='h')return [1,3];
   if(isFlagPanel(o))return [.1,k==='h'?5:20];
   if(isStage(o)&&k==='h')return [.05,stageMaxHeight(project)];
   if (o.kind === 'curtain' && k === 'w') return o.single === true ? [1, 3] : [2, 6];
@@ -5249,6 +5296,10 @@ function normalizePropSizes(o, project=S.project) {
   if(isStage(o))o.rot=0;
   const dims=o.kind==='plant'?['h']:propDims(o);
   for(const k of dims)if(Number.isFinite(+o[k])&&+o[k]>0)o[k]=isStage(o)&&k!=='h'?Math.max(.05,Math.min(20,+Number(o[k]).toFixed(5))):propSize(o,k,o[k],project);
+  if(o.kind==='christmas_tree'){
+    const p=PROPS.christmas_tree;o.h=propSize(o,'h',Number.isFinite(+o.h)?+o.h:p.h,project);
+    o.w=+(o.h*p.w/p.h).toFixed(5);o.d=+(o.h*p.d/p.h).toFixed(5);
+  }
 }
 const CAM_ICON = (s) => `<rect x="3" y="7" width="12" height="10" rx="2" class="bgf"/><rect x="3" y="7" width="12" height="10" rx="2" ${F}/><path d="M15 10l6-3v10l-6-3z" ${F}/>` + (cameraSensor({model:s,sensor:s})[0]>=35 ? '<rect x="5.6" y="9.8" width="6.8" height="4.4" class="d"/>' : '<rect x="7.2" y="10.8" width="3.6" height="2.4" class="d"/>');
 // у своего цвета героя — тонкий контур цвета текста: белый/светлый не сливается со светлой схемой, чёрный — с тёмной
@@ -5356,7 +5407,8 @@ function undo() {
   if (W && W.pts.length) {   /* пока строим стены, шаг назад убирает последнюю точку и последнюю стену */
     if (W.ids && W.ids.length) {
       const id = W.ids.pop();
-      S.project.objects = objs().filter(o => o.id !== id);
+      const snapshot=W.snapshots?.pop();
+      if(snapshot)S.project=restoreSnapshot(snapshot);else S.project.objects=objs().filter(o=>o.id!==id);
       W.made = Math.max(0, (W.made || 1) - 1);
     }
     W.pts.pop();
@@ -5493,11 +5545,11 @@ function planLightHalf(o) {
   if (o.grid && GRID_KINDS.includes(o.kind)) return 45;
   return lightHalf(o);
 }
-const LIGHT_REAL = { p_desk: 0.4, p_torch: 0.5, p_floor: 0.45, p_small: 0.25, softbox: 0.9, mat: 0.6, pot: 0.45, astera: 1.0, spot: 0.6, china: 0.72, fresnel: 0.45, practical: 0.4, reflector: 1.0, panel: 0.6, kino: 1.32, sun: 0.6 };
+const LIGHT_REAL = { p_desk: 0.4, p_torch: 0.5, p_floor: 0.45, p_small: 0.25, softbox: 0.9, mat: 0.6, pot: 0.32, astera: 1.0, spot: 0.6, china: 0.72, fresnel: 0.45, practical: 0.4, reflector: 1.0, panel: 0.6, kino: 1.32, sun: 0.6 };
 function cobBeamFrame(o) {
   const tilt = lightTilt(o) * RAD, [dx, dz] = dirOf(o.rot || 0);
   const attachment = o.kind === 'softbox' ? 0.033 + 0.6 * softboxSize(o) / 90
-    : { pot: 0.245, spot: 0.377, fresnel: 0.251 }[o.kind];
+    : { pot: 0.18, spot: 0.377, fresnel: 0.251 }[o.kind];
   const front = COB_LENGTH / 2 + attachment, optical = front + 0.06;
   const retreat = Math.max(0, (front - COB_BACK) / 2);
   const cos = Math.cos(tilt), sin = Math.sin(tilt), shift = optical * cos - COB_OPTICAL_Y * sin - retreat;
@@ -5580,6 +5632,47 @@ function moveObj(o, O, dx, dy) {
   else { const nx = O.x + dx, ny = O.y + dy; if (!canPlace(o, nx, ny)) return false; o.x = nx; o.y = ny; }
   return true;
 }
+// Keyboard nudges preserve an existing wall attachment. Collinear sections
+// form one continuous support, including sections created at a T junction.
+function keyboardWallAttachments(o){
+  if(o.type==='wall'||o.type==='floor')return [];
+  const opening=o.type==='window'||o.type==='door',stage=isStage(o);
+  if(!opening&&!stage&&!WALL_HUNG.includes(o.kind))return [];
+  if((o.kind==='tv'||o.kind==='p_neon')&&!o.wall)return [];
+  const x=opening?(o.x1+o.x2)/2:o.x,y=opening?(o.y1+o.y2)/2:o.y,walls=objs().filter(w=>w.type==='wall'),result=[];
+  for(const wall of walls){
+    const sg=segOf(wall);if(sg.len<.01)continue;
+    const along=(x-wall.x1)*sg.ux+(y-wall.y1)*sg.uy,normal=(x-wall.x1)*sg.nx+(y-wall.y1)*sg.ny;
+    let margin,offset;
+    if(opening){const os=segOf(o);if(Math.abs(os.ux*sg.uy-os.uy*sg.ux)>.01||Math.abs(normal)>.025)continue;margin=os.len/2;offset=0;}
+    else if(stage){margin=(Math.abs(sg.ux)*o.w+Math.abs(sg.uy)*o.d)/2;offset=(Math.abs(sg.nx)*o.w+Math.abs(sg.ny)*o.d)/2+WALL_T/2;if(Math.abs(Math.abs(normal)-offset)>.015)continue;}
+    else{
+      const a=(o.rot||0)*RAD;if(Math.abs(Math.sin(a)*sg.ux-Math.cos(a)*sg.uy)>.025)continue;
+      margin=(o.w||.64)/2+(o.kind==='curtain'?.09:0);offset=WALL_T/2+(o.kind==='tv'?.05:(o.d||.04)/2+.005);
+      if(Math.abs(Math.abs(normal)-offset)>.025)continue;
+    }
+    if(along<-.02||along>sg.len+.02)continue;
+    let min=0,max=sg.len,changed=true;
+    const aligned=walls.filter(w=>{const s=segOf(w);return Math.abs(s.ux*sg.uy-s.uy*sg.ux)<.001&&Math.abs((w.x1-wall.x1)*sg.nx+(w.y1-wall.y1)*sg.ny)<.015;}).map(w=>[(w.x1-wall.x1)*sg.ux+(w.y1-wall.y1)*sg.uy,(w.x2-wall.x1)*sg.ux+(w.y2-wall.y1)*sg.uy].sort((a,b)=>a-b));
+    while(changed){changed=false;for(const [a,b]of aligned)if(a<=max+.015&&b>=min-.015&&(a<min||b>max)){min=Math.min(min,a);max=Math.max(max,b);changed=true;}}
+    result.push({sg,along,min:min+margin,max:max-margin});
+  }
+  return result;
+}
+function keyboardObjectMove(o,dx,dy){
+  if(!o||o.type==='wall'||o.type==='floor')return null;
+  const O=JSON.parse(JSON.stringify(o)),attachments=keyboardWallAttachments(o);
+  if(attachments.length){
+    const a=attachments[0],{sg}=a;
+    if(attachments.some(b=>Math.abs(sg.ux*b.sg.uy-sg.uy*b.sg.ux)>.01)||a.max<a.min)return null;
+    const shift=dx*sg.ux+dy*sg.uy;if(Math.abs(shift)<1e-8)return null;
+    const delta=Math.max(a.min,Math.min(a.max,a.along+shift))-a.along;
+    if(Math.abs(delta)<1e-8)return null;
+    dx=sg.ux*delta;dy=sg.uy*delta;
+  }
+  if(!moveObj(O,O,dx,dy))return null;
+  return O;
+}
 // окна/двери, стоящие на стенах: запоминаем положение вдоль стены, чтобы двигать их вместе со стеной
 function attachedOpenings(wallIds) {
   const out = [];
@@ -5616,7 +5709,7 @@ function hostWall(op) {
 // высота опоры: стол/тумба/столик под точкой — мелкие предметы и настольные лампы ставятся на неё
 // у мебели и бытовых светильников «перёд» — вниз по значку, ручка поворота смотрит туда же
 // предметы без выраженной «лицевой» стороны: направление и ручка поворота не нужны
-const NO_DIR = ['plant', 'tree', 'stool', 'cup', 'books','stage'];   /* круглый стол снова можно поворачивать */
+const NO_DIR = ['plant', 'tree', 'christmas_tree', 'stool', 'cup', 'books','stage'];   /* круглый стол снова можно поворачивать */
 function backRot(o) { return (o.type === 'prop' && !['tv','flag','reflector'].includes(o.kind)) || (o.type === 'light' && o.kind === 'p_neon') || (o.type === 'light' && LIGHTS[o.kind] && LIGHTS[o.kind].prac && LIGHTS[o.kind].rotIcon); }
 const tvStandH = (o) => o.tvh != null ? o.tvh : (o.wall ? 1.0 : 0.8);   // высота нижнего края экрана: на стойке 0,8 м, на стене 1 м   // ТВ на полу — на стойке: высота нижнего края экрана
 // солнце: направление по горизонтали — от значка солнца к ближайшему окну (если окон нет — по повороту), высота над горизонтом в градусах
@@ -5706,7 +5799,9 @@ function stageContains(p,x,y) {
   return Math.abs(dx*c+dy*s)<=p.w/2+1e-6&&Math.abs(-dx*s+dy*c)<=p.d/2+1e-6;
 }
 function stageElevationAt(x,y,stages=objs().filter(isStage)) {
-  let h=0;for(const p of stages)if(stageContains(p,x,y))h=Math.max(h,p.h||0);return h;
+  let h=0;for(const p of stages)if(stageContains(p,x,y))h=Math.max(h,p.h||0);
+  for(const p of objs())if(p.type==='prop'&&p.kind==='carpet'&&stageContains(p,x,y))h=Math.max(h,stageElevation(p,stages)+carpetSupportHeight(p));
+  return h;
 }
 function stageOverlap(o,p) {
   // SAT по двум повёрнутым прямоугольникам: не даём мебельному корпусу
@@ -5718,8 +5813,10 @@ function stageOverlap(o,p) {
   }return true;
 }
 function stageElevation(o,stages=objs().filter(isStage)) {
-  if(!stages.length||!o||isStage(o)||!['prop','hero','camera','light'].includes(o.type)||o.kind==='sun'||!Number.isFinite(o.x)||!Number.isFinite(o.y))return 0;
+  if(!o||isStage(o)||!['prop','hero','camera','light'].includes(o.type)||o.kind==='sun'||!Number.isFinite(o.x)||!Number.isFinite(o.y))return 0;
   let h=0;for(const p of stages)if(stageContains(p,o.x,o.y)||(o.type==='prop'&&!o.wall&&o.w>0&&o.d>0&&stageOverlap(o,p)))h=Math.max(h,p.h||0);
+  const fixed=o.wall||['picture','curtain'].includes(o.kind)||(o.type==='light'&&lightMount(o)==='hang');
+  if(o.kind!=='carpet'&&!fixed)for(const p of objs())if(p.type==='prop'&&p.kind==='carpet'&&(stageContains(p,o.x,o.y)||(o.type==='prop'&&o.w>0&&o.d>0&&stageOverlap(o,p))))h=Math.max(h,stageElevation(p,stages)+carpetSupportHeight(p));
   if(o.type==='hero'&&o.pose==='sit'){const seat=heroSeat(o);if(seat)h=Math.max(h,stageElevation(seat,stages));}
   return h;
 }
@@ -5791,7 +5888,9 @@ function renderPlan(layout=null) {
       if(Math.hypot(wx-o.x1-t*sg.ux,wy-o.y1-t*sg.uy)<Math.max(.45,sg.len*.65))return true;
       const xx=pts.map(p=>p[0]),yy=pts.map(p=>p[1]);return x+half>Math.min(...xx)-8&&x-half<Math.max(...xx)+8&&y+9>Math.min(...yy)-8&&y-9<Math.max(...yy)+8;
     });
-    const best=candidates.find(c=>fits(c)&&doorFree(c))||candidates.find(doorFree)||candidates.find(fits)||candidates[0];
+    const outside=([x,y])=>!rooms.some(q=>[-half,0,half].some(dx=>[-8,0,8].some(dy=>inPoly(...S2W(x+dx,y+dy),q.poly))));
+    const best=candidates.find(c=>outside(c)&&fits(c)&&doorFree(c))||candidates.find(c=>outside(c)&&doorFree(c))||candidates.find(outside);
+    if(!best)return;
     const [lx,ly]=best;roomLabels.push({x:lx,y:ly,half});
     const edge=best[2],align=edge===sx1?'end':'start';
     scr+=`<text class="room-size" x="${edge}" y="${ly}" text-anchor="${align}" dominant-baseline="middle" fill="var(--muted)" stroke="var(--canvas)" stroke-width="3" paint-order="stroke" pointer-events="none" style="font:var(--type-medium) var(--type-small) var(--font-ui)">${label}</text>`;
@@ -5863,7 +5962,7 @@ function renderPlan(layout=null) {
       const P = PROPS[o.kind] || PROPS.cabinet; const bb = iconBox(P.icon);
       // зона захвата не меньше ~28 px, чтобы тонкие предметы (картина, ТВ) можно было сразу тащить
       const hw = Math.max(o.w, 28 / s), hd = Math.max(o.d, 28 / s);
-      geo += `<g data-id="${o.id}" class="${g}" style="color:var(--prop)" transform="translate(${o.x} ${o.y}) rotate(${o.kind === 'mic' ? 0 : o.rot})"><rect x="${-hw / 2}" y="${-hd / 2}" width="${hw}" height="${hd}" fill="transparent"/><g class="glyph" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" transform="scale(${o.w / bb.w} ${o.d / bb.h}) translate(${-bb.x - bb.w / 2} ${-bb.y - bb.h / 2})">${propPaint(P.icon, o.kind === 'carpet')}</g></g>`;
+      geo += `<g data-id="${o.id}" class="${g}" style="color:var(--prop)" transform="translate(${o.x} ${o.y}) rotate(${o.kind === 'mic' || o.kind === 'christmas_tree' ? 0 : o.rot})"><rect x="${-hw / 2}" y="${-hd / 2}" width="${hw}" height="${hd}" fill="transparent"/><g class="glyph" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" transform="scale(${o.w / bb.w} ${o.d / bb.h}) translate(${-bb.x - bb.w / 2} ${-bb.y - bb.h / 2})">${propPaint(P.icon, o.kind === 'carpet')}</g></g>`;
     } else if (o.type === 'light') {
       const L = LIGHTS[o.kind] || LIGHTS.fresnel;
       if(lightMountable(o)&&lightMount(o)==='boom') {
@@ -5873,7 +5972,7 @@ function renderPlan(layout=null) {
         top += `<g data-boom="${o.id}" class="${g} boom-handle" style="color:${col};cursor:grab" transform="translate(${bx} ${by})"><title>Стойка бума · перетащите для перемещения</title><circle r="${Math.max(r,22/s)}" fill="transparent"/><circle r="${r}" fill="var(--canvas)" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/>${legs}<circle r="${r*.21}" fill="currentColor"/></g>`;
       }
       let ix = o.x, iy = o.y; if (o.kind === 'p_neon' && o.wall) { const [fx, fy] = dirOf(o.rot), off = neonDims(o).h / 2 + 0.04; ix -= fx * off; iy -= fy * off; }
-      const lsz = lightSize(o.kind, o); geo += `<g data-id="${o.id}" class="${g}" style="color:${lightCss(o) || 'var(--light)'}"><circle cx="${ix}" cy="${iy}" r="${Math.max(0.2, lsz * 0.35)}" fill="transparent"/>${o.kind === 'p_neon' ? neonGlyph(o, ix, iy, o.rot) : glyph(lightIcon(o), ix, iy, ((L.omni && !L.rotIcon) || o.kind === 'sun' || L.prac) ? 0 : o.rot, lsz, (lightCss(o) || 'var(--light)'))}</g>`;
+      const lsz = lightSize(o.kind, o); geo += `<g data-id="${o.id}" class="${g}" style="color:${lightCss(o) || 'var(--light)'}"><circle cx="${ix}" cy="${iy}" r="${Math.max(0.2, lsz * 0.35)}" fill="transparent"/>${o.kind === 'p_neon' ? neonGlyph(o, ix, iy, o.rot) : glyph(lightIcon(o), ix, iy, ((L.omni && !L.rotIcon && o.kind !== 'china') || o.kind === 'sun' || L.prac) ? 0 : ((o.rot || 0) + (o.kind === 'china' ? 180 : 0)), lsz, (lightCss(o) || 'var(--light)'))}</g>`;
     } else if (o.type === 'hero') {
       geo += `<g data-id="${o.id}" class="${g}" style="color:${heroCss(o)}"><ellipse cx="${o.x}" cy="${o.y}" rx=".18" ry=".14" transform="rotate(${o.rot} ${o.x} ${o.y})" fill="transparent"/>${glyph(o.hcol ? HERO_ICON + HERO_EDGE : HERO_ICON, o.x, o.y, o.rot, 0.46, heroCss(o))}</g>`;
     } else if (o.type === 'camera') {
@@ -6627,6 +6726,7 @@ function t3dispose(sc) {
   sc.traverse((o) => {
     if (o.skeleton) skeletons.add(o.skeleton);
     if (o.shadow) o.shadow.dispose();
+    if (o.userData.mirrorTarget) o.userData.mirrorTarget.dispose();
     if (o.geometry && !(o.userData && o.userData.shared)) geometries.add(o.geometry);
     const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (x.userData && x.userData.own) materials.add(x); });
     for(const m of [o.customDepthMaterial,o.customDistanceMaterial])if(m?.userData.own)materials.add(m);
@@ -7195,14 +7295,20 @@ const shadowRadiusFor = (kind, mapSize, halfAngle, dist, o) => {
 };
 let CUTMAT = null;
 function cutTag(mesh, mx, mz, nx, nz, stub, part) { T3.cut.push({ mesh, mx, mz, nx, nz, stub, part }); }
-/* внутренние перегородки прячутся только когда камера приблизилась (расстояние до цели < PART_NEAR от «вписанного» вида), а не от поворота */
+/* Keep partitions and inside-room views intact; only exterior-facing walls are cut away from outside. */
 const PART_NEAR = 0.6, v3Near = (aspect) => !!V3.dist && V3.dist < v3fitDist(aspect) * PART_NEAR;
 const ptInPoly = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
-function outward(mx, mz, nx, nz) { const c = T3.center; return ((mx - c.x) * nx + (mz - c.z) * nz) >= 0 ? [nx, nz] : [-nx, -nz]; }
+function outward(mx,mz,nx,nz){
+  const rooms=T3.roomPolygons||[],inside=(x,z)=>rooms.some(poly=>ptInPoly(poly,x,z));
+  const plus=inside(mx+nx*.15,mz+nz*.15),minus=inside(mx-nx*.15,mz-nz*.15);
+  if(plus!==minus)return plus?[-nx,-nz]:[nx,nz];
+  const c=T3.center;return ((mx-c.x)*nx+(mz-c.z)*nz)>=0?[nx,nz]:[-nx,-nz];
+}
 function setCuts(cp, near) {
   if (!CUTMAT) CUTMAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+  const inside=!!cp&&(T3.roomPolygons||[]).some(poly=>ptInPoly(poly,cp.x,cp.z));
   (T3.cut || []).forEach(c => {
-    const on = c.part ? !!cp && !!near : !!cp && ((cp.x - c.mx) * c.nx + (cp.z - c.mz) * c.nz) > 0.05;   /* перегородка: только по приближению; наружная стена: по стороне камеры */
+    const on = !c.part && !!cp && !inside && ((cp.x - c.mx) * c.nx + (cp.z - c.mz) * c.nz) > 0.05;   /* перегородка: только по приближению; наружная стена: по стороне камеры */
     const m = c.mesh;
     if (on && !m.userData.orig) { m.userData.orig = m.material; m.material = CUTMAT; }
     else if (!on && m.userData.orig) { m.material = m.userData.orig; m.userData.orig = null; }
@@ -7218,6 +7324,7 @@ const WALL_FIN = {
   brick: { name: 'Кирпич', col: '#94695A', sx: 1.04, sy: 1.05, rough: 0.92 },
   wood: { name: 'Дерево', col: '#C2A27C', sx: 2.4, sy: 3, rough: 0.92, px: 1024 },
   laminate: { name: 'Ламинат', col: '#FBF3E4', sx: 1.8, sy: 1.5, rough: 0.96, px: 1280 },   // повтор рисунка не чаще чем через 3,6 × 3 м — сучки не выстраиваются в линию
+  matte_metal: { name: 'Матовый металл', col: '#B9BDC1', sx: 1, sy: 1, rough: .20 },
   porcelain: { name: 'Керамогранит', col: '#C6C7C3', sx: 2.4, sy: 1.2, rough: 0.32, px: 1024 }
 };
 // в ряду кружков есть цвета по умолчанию всех отделок
@@ -7253,6 +7360,8 @@ function finishTex(key, path, srgb, repeat) {
 function floorMat(o) {
   const fin = floorFin(o), F = FLOOR_FIN[fin], T = WALL_FIN[F.tex] || FLOOR_TEX[F.tex], col = floorCol(o);
   const opt = Object.assign({ roughness: F.rough, map: fin === 'laminate' ? laminateBaseMap(col) : wallTex(F.tex) }, T.bump ? { bumpMap: wallBump(F.tex), bumpScale: T.bump } : {});
+  if(fin==='matte_metal')opt.metalness=.88;
+
   if (fin === 'laminate') {
     opt.roughnessMap = finishTex('laminate-roughness', 'models/finishes/laminate-roughness.webp', false, true);
     opt.normalMap = finishTex('laminate-normal', 'models/finishes/laminate-normal.webp', false, true); opt.normalScale = new THREE.Vector2(0.65, 0.65);
@@ -7296,7 +7405,7 @@ function innerPt(poly) {   // точка внутри многоугольник
   return best ? [best[0], best[1]] : [cx, cy];
 }
 const wallFin = (o) => WALL_FIN[o.fin] ? o.fin : 'paint';
-const wallCol = (o) => o.wcol || WALL_FIN[wallFin(o)].col;
+const wallCol = (o) => wallFin(o)==='matte_metal'?WALL_FIN.matte_metal.col:o.wcol || WALL_FIN[wallFin(o)].col;
 // доски с древесным рисунком попиксельно: волокна обтекают сучки, у каждой доски свой тон, оттенок и частота колец
 function woodBoards(x, w, h, B, vert, o) {
   const { r, vnoise } = noiseKit(19), im = x.getImageData(0, 0, w, h), d = im.data, n1 = vnoise(6), n2 = vnoise(40), n3 = vnoise(200), n4 = vnoise(12), n5 = vnoise(200);
@@ -7349,7 +7458,10 @@ function wallTex(fin) {
     const noise = (n, amp) => { for (let i = 0; i < n; i++) { const v = r() < 0.5 ? 0 : 255; x.fillStyle = g(v, amp * r()); x.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); } };
     const blot = (n, rad, amp) => { for (let i = 0; i < n; i++) { const cx = r() * w, cy = r() * h, rr = rad * (0.4 + r()), v = r() < 0.5 ? 0 : 255;
       for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { const gr = x.createRadialGradient(cx + dx, cy + dy, 0, cx + dx, cy + dy, rr); gr.addColorStop(0, g(v, amp)); gr.addColorStop(1, g(v, 0)); x.fillStyle = gr; x.fillRect(cx + dx - rr, cy + dy - rr, rr * 2, rr * 2); } } };
-    if (fin === 'carpetf') {   // ковролин: плотный мелкий ворс, лёгкая неравномерность тона
+    if(fin==='matte_metal'){
+      x.fillStyle='#F1F1F1';x.fillRect(0,0,w,h);noise(18000,.065);
+      for(let i=0;i<1100;i++){x.fillStyle=g(r()<.5?0:255,.012+r()*.018);x.fillRect(r()*w,r()*h,8+r()*80,.5);}
+    }else if (fin === 'carpetf') {   // ковролин: плотный мелкий ворс, лёгкая неравномерность тона
       const im = x.createImageData(w, h), d = im.data;
       for (let i = 0; i < w * h; i++) { const v = 215 + (r() - 0.5) * 50 + (r() < 0.08 ? -30 : 0); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = Math.max(0, Math.min(255, v)); d[i * 4 + 3] = 255; }
       x.putImageData(im, 0, 0); blot(60, 60, 0.04); blot(120, 14, 0.035);
@@ -7466,11 +7578,15 @@ function laminateBaseMap(col) {
 function wallMat(o) {
   const fin = wallFin(o), F = WALL_FIN[fin], col = wallCol(o);
   const opt = Object.assign({ roughness: F.rough, map: fin === 'laminate' ? laminateBaseMap(col) : wallTex(fin) }, F.bump ? { bumpMap: wallBump(fin), bumpScale: F.bump } : {});
+  if(fin==='matte_metal')opt.metalness=.88;
+
   if (fin === 'laminate') {
     opt.roughnessMap = finishTex('laminate-roughness', 'models/finishes/laminate-roughness.webp', false, true);
     opt.normalMap = finishTex('laminate-normal', 'models/finishes/laminate-normal.webp', false, true); opt.normalScale = new THREE.Vector2(0.65, 0.65);
   }
-  return mat('wall|' + fin + '|' + col, col, opt);
+  const material=mat('wall|' + fin + '|' + col, col, opt);
+  if(fin==='matte_metal'){material.envMapIntensity=1.15;material.userData.metalWall=true;material.customProgramCacheKey=()=> 'wall-metal-box-v1';}
+  return material;
 }
 // UV в метрах: рисунок одного масштаба на кусках любой длины и непрерывный по стене (над дверью, под окном)
 function wallUV(me, tc, yc, sx, sy) {
@@ -7485,11 +7601,22 @@ function wallUV(me, tc, yc, sx, sy) {
 function wallShadowCompile(shader){
   THREE.Material.prototype.onBeforeCompile.call(this,shader);
   shader.uniforms.sbPlanarReceiver={value:1};
+  if(this.userData.metalWall){
+    shader.uniforms.sbMetalProbe={value:METAL_ROOM.position};shader.uniforms.sbMetalMin={value:METAL_ROOM.min};shader.uniforms.sbMetalMax={value:METAL_ROOM.max};
+    shader.vertexShader='varying vec3 sbMetalWorld;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nsbMetalWorld=(modelMatrix*vec4(transformed,1.)).xyz;');
+    const chunk=THREE.ShaderChunk.envmap_physical_pars_fragment.replace('reflectVec = inverseTransformDirection( reflectVec, viewMatrix );',`reflectVec = inverseTransformDirection( reflectVec, viewMatrix );
+      vec3 sbDir=mix(vec3(-1.),vec3(1.),step(vec3(0.),reflectVec))*max(abs(reflectVec),vec3(.00001));
+      vec3 sbFar=max((sbMetalMax-sbMetalWorld)/sbDir,(sbMetalMin-sbMetalWorld)/sbDir);
+      float sbDistance=max(0.,min(min(sbFar.x,sbFar.y),sbFar.z));
+      reflectVec=sbMetalWorld+reflectVec*sbDistance-sbMetalProbe;`);
+    shader.fragmentShader='varying vec3 sbMetalWorld;uniform vec3 sbMetalProbe,sbMetalMin,sbMetalMax;\n'+shader.fragmentShader.replace('#include <envmap_physical_pars_fragment>',chunk);
+  }
 }
 function buildWalls(sc) {
   WOCC.list = []; WOCC.ver++; WOCC_U.ceilY.value = WALL_H;   /* куски стен для карты света; карта пересчитывается в t3softSync */
   const ops = objs().filter(o => o.type === 'window' || o.type === 'door');
   const rooms = roomFaces(objs().filter(o => o.x1 !== undefined)).filter(f => f.area > 0.05), inRoom = (x, y) => rooms.some(f => ptInPoly(f.poly, x, y));
+  T3.roomPolygons=rooms.map(f=>f.poly);
   const walls = objs().filter(o => o.type === 'wall');
   walls.forEach(w => {
     const sg = segOf(w); if (sg.len < 0.02) return;
@@ -7536,6 +7663,7 @@ function buildWalls(sc) {
         keep.push(...indices.slice(face*6,face*6+6));
       }
       geo.setIndex(keep);geo.clearGroups();pos.needsUpdate=true;me.geometry=geo;me.userData.shared=false;
+      if(wallFin(w)==='matte_metal')me.onBeforeRender=updateMetalRoomReflection;
       me.rotation.y = -Math.atan2(sg.uy, sg.ux); wallUV(me, t0 + e0 + len / 2, (y0 + y1) / 2, WF.sx, WF.sy);
       const [nx, nz] = outward(mx, mz, sg.nx, sg.ny); let stub = null;
       if (y0 === 0) {
@@ -8352,6 +8480,8 @@ function buildProp(g, o) {
     const hd2 = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.006, 8, 16, Math.PI), cer); hd2.position.set(0.03, h * 0.5, 0); hd2.rotation.z = -Math.PI / 2; g.add(hd2);
   } else if (k === 'cabinet' && CABINET.model) {
     g.add(cabinetInstance(o));
+  } else if (k === 'mirror') {
+    buildFloorMirror(g,o);
   } else if (k === 'picture') {
     const base = pictureMountHeight(o), zb = Math.max(0, hd - 0.015) * -1;   // картина прижата к задней стороне своей зоны (к стене)
     const border = Math.min(.04, w * .15, h * .15), iw = w - 2 * border, ih = h - 2 * border;
@@ -8684,6 +8814,140 @@ function detailedBookStack(g, o) {
     y += th + 0.0015; i++;
   }
 }
+// A bounded planar reflection, updated only for a new scene or viewing camera.
+let floorMirrorRendering=false;
+function mirrorNearPlane(camera,normal,point){
+  // Clip in the projection itself: custom window-glass shaders do not honour
+  // renderer.clippingPlanes and otherwise leak through from behind the mirror.
+  const plane=new THREE.Plane().setFromNormalAndCoplanarPoint(normal,point).applyMatrix4(camera.matrixWorldInverse);
+  const clip=new THREE.Vector4(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant),p=camera.projectionMatrix.elements;
+  const corner=new THREE.Vector4((Math.sign(clip.x)+p[8])/p[0],(Math.sign(clip.y)+p[9])/p[5],-1,(1+p[10])/p[14]);
+  clip.multiplyScalar(2/clip.dot(corner));
+  p[2]=clip.x;p[6]=clip.y;p[10]=clip.z+1-.00005;p[14]=clip.w;
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+}
+function floorMirrorResolution(r,view){
+  const moving=WOCC_MOTION.value>0||ORBIT_DRAFT.value>0||planPreviewMotion()||(S.view==='3d'&&(V3.drag||v3Keys.size||V3.motionUntil>performance.now()));
+  const refined=!moving&&(!T3.lit||S.view==='plan'||V3.exporting||WOCC_U.sbShadowCached.value>.5||(S.view==='3d'&&V3_ACCUM.count===V3_ACCUM_FRAMES));
+  const source=r.getRenderTarget(),height=Math.max(1,source?.height||r.domElement.height),width=height*view.aspect;
+  const maxEdge=Math.min(r.capabilities.maxTextureSize,refined?2048:768),scale=Math.min(refined?1.25:.45,maxEdge/width,maxEdge/height);
+  return {width:Math.max(16,Math.round(width*scale)),height:Math.max(16,Math.round(height*scale)),samples:refined?Math.min(4,r.capabilities.maxSamples||0):0,refined};
+}
+function buildFloorMirror(g,o){
+  const w=Math.max(.2,o.w),h=Math.max(.4,o.h),d=Math.max(.2,o.d),border=.014;
+  const frame=mat('floor-mirror-frame','#D7CA9E',{roughness:.34,metalness:.65});
+  const back=mat('floor-mirror-back','#373734',{roughness:.85});
+  const face=new THREE.Group();face.position.set(0,.008,d*.38);face.rotation.x=-Math.asin(Math.min(.22,d*.48/h));g.add(face);
+  rbox(face,w,h,.022,back,0,h/2,0,.004);
+  for(const x of [-1,1])rbox(face,border,h+.008,.028,frame,x*(w-border)/2,h/2,.007,.003);
+  for(const y of [0,h])rbox(face,w,border,.028,frame,0,y,.007,.003);
+  for(const x of [-1,1]){
+    mrod(g,V(x*(w/2-.025),.009,-d*.48),V(x*(w/2-.025),h*.66,d*.38-h*.66*Math.sin(-face.rotation.x)),.009,frame);
+    mrod(g,V(x*(w/2-.025),.04,-d*.48),V(x*(w/2-.025),.04,d*.38),.007,frame);
+  }
+  mrod(g,V(-w/2+.025,.008,-d*.48),V(w/2-.025,.008,-d*.48),.008,frame);
+  const target=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType});
+  target.texture.colorSpace=THREE.LinearSRGBColorSpace;
+  const projection=new THREE.Matrix4(),camera=new THREE.PerspectiveCamera();
+  const material=new THREE.ShaderMaterial({
+    uniforms:{reflection:{value:target.texture},reflectionProjection:{value:projection}},
+    vertexShader:'uniform mat4 reflectionProjection;varying vec4 reflectedUv;void main(){vec4 world=modelMatrix*vec4(position,1.);reflectedUv=reflectionProjection*world;gl_Position=projectionMatrix*viewMatrix*world;}',
+    fragmentShader:'uniform sampler2D reflection;varying vec4 reflectedUv;void main(){gl_FragColor=vec4(texture2DProj(reflection,reflectedUv).rgb*.96,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
+  });material.userData.own=true;
+  const mirror=mesh(face,new THREE.PlaneGeometry(w-2*border,h-2*border),material,0,h/2,.016,true);
+  mirror.name='floor-mirror-surface';mirror.receiveShadow=false;mirror.userData.noMerge=true;
+  mirror.userData.mirrorTarget=target;
+  let previousKey='';
+  mirror.onBeforeRender=(r,sc,view)=>{
+    if(floorMirrorRendering||!r.shadowMap.enabled||sc.overrideMaterial||WOCC_U.sbShadowCapture.value)return;
+    const center=mirror.getWorldPosition(V(0,0,0)),normal=V(0,0,1).transformDirection(mirror.matrixWorld),eye=view.getWorldPosition(V(0,0,0));
+    if(eye.clone().sub(center).dot(normal)<=0)return;
+    // The texture stores the virtual camera's whole frame, so its aspect and
+    // pixel density must follow that frame, rather than the mirror's shape.
+    const quality=floorMirrorResolution(r,view);
+    const key=[T3.ver,T3.occVer,T3.modelRev,T3.textureRev,quality.width,quality.height,quality.samples,SHADOW_PAIRS.value,WOCC_MOTION.value,ORBIT_DRAFT.value,sc.uuid,...view.matrixWorld.elements,...view.projectionMatrix.elements,...mirror.matrixWorld.elements].join('|');
+    if(key===previousKey)return;
+    if(target.samples!==quality.samples){target.samples=quality.samples;target.dispose();}
+    target.setSize(quality.width,quality.height);
+    camera.copy(view,false);camera.position.copy(eye).addScaledVector(normal,-2*eye.clone().sub(center).dot(normal));
+    const forward=view.getWorldDirection(V(0,0,0)).reflect(normal),up=V(0,1,0).transformDirection(view.matrixWorld).reflect(normal);
+    camera.up.copy(up);camera.lookAt(camera.position.clone().add(forward));camera.updateMatrixWorld(true);
+    projection.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
+    mirrorNearPlane(camera,normal,center);
+    const rt=r.getRenderTarget(),viewport=r.getViewport(new THREE.Vector4()),scissor=r.getScissor(new THREE.Vector4()),scissorTest=r.getScissorTest();
+    const tone=r.toneMapping,shadowUpdate=r.shadowMap.needsUpdate,cached=WOCC_U.sbShadowCached.value,xr=r.xr.enabled,pairs=SHADOW_PAIRS.value,phase=SHADOW_PHASE.value;
+    const hidden=[],lods=[],cuts=(T3.cut||[]).map(c=>[c.mesh,c.mesh.visible,c.mesh.material,c.mesh.userData.orig,c.stub,c.stub?.visible]),ceil=(T3.ceil||[]).map(m=>[m,m.visible]);
+    sc.traverse(m=>{
+      if(m.userData.mirrorTarget){hidden.push([m,m.visible]);m.visible=false;}
+      if(quality.refined&&m.isLOD&&m.userData.humanLOD){lods.push([m,m.autoUpdate,m.levels.map(l=>l.object.visible)]);m.autoUpdate=false;m.levels.forEach((l,i)=>l.object.visible=i===0);}
+    });
+    floorMirrorRendering=true;
+    try{
+      setCuts(null);ceil.forEach(([m])=>m.visible=true);
+      r.xr.enabled=false;r.shadowMap.needsUpdate=false;WOCC_U.sbShadowCached.value=0;
+      SHADOW_PAIRS.value=quality.refined?8:Math.min(2,pairs);SHADOW_PHASE.value=0;
+      r.toneMapping=THREE.NoToneMapping;
+      r.setRenderTarget(target);r.setScissorTest(false);r.clear();r.render(sc,camera);
+      previousKey=key;
+      mirror.userData.mirrorQuality=quality.refined?'final':'draft';mirror.userData.mirrorUpdates=(mirror.userData.mirrorUpdates||0)+1;
+    }finally{
+      floorMirrorRendering=false;hidden.forEach(([m,v])=>m.visible=v);cuts.forEach(([m,v,mat,orig,stub,stubVisible])=>{m.visible=v;m.material=mat;m.userData.orig=orig;if(stub)stub.visible=stubVisible;});ceil.forEach(([m,v])=>m.visible=v);
+      lods.forEach(([m,auto,visible])=>{m.autoUpdate=auto;m.levels.forEach((l,i)=>l.object.visible=visible[i]);});
+      r.xr.enabled=xr;r.toneMapping=tone;r.shadowMap.needsUpdate=shadowUpdate;WOCC_U.sbShadowCached.value=cached;
+      SHADOW_PAIRS.value=pairs;SHADOW_PHASE.value=phase;
+      // Restore screen settings first; binding an offscreen target then restores
+      // its own viewport/scissor. Screen rectangles may be much larger than it.
+      r.setViewport(viewport);r.setScissor(scissor);r.setScissorTest(scissorTest);r.setRenderTarget(rt);
+    }
+  };
+}
+// Satin metal uses a filtered room probe, shared by every metal wall. Camera
+// motion reuses it; geometry, lighting or loaded textures invalidate it.
+const METAL_ROOM={key:'',busy:false,cube:null,camera:null,pmrem:null,filtered:null,renders:0,position:new THREE.Vector3(),min:new THREE.Vector3(),max:new THREE.Vector3()};
+function updateMetalRoomReflection(r,sc,view){
+  if(METAL_ROOM.busy||floorMirrorRendering||!r.shadowMap.enabled||sc.overrideMaterial||WOCC_U.sbShadowCapture.value)return;
+  const key=[sc.uuid,T3.ver,T3.textureRev,T3.modelRev].join('|');if(METAL_ROOM.key===key)return;
+  const materials=new Set();sc.traverse(m=>{for(const material of(Array.isArray(m.material)?m.material:[m.material]))if(material?.userData.metalWall)materials.add(material);});
+  if(!materials.size)return;
+  if(!METAL_ROOM.cube){
+    METAL_ROOM.cube=new THREE.WebGLCubeRenderTarget(256,{type:THREE.HalfFloatType});
+    METAL_ROOM.cube.texture.colorSpace=THREE.LinearSRGBColorSpace;
+    METAL_ROOM.camera=new THREE.CubeCamera(.05,100,METAL_ROOM.cube);
+    METAL_ROOM.pmrem=new THREE.PMREMGenerator(r);
+  }
+  const b=t3bounds();let x=(b.minx+b.maxx)/2,z=(b.miny+b.maxy)/2;
+  const rooms=roomFaces(objs().filter(o=>o.type==='wall')).filter(f=>f.area>.05).sort((a,b)=>b.area-a.area);
+  if(rooms.length){const p=rooms[0].poly;x=p.reduce((s,v)=>s+v.x,0)/p.length;z=p.reduce((s,v)=>s+v.y,0)/p.length;}
+  if(this?.isMesh&&view){
+    const point=this.getWorldPosition(V(0,0,0)),normal=V(0,0,1).transformDirection(this.matrixWorld);
+    if(view.getWorldPosition(V(0,0,0)).sub(point).dot(normal)<0)normal.negate();
+    point.addScaledVector(normal,WALL_T/2+.08);x=point.x;z=point.z;
+  }
+  METAL_ROOM.camera.position.set(x,Math.min(WALL_H-.2,1.35),z);
+  METAL_ROOM.position.copy(METAL_ROOM.camera.position);
+  METAL_ROOM.min.set(b.minx,0,b.miny);METAL_ROOM.max.set(b.maxx,WALL_H,b.maxy);
+  const rt=r.getRenderTarget(),viewport=r.getViewport(new THREE.Vector4()),scissor=r.getScissor(new THREE.Vector4()),scissorTest=r.getScissorTest(),tone=r.toneMapping,xr=r.xr.enabled,clipping=r.clippingPlanes,shadowUpdate=r.shadowMap.needsUpdate;
+  const cached=WOCC_U.sbShadowCached.value,motion=WOCC_MOTION.value,draft=ORBIT_DRAFT.value;
+  const cuts=(T3.cut||[]).map(c=>[c,c.mesh.material,c.mesh.userData.orig,c.stub?.visible]),ceil=(T3.ceil||[]).map(m=>[m,m.visible]),hidden=[];
+  sc.traverse(m=>{if(m.userData.mirrorTarget){hidden.push([m,m.visible]);m.visible=false;}});
+  METAL_ROOM.busy=true;const mirrorBusy=floorMirrorRendering;floorMirrorRendering=true;
+  try{
+    setCuts(null);ceil.forEach(([m])=>m.visible=true);
+    materials.forEach(m=>{m.envMap=null;m.needsUpdate=true;});
+    r.xr.enabled=false;r.clippingPlanes=[];r.toneMapping=THREE.NoToneMapping;r.shadowMap.needsUpdate=false;
+    WOCC_U.sbShadowCached.value=0;WOCC_MOTION.value=0;ORBIT_DRAFT.value=0;
+    METAL_ROOM.camera.update(r,sc);
+    const filtered=METAL_ROOM.pmrem.fromCubemap(METAL_ROOM.cube.texture);
+    const previous=METAL_ROOM.filtered;METAL_ROOM.filtered=filtered;
+    materials.forEach(m=>{m.envMap=filtered.texture;m.needsUpdate=true;});
+    previous?.dispose();METAL_ROOM.key=key;METAL_ROOM.renders++;
+  }finally{
+    METAL_ROOM.busy=false;floorMirrorRendering=mirrorBusy;
+    hidden.forEach(([m,v])=>m.visible=v);cuts.forEach(([c,material,orig,stub])=>{c.mesh.material=material;c.mesh.userData.orig=orig;if(c.stub)c.stub.visible=stub;});ceil.forEach(([m,v])=>m.visible=v);
+    r.xr.enabled=xr;r.clippingPlanes=clipping;r.toneMapping=tone;r.shadowMap.needsUpdate=shadowUpdate;WOCC_U.sbShadowCached.value=cached;WOCC_MOTION.value=motion;ORBIT_DRAFT.value=draft;
+    r.setViewport(viewport);r.setScissor(scissor);r.setScissorTest(scissorTest);r.setRenderTarget(rt);
+  }
+}
 // герои появляются только когда готовы и модель, и перекрашенные футболки — без «мигания» цвета
 const HUMAN = { m: null, f: null, state: 'idle', fState: 'idle' };
 const heroSex = o => o.sex === 'f' ? 'f' : 'm';
@@ -8789,6 +9053,7 @@ function prepWoman(gltf, mask) {
     }
     if (!o.isMesh) return;
     o.material.userData.sophia = true;
+    o.material.shadowSide = THREE.DoubleSide;
     o.castShadow = true;
     o.receiveShadow = true;
     o.frustumCulled = false;
@@ -8876,6 +9141,9 @@ function prepHuman(obj, base, texMap) {
         n.color.setRGB(0.525, 0.487, 0.465).multiplyScalar(HERO_SKIN_REFLECTANCE);
         n.roughness = 0.6;
       }
+      // Cast from the nearest surface of thin/open clothing as well as skin.
+      // Back-face-only depth exposes collar/cuff interiors in the wall shadow.
+      n.shadowSide=THREE.DoubleSide;
       n.name = name; n.onBeforeCompile = heroShadowCompile; return n;
     });
     o.material = Array.isArray(o.material) ? nm : nm[0]; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
@@ -9870,12 +10138,28 @@ function buildPractical(sc, g, o, L, lit, col, emi, budget, hq) {
   } else if (k === 'p_torch') {   // торшер: тяжёлая база, тонкая стойка, большой светящийся абажур
     mcyl(g, 0.16, 0.17, 0.03, metal, 0, 0.015, 0, 28); mcyl(g, 0.012, 0.012, 1.42, brass, 0, 0.74, 0, 10);
     mesh(g, new THREE.CylinderGeometry(0.17, 0.23, 0.3, 32, 1, true), shade, 0, 1.55, 0, true); msph(g, 0.04, emi, 0, 1.5, 0, true); bulb.set(0, 1.5, 0);
-  } else if (k === 'p_floor') {   // напольная: стойка с изогнутым кронштейном, купол-абажур вынесен вперёд
-    mcyl(g, 0.15, 0.16, 0.035, metal, 0, 0.0175, -0.25, 28); mcyl(g, 0.013, 0.013, 1.5, metal, 0, 0.77, -0.25, 10);
-    let prev = V(0, 1.52, -0.25); for (let i = 1; i <= 6; i++) { const th = i / 6 * Math.PI / 2; const q = V(0, 1.52 + Math.sin(th) * 0.2, -0.25 + (1 - Math.cos(th)) * 0.45); mrod(g, prev, q, 0.012, metal); prev = q; }
-    mrod(g, prev, V(0, 1.6, 0.2), 0.012, metal);
-    const dm = mesh(g, new THREE.SphereGeometry(0.17, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), metal, 0, 1.45, 0.25, true); dm.material = metal;
-    msph(g, 0.04, emi, 0, 1.43, 0.25, true); bulb.set(0, 1.4, 0.25);
+  } else if (k === 'p_floor') {   // Continuous arc, low weighted base and an open metal dome.
+    const black = mat('pfloor-black', '#202124', { roughness: 0.28, metalness: 0.6 });
+    const trim = mat('pfloor-trim', '#101113', { roughness: 0.24, metalness: 0.65 });
+    const profile = [[0,.002],[.143,.002],[.150,.004],[.153,.009],[.153,.026],[.150,.032],[.145,.034],[0,.034]].map(([r,y])=>new THREE.Vector2(r,y));
+    mesh(g, new THREE.LatheGeometry(profile,64), black, 0, 0, -.25);
+    mcyl(g, .145, .145, .003, trim, 0, .002, -.25, 64);
+    mcyl(g, .013, .014, .014, trim, 0, .041, -.30, 32);
+    mcyl(g, .007, .008, 1.074, black, 0, .583, -.30, 32);
+    mcyl(g, .010, .010, .027, trim, 0, 1.105, -.30, 32);
+    const arc = new THREE.CubicBezierCurve3(V(0,1.118,-.30),V(0,1.95,-.30),V(0,1.87,.18),V(0,1.635,.25));
+    mesh(g, new THREE.TubeGeometry(arc,72,.0065,12,false), black, 0, 0, 0);
+    const joint = arc.getPoint(.70), tangent = arc.getTangent(.70);
+    mrod(g, joint.clone().addScaledVector(tangent,-.012), joint.clone().addScaledVector(tangent,.012), .009, trim);
+    mcyl(g, .012, .015, .024, trim, 0, 1.625, .25, 32);
+    mesh(g, new THREE.SphereGeometry(.17,64,32,0,Math.PI*2,0,Math.PI/2), black, 0, 1.45, .25);
+    const inner = ownMat({color:c3('#F3EEE3'),roughness:.48,side:THREE.BackSide});
+    mesh(g, new THREE.SphereGeometry(.167,64,32,0,Math.PI*2,0,Math.PI/2), inner, 0, 1.45, .25, true);
+    const rim = mesh(g, new THREE.TorusGeometry(.1685,.0015,8,64), black, 0, 1.45, .25);
+    rim.rotation.x=Math.PI/2;
+    mcyl(g, .018, .018, .035, trim, 0, 1.565, .25, 24);
+    msph(g, .026, emi, 0, 1.53, .25, true);
+    bulb.set(0, 1.4, .25);
   } else if (k === 'p_fabric') {
     mcyl(g, 0.085, 0.095, 0.022, brass, 0, e + 0.011, 0, 40); mcyl(g, 0.009, 0.009, 0.24, brass, 0, e + 0.13, 0, 20);
     mesh(g, new THREE.CylinderGeometry(0.09, 0.135, 0.17, 48, 1, true), shade, 0, e + 0.29, 0, true); msph(g, 0.028, emi, 0, e + 0.275, 0, true); bulb.set(0, e + 0.28, 0);
@@ -10162,7 +10446,7 @@ function buildLight(sc, g, o, lit, shadowBudget) {
     const { AY, z0, gry, dk } = cobBody(head);
     const silver = ownMat({ color: c3('#D9DCDF'), emissive: col, emissiveIntensity: lit ? 0.25 : 0, roughness: 0.35, metalness: 0.3, side: THREE.BackSide });
     const ring = mesh(head, new THREE.CylinderGeometry(0.075, 0.08, 0.04, 28, 1, true), dk, 0, AY, z0 - 0.015, true); ring.rotation.x = Math.PI / 2;   // байонет (открытый, без торца — иначе мерцает с диском COB)
-    const prof = [[0.066, 0], [0.07, 0.04], [0.095, 0.09], [0.135, 0.15], [0.17, 0.2], [0.178, 0.205]].map(q => new THREE.Vector2(q[0], q[1]));
+    const prof = [[0.066, 0], [0.068, 0.025], [0.081, 0.06], [0.102, 0.10], [0.119, 0.135], [0.122, 0.14]].map(q => new THREE.Vector2(q[0], q[1]));
     const ro = mesh(head, new THREE.LatheGeometry(prof, 40), gry, 0, AY, z0 - 0.04, true); ro.rotation.x = -Math.PI / 2;            // рефлектор снаружи
     const ri = mesh(head, new THREE.LatheGeometry(prof.map(v => new THREE.Vector2(v.x - 0.003, v.y)), 40), silver, 0, AY, z0 - 0.04, true); ri.rotation.x = -Math.PI / 2;   // внутри — серебристый
     mesh(head, new THREE.CircleGeometry(0.068, 32), dk, 0, AY, z0 - 0.038, true).rotation.y = Math.PI;   // дно рефлектора
@@ -10878,7 +11162,7 @@ function sceneKeys() {
     KEYS.rev = S.rev; KEYS.p = S.project; KEYS.modelRev=modelRev; KEYS.per = new Map(); const all = [], base = [], lt = [], st = [];
     const stages=objs().filter(isStage);
     objs().forEach(o => {
-      const s=JSON.stringify(o,sceneKeyFilter),mk=objectModelKey(o),y=stageElevation(o,stages),by=stages.length&&lightMountable(o)&&lightMount(o)==='boom'?stageElevationAt(...boomBase(o),stages):0;
+      const s=JSON.stringify(o,sceneKeyFilter),mk=objectModelKey(o),y=stageElevation(o,stages),by=lightMountable(o)&&lightMount(o)==='boom'?stageElevationAt(...boomBase(o),stages):0;
       let k=s;if(mk||y||by)k=s.slice(0,-1)+(mk?',"_model":'+JSON.stringify(mk):'')+(y?',"_stageY":'+y:'')+(by?',"_boomStageY":'+by:'')+'}';
       KEYS.per.set(o.id,k);all.push(k);base.push(s);if(STRUCT_T.includes(o.type)||isStage(o)||isFlagPanel(o))lt.push(s);if(STATIC_T.includes(o.type))st.push(s);
     });
@@ -11344,7 +11628,7 @@ function shadowSync(r, skip, preview=false) {
     if(preview&&l.userData.bounce){l.shadow.needsUpdate=false;return;}
     shadowPreviewSize(l,preview);
     l.shadow.autoUpdate = false; const sv = l.userData.shv || (l.userData.shv = {}), key = occ + '|' + (per.get(l.userData.oid) || '');
-    const need = sv[rid] !== key && !(skip && skip.has(l));
+    const need = (!l.shadow.map || sv[rid] !== key) && !(skip && skip.has(l));
     l.shadow.needsUpdate = need; if (need) { sv[rid] = key; any = true; }
   });
   r.shadowMap.needsUpdate = any;
@@ -11404,6 +11688,12 @@ function savedExposure(id) {
   } catch (_) { }
   return null;
 }
+// Metering remains neutral; compensation applies only to displayed/exported images.
+function exposureCompensation() {
+  const value=Number(S.project.exposureEV);
+  return Number.isFinite(value)?Math.max(-3,Math.min(3,Math.round(value*2)/2)):0;
+}
+function displayExposure(base,lit=true) {return base*(lit?Math.pow(2,exposureCompensation()):1);}
 function exposureValue(entry, now = performance.now()) {
   if (!entry.start) return entry.target;
   const t = Math.min(1, (now - entry.start) / EXPOSURE_FADE);
@@ -11772,7 +12062,7 @@ function renderFrame3(cv, cam, opts) {
   const entry = lit && !motion&&(!opts?.sync || opts.meter)
     ? frameExposure(r, sc)
     : null;
-  r.toneMappingExposure = opts?.exposureProbe ?? (motion?(exposureState?.project===S.pid?exposureValue(exposureState):T3.exposure||r.toneMappingExposure):(entry ? (opts?.exportFrame ? entry.target : exposureValue(entry)) : (lit && exposureState?.project===S.pid && exposureState.token===exposureLightKey() ? exposureValue(exposureState) : viewExposure(r, sc, lit))));
+  r.toneMappingExposure = opts?.exposureProbe ?? displayExposure((motion?(exposureState?.project===S.pid?exposureValue(exposureState):T3.exposure||viewExposure(r,sc,lit)):(entry ? (opts?.exportFrame ? entry.target : exposureValue(entry)) : (lit && exposureState?.project===S.pid && exposureState.token===exposureLightKey() ? exposureValue(exposureState) : viewExposure(r, sc, lit)))),lit);
   if (T3.helpers) T3.helpers.visible = false;
   let restoreDraft=()=>{},cl={restore:()=>{}};const previousMotion=WOCC_MOTION.value;
   try {
@@ -12272,20 +12562,26 @@ function shadowHistoryResources(r,sc,a,w,h){
 }
 function captureShadowReceivers(r,sc,cam,a){
   const hidden=[],materials=new Map(),background=sc.background,clear=r.getClearColor(new THREE.Color()),alpha=r.getClearAlpha(),shadowUpdate=r.shadowMap.needsUpdate;
+  let captured=false;
   try{
     sc.traverseVisible(o=>{
       if(o.isLine||o.isPoints||o.isSprite){hidden.push(o);return;}
       if(!o.isMesh)return;const list=Array.isArray(o.material)?o.material:[o.material];
+      // Invisible blockers (notably the sun roof) contribute no receiver data,
+      // but must remain in the depth-map pass even when their material is basic.
+      if(list.every(m=>!m.colorWrite&&!m.depthWrite))return;
       if(list.some(m=>!m.isMeshStandardMaterial)){hidden.push(o);return;}
       list.forEach(m=>{if(!materials.has(m)){materials.set(m,[m.blending,m.depthWrite]);m.blending=THREE.NoBlending;m.depthWrite=true;}});
     });
-    hidden.forEach(o=>o.visible=false);sc.background=null;r.setClearColor(0,0);r.shadowMap.needsUpdate=false;
+    hidden.forEach(o=>o.visible=false);sc.background=null;r.setClearColor(0,0);
+    // shadowSync may have invalidated maps after an edit. Refresh them in this
+    // first scene pass, before filtering visibility from their textures.
     WOCC_U.sbShadowCapture.value=1;WOCC_U.sbShadowCached.value=0;
-    r.setRenderTarget(a.source);r.setScissorTest(false);r.clear();r.render(sc,cam);
+    r.setRenderTarget(a.source);r.setScissorTest(false);r.clear();r.render(sc,cam);captured=true;
   }finally{
     WOCC_U.sbShadowCapture.value=0;hidden.forEach(o=>o.visible=true);
     materials.forEach(([blending,depthWrite],m)=>{m.blending=blending;m.depthWrite=depthWrite;});
-    sc.background=background;r.setClearColor(clear,alpha);r.shadowMap.needsUpdate=shadowUpdate;r.setRenderTarget(null);
+    sc.background=background;r.setClearColor(clear,alpha);if(!captured)r.shadowMap.needsUpdate=shadowUpdate;r.setRenderTarget(null);
   }
 }
 function releaseShadowHistory(a){
@@ -12414,8 +12710,11 @@ function v3CameraSettled() {
 }
 // Разрешаем взгляд немного вверх, но не опускаем виртуальную камеру под пол.
 function v3Elevation(value) {
-  const low = Math.max(-25 * RAD, Math.asin(Math.max(-1, Math.min(1, (.15 - V3.tgt.y) / V3.dist))));
-  return Math.max(low, Math.min(1.5, value));
+  const angle=Math.max(-40*RAD,Math.min(1.5,value));
+  // Looking above the horizon must raise the orbit target rather than push
+  // the viewer under the floor.
+  if(V3.tgt&&V3.dist>0){const base=V3.tgt.y-(V3.elevationLift||0);V3.elevationLift=Math.max(0,.15-base-V3.dist*Math.sin(angle));V3.tgt.y=base+V3.elevationLift;}
+  return angle;
 }
 function v3Pan(dx,dy) {
   const k=V3.dist*.0016,sa=Math.sin(V3.az),ca=Math.cos(V3.az);
@@ -12448,28 +12747,36 @@ function v3fitDist(aspect) {
   const b = t3bounds(), R = Math.hypot(b.maxx - b.minx, b.maxy - b.miny) / 2 + 0.3, vf = 45 * RAD, hf = 2 * Math.atan(Math.tan(vf / 2) * aspect);
   return Math.max(4, R / Math.sin(Math.min(vf, hf) / 2) * (aspect < 1 ? 1.12 : 0.85));   // в узком окне углы комнаты уходят дальше к краям — запас больше
 }
-function v3HomeView() {
-  const b = t3bounds(), w = $('v3wrap').getBoundingClientRect(), ar = w.width > 50 && w.height > 50 ? w.width / w.height : 16 / 9;
-  V3.az = 0.9; V3.el = 0.62; V3.tgt = V((b.minx + b.maxx) / 2, 0.8, (b.miny + b.maxy) / 2);
+function v3HomePose(ar) {
+  const b = t3bounds(), pose = {};
+
+  pose.az = 0.9; pose.el = 0.62; pose.tgt = V((b.minx + b.maxx) / 2, 0.8, (b.miny + b.maxy) / 2);
   // Frame the actual room corners, rather than its enclosing sphere. Fill
   // the window with a small side margin and allow a slight vertical crop.
-  const ca=Math.cos(V3.az),sa=Math.sin(V3.az),ce=Math.cos(V3.el),se=Math.sin(V3.el),tan=Math.tan(45*RAD/2);
-  const corners=[],top=.98,bottom=1.06;
+  const ca=Math.cos(pose.az),sa=Math.sin(pose.az),ce=Math.cos(pose.el),se=Math.sin(pose.el),tan=Math.tan(45*RAD/2);
+  const corners=[],top=.98,bottom=1.06,sideFill=ar<1?1.20:.96;
   let distance=4;
   for(const x of [b.minx,b.maxx])for(const z of [b.miny,b.maxy])for(const y of [0,WALL_H]){
-    const dx=x-V3.tgt.x,dy=y-V3.tgt.y,dz=z-V3.tgt.z;
+    const dx=x-pose.tgt.x,dy=y-pose.tgt.y,dz=z-pose.tgt.z;
     const depth=dx*ce*ca+dy*se+dz*ce*sa,right=dx*sa-dz*ca,up=-dx*se*ca+dy*ce-dz*se*sa;
     corners.push({depth,up});
-    distance=Math.max(distance,depth+Math.abs(right)/(tan*ar*.96));
+    distance=Math.max(distance,depth+Math.abs(right)/(tan*ar*sideFill));
   }
   // Centre the projected height, leaving the far wall near the top edge
   // instead of wasting space above it while the near floor is cropped.
   for(const a of corners)for(const c of corners)distance=Math.max(distance,(a.up-c.up+tan*(top*a.depth+bottom*c.depth))/(tan*(top+bottom)));
   const low=Math.max(...corners.map(c=>c.up-tan*top*(distance-c.depth))),high=Math.min(...corners.map(c=>c.up+tan*bottom*(distance-c.depth)));
-  V3.tgt.addScaledVector(V(-se*ca,ce,-se*sa),(low+high)/2);
-  V3.dist=distance;
+  pose.tgt.addScaledVector(V(-se*ca,ce,-se*sa),(low+high)/2);
+  pose.dist=distance;
+  return pose;
+}
+function v3HomeView() {
+  V3.elevationLift=0;
+  const w=$('v3wrap').getBoundingClientRect();
+  Object.assign(V3,v3HomePose(w.width>50&&w.height>50?w.width/w.height:16/9));
   v3CameraSettled();
 }
+
 function start3d() {
   if (!ensureV3()) { start3d0(); viewLoadCancel(); return; }
   if(!V3.fullFrame&&S.view==='3d')v3HomeView();
@@ -12648,7 +12955,7 @@ function draw3(quiet) {
   if (!prepared) { if (!quiet && !VIEW_LOAD.active) viewLoadStart('3d'); return false; }
   t3size(r, W, H, ratio); r.setScissorTest(false); r.setViewport(0, 0, W, H);
   const exposure = V3.lit && !quiet ? frameExposure(r, sc) : null;
-  r.toneMappingExposure = exposure ? exposureValue(exposure) : viewExposure(r, sc, V3.lit);
+  r.toneMappingExposure = displayExposure(exposure ? exposureValue(exposure) : viewExposure(r, sc, V3.lit), V3.lit);
   shadowSync(r);
   WOCC_MOTION.value=interactive?1:0;
   ORBIT_DRAFT.value=moving&&V3.lit?1:0;
@@ -12956,7 +13263,7 @@ function renderInspector() {
       h += field('Потолки', `<input type="number" id="inWallH" step="0.1" min="2.3" max="10" value="${fx(WALL_H, 2).replace(',', '.')}"> м`);
       const col = wallCol(o).toUpperCase();
       h += field('Отделка', `<select id="inWFin">${Object.keys(WALL_FIN).map(k => `<option value="${k}" ${k === wallFin(o) ? 'selected' : ''}>${WALL_FIN[k].name}</option>`).join('')}</select>`);
-      h += `<span class="row" role="group" aria-label="Цвет стены">${WALL_SWATCHES.map(c => `<button class="swatch fc" data-act="wcol" data-v="${c[0]}" aria-label="${c[1]}" title="${c[1]}" aria-pressed="${col === c[0]}" style="background:${c[0]}"></button>`).join('')}${customSwatch('inWCol', col, !WALL_SWATCHES.some(c => c[0] === col))}</span>`;
+      if(wallFin(o)!=='matte_metal')h += `<span class="row" role="group" aria-label="Цвет стены">${WALL_SWATCHES.map(c => `<button class="swatch fc" data-act="wcol" data-v="${c[0]}" aria-label="${c[1]}" title="${c[1]}" aria-pressed="${col === c[0]}" style="background:${c[0]}"></button>`).join('')}${customSwatch('inWCol', col, !WALL_SWATCHES.some(c => c[0] === col))}</span>`;
       const others = objs().filter(w => w.type === 'wall' && w !== o), same = others.every(w => wallFin(w) === wallFin(o) && wallCol(w) === wallCol(o));
       if (others.length) h += same ? `<button class="btn wall-all done" disabled>✓ Все стены с этой отделкой</button>` : `<button class="btn wall-all" data-act="wallall">Применить ко всем стенам</button>`;
       h += `<label class="chk solo"><input type="checkbox" id="inSkirt" ${S.project.skirt ? 'checked' : ''}> Плинтус</label>`;
@@ -13023,7 +13330,7 @@ $('inspector').addEventListener('click', (e) => {
   if (sb) { const inp = sb.parentElement.querySelector('input[type="number"]'); if (inp) { if (inp.id === 'inAH') { const d = +sb.dataset.step, cur = parseFloat(inp.value) || 0, min=+inp.min||0; inp.value = d > 0 ? Math.min(8, cur < 0.5 ? 0.5 : Math.round((cur + 0.1) * 10) / 10) : cur <= 0.5 ? min : Math.max(min,Math.round((cur - 0.1) * 10) / 10); } else sb.dataset.step > 0 ? inp.stepUp() : inp.stepDown(); inp.dispatchEvent(new Event('input', { bubbles: true })); } return; }
   const b = e.target.closest('[data-act]'); if (!b) return;
   if (b.dataset.act === 'inscompact') { S.insCompact = !S.insCompact; renderInspector(); return; }
-  if (b.dataset.act === 'insclose') { setSel([]); renderAll(true); plan.focus({ preventScroll: true }); return; }
+  if (b.dataset.act === 'insclose') { setSel([]); renderAll(true); return; }
   if (S.multi.size > 1 && b.dataset.act === 'del') { checkpoint(); const del = new Set(S.multi); S.project.objects = objs().filter(x => !del.has(x.id)); setSel([]); renderAll(true); save(); return; }
   const o = byId(S.sel); if (!o) return;
   const a = b.dataset.act;
@@ -13171,7 +13478,7 @@ $('inspector').addEventListener('input', (e) => {
     case 'inPW': if (ok) o.w = Math.max(0.1, Math.min(2, num)); break;
     case 'inPH': if (ok) o.ph = Math.max(0.1, Math.min(2, num)); break;
     case 'inD': if (ok && num > 0) {if(isStage(o))stageResizeBySize(o,'y',num);else o.d=propSize(o,'d',num);} break;
-    case 'inHH': if (ok && num > 0) {if(o.kind==='picture'&&pictureImageData(o)){pictureResizeFrame(o,'h',num);const paired=$('inW');if(paired)paired.value=o.w;}else o.h=propSize(o,'h',num);} break;
+    case 'inHH': if (ok && num > 0) {if(o.kind==='picture'&&pictureImageData(o)){pictureResizeFrame(o,'h',num);const paired=$('inW');if(paired)paired.value=o.w;}else {o.h=propSize(o,'h',num);if(o.kind==='christmas_tree')normalizePropSizes(o);}} break;
     case 'inPlantH': if (ok) plantSetHeight(o, num); break;
     case 'inShelfN': if (ok) shelfSetCount(o, num); break;
     case 'inElev': case 'inElevN': if(ok){o.elev=Math.max(5,Math.min(85,num));const pair=$(t.dataset.pair);if(pair&&document.activeElement!==pair)pair.value=o.elev;const v=$('inElevV');if(v)v.innerHTML=sunElevSvg(o.elev);}break;
@@ -13309,15 +13616,15 @@ function renderMenus() {
     const T = {
       'add-cam': { head: 'Камера', cls: 'grid6 camera-model-grid', top: 30,
         tiles: CAMERA_MODELS.map(c => `<button class="tile" role="menuitem" data-add="camera" data-v="${c.id}">${ICO(CAM_ICON(c.id), 36, 'var(--cam)')}<span>${c.name}</span></button>`).join('') },
-      'add-hero': { head: 'Цвет героя', cls: 'row', top: 72,
+      'add-hero': { head: 'Герой', cls: 'compact-catalog hero-catalog', top: 72,
         tiles: HERO_COLORS.map((c, i) => `<button class="tile sq" role="menuitem" data-add="hero" data-v="${i}" aria-label="Герой, цвет ${i + 1}">${ICO(HERO_ICON, 34, `var(--${c})`)}</button>`).join('') },
       'add-light': { head: 'Свет', cls: 'grid6', top: 114,
         tiles: Object.keys(LIGHTS).filter(k => !LIGHTS[k].prac && !LIGHTS[k].legacy).map(k => `<button class="tile" role="menuitem" data-add="light" data-v="${k}">${ICO(LIGHTS[k].icon, 36, 'var(--light)')}${LIGHTS[k].name}</button>`).join('') + propTile('flag')+propTile('reflector') },
-      'add-prac': { head: 'Свет в кадре', cls: 'grid6', top: 156, cols: 5,
+      'add-prac': { head: 'Свет в кадре', cls: 'grid6', top: 198, cols: 5,
         tiles: Object.keys(LIGHTS).filter(k => LIGHTS[k].prac).map(k => `<button class="tile" role="menuitem" data-add="light" data-v="${k}">${ICO(LIGHTS[k].icon, 36, 'var(--light)')}${LIGHTS[k].name}</button>`).join('') },
-      'add-prop': { head: 'Реквизит', cls: 'grid6', top: 198,
+      'add-prop': { head: 'Реквизит', cls: 'grid6', top: 156,
         tiles: propTiles },
-      'add-room': { head: 'Объекты комнаты', cls: 'row', top: 240,
+      'add-room': { head: 'Объекты комнаты', cls: 'compact-catalog room-catalog', top: 240,
         tiles: Object.keys(ROOM).map(k => `<button class="tile" role="menuitem" data-add="${k}">${ICO(ROOM[k].icon, 36, 'var(--prop)')}${ROOM[k].name}</button>`).join('') },
     };
     const track = T[S.pop];
@@ -13331,8 +13638,8 @@ function renderMenus() {
         ${it('add-cam', 'Камера', ci('cam'))}
         ${it('add-hero', 'Герой', ci('hero'))}
         ${it('add-light', 'Свет', ci('light'))}
-        ${it('add-prac', 'Свет в кадре', ci('prac'))}
         ${it('add-prop', 'Реквизит', ci('prop'))}
+        ${it('add-prac', 'Свет в кадре', ci('prac'))}
         ${it('add-room', 'Комната', ci('room'))}
         <button class="mi" role="menuitem" data-add="note">${ci('note')}Заметка</button>
         <button class="mi" role="menuitem" data-add="pip">${ci('pip')}Вид с камеры</button>`;
@@ -13528,8 +13835,8 @@ function projectsDialog() {
 }
 function keysDialog() {
   const K = [['Ctrl + Z / Ctrl + Y', 'Отменить / повторить'], ['Ctrl + C / Ctrl + V', 'Копировать / вставить'], ['Ctrl + A', 'Выделить всё'], ['Delete', 'Удалить выделенное'], ['Esc', 'Снять выделение, отменить установку'],
-    ['Shift / Ctrl + клик', 'Добавить объект к выделению'], ['Shift + протянуть по пустому месту', 'Выделить рамкой'], ['Стрелки', 'Сдвинуть на 5 см (с Shift — на 50 см)'], ['Tab', 'Следующий объект (когда схема в фокусе)'],
-    ['Shift при повороте', 'Шаг 15°'], ['Shift при перетаскивании', 'Без привязки'], ['D', 'Рисунок'], ['R', 'Линейка'], ['Колесо / два пальца', 'Масштаб схемы'], ['?', 'Эта справка']];
+    ['Shift / Ctrl + клик', 'Добавить объект к выделению'], ['Shift + протянуть по пустому месту', 'Выделить рамкой'], ['Стрелки', 'Сдвиг объекта на 5 см (Shift — 50 см); на стене — вдоль неё'],
+    ['W / A / S / D', 'Перемещение обзора схемы (Shift — быстрее)'], ['Shift при повороте', 'Шаг 15°'], ['Shift при перетаскивании', 'Без привязки'], ['B', 'Рисунок'], ['R', 'Линейка'], ['Колесо / два пальца', 'Масштаб схемы'], ['?', 'Эта справка']];
   const half = Math.ceil(K.length / 2);
   const col = (a) => `<div class="keys">${a.map(([k, v]) => `<div class="kbd-row"><kbd>${k}</kbd><span>${v}</span></div>`).join('')}</div>`;
   dialog(`<h2>Подсказки</h2><div class="keys2">${col(K.slice(0, half))}${col(K.slice(half))}</div>`, (dlg) => dlg.classList.add('dlg-keys'));
@@ -13550,6 +13857,28 @@ $('fileIn').addEventListener('change', (e) => { const f = e.target.files && e.ta
 
 // ---------- plan interaction ----------
 let drag = null;
+plan.addEventListener('dragstart',e=>e.preventDefault());
+plan.addEventListener('selectstart',e=>e.preventDefault());
+const PLAN_PAN_KEYS=new Set(['KeyW','KeyA','KeyS','KeyD']),planPanKeys=new Set();
+let planPanRAF=0,planPanTime=0,planPanFast=false;
+function planClearKeys(){planPanKeys.clear();cancelAnimationFrame(planPanRAF);planPanRAF=0;planPanTime=0;}
+function planPanTick(now){
+  planPanRAF=0;if(S.view!=='plan'||!planPanKeys.size){planClearKeys();return;}
+  const dt=planPanTime?Math.min(.05,(now-planPanTime)/1000):1/60;planPanTime=now;
+  let dx=Number(planPanKeys.has('KeyD'))-Number(planPanKeys.has('KeyA')),dy=Number(planPanKeys.has('KeyS'))-Number(planPanKeys.has('KeyW'));
+  const length=Math.hypot(dx,dy),speed=(planPanFast?800:400)*dt;
+  if(length){S.vp.ox-=dx/length*speed;S.vp.oy-=dy/length*speed;renderPlanSoon();}
+  planPanRAF=requestAnimationFrame(planPanTick);
+}
+function planHandleKeyDown(e){
+  if(S.view!=='plan'||!PLAN_PAN_KEYS.has(e.code)||e.ctrlKey||e.metaKey||e.altKey||e.target.isContentEditable||e.target.closest?.('input,textarea,select,[contenteditable=true]')||document.querySelector('.scrim'))return false;
+  e.preventDefault();planPanKeys.add(e.code);planPanFast=e.shiftKey;
+  if(!planPanRAF)planPanRAF=requestAnimationFrame(planPanTick);return true;
+}
+document.addEventListener('keyup',e=>{if(e.code==='ShiftLeft'||e.code==='ShiftRight')planPanFast=false;if(planPanKeys.delete(e.code)&&!planPanKeys.size)planClearKeys();});
+window.addEventListener('blur',planClearKeys);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)planClearKeys();});
+document.addEventListener('focusin',e=>{if(e.target.closest?.('input,textarea,select,[contenteditable=true]'))planClearKeys();});
 const O_STEP = (o) => o && o.type === 'wall' ? WALL_STEP : 0.05;
 const ptr = (e) => { const r = plan.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 plan.addEventListener('pointermove', (e) => {
@@ -13628,7 +13957,32 @@ function wallSnap(w) {
   let best = null, bd = 0.25;
   const cand = []; objs().forEach(o => { if (o.x1 !== undefined) cand.push([o.x1, o.y1], [o.x2, o.y2]); }); (S.wallDraw ? S.wallDraw.pts : []).forEach(p => cand.push(p));
   cand.forEach(p => { const d = Math.hypot(p[0] - w[0], p[1] - w[1]); if (d < bd) { bd = d; best = p; } });
+  if(!best)objs().forEach(o=>{
+    if(o.type!=='wall')return;const sg=segOf(o);if(sg.len<.01)return;
+    const along=(w[0]-o.x1)*sg.ux+(w[1]-o.y1)*sg.uy,off=Math.abs((w[0]-o.x1)*sg.nx+(w[1]-o.y1)*sg.ny);
+    if(along<0||along>sg.len||off>=bd)return;
+    const t=Math.max(0,Math.min(sg.len,snap(along,WALL_STEP)));best=[o.x1+sg.ux*t,o.y1+sg.uy*t];bd=off;
+  });
   return best ? [best[0], best[1]] : [snap(w[0], WALL_STEP), snap(w[1], WALL_STEP)];
+}
+function wallPointOnSegment(p,w){
+  const sg=segOf(w),t=(p[0]-w.x1)*sg.ux+(p[1]-w.y1)*sg.uy;
+  return sg.len>.01&&t>=-.01&&t<=sg.len+.01&&Math.abs((p[0]-w.x1)*sg.nx+(p[1]-w.y1)*sg.ny)<.015;
+}
+function splitJoinedWalls(W){
+  const excluded=new Set(W.ids||[]),walls=objs().filter(o=>o.type==='wall'&&!excluded.has(o.id)),points=W.pts;
+  if(points.length<2||!walls.some(w=>wallPointOnSegment(points[0],w))||!walls.some(w=>wallPointOnSegment(points[points.length-1],w)))return;
+  for(const w of walls){
+    const sg=segOf(w),cuts=points.filter(p=>wallPointOnSegment(p,w)).map(p=>(p[0]-w.x1)*sg.ux+(p[1]-w.y1)*sg.uy).filter(t=>t>.015&&t<sg.len-.015).sort((a,b)=>a-b);
+    const edges=[0,...cuts.filter((t,i)=>!i||t-cuts[i-1]>.015),sg.len];if(edges.length===2)continue;
+    const original={...w},x=w.x1,y=w.y1;
+    for(let i=0;i<edges.length-1;i++){
+      const part=i?{...original,id:uid()}:w;
+      part.x1=+(x+sg.ux*edges[i]).toFixed(6);part.y1=+(y+sg.uy*edges[i]).toFixed(6);
+      part.x2=+(x+sg.ux*edges[i+1]).toFixed(6);part.y2=+(y+sg.uy*edges[i+1]).toFixed(6);
+      if(i)objs().splice(objs().indexOf(w)+i,0,part);
+    }
+  }
 }
 function endWallDraw() {
   const W = S.wallDraw; if (!W) return; S.wallDraw = null; wallTap = null; plan.classList.remove('placing');
@@ -13640,16 +13994,18 @@ const WALL_TAP_MS = 800, WALL_MOVE = 8, WALL_SAME = 0.3;
 function wallConfirm(W, p) {   /* подтверждённая стена: от последней точки цепочки до p */
   const P = W.pts, a = P[P.length - 1];
   if (Math.hypot(p[0] - a[0], p[1] - a[1]) < 0.01) return false;
+  (W.snapshots||(W.snapshots=[])).push(historySnapshot());
   const wall = { id: uid(), type: 'wall', x1: a[0], y1: a[1], x2: p[0], y2: p[1] };
   objs().push(wall); (W.ids = W.ids || []).push(wall.id); W.made = (W.made || 0) + 1;
   P.push([p[0], p[1]]); W.pend = null; W.pendS = null;
+  splitJoinedWalls(W);
   const f = P[0], closed = P.length > 3 && Math.hypot(p[0] - f[0], p[1] - f[1]) < WALL_SAME;
   if (closed) { endWallDraw(); return true; }   /* вернулись в первую точку — контур готов */
   renderAll(true); return true;
 }
 function cancelWallDraw() {   /* «Отмена» у перегородки: убрать последний отрезок и выйти */
   const W = S.wallDraw; if (!W) return;
-  if (W.ids && W.ids.length) { const id = W.ids.pop(); S.project.objects = objs().filter(o => o.id !== id); W.pts.pop(); }
+  if (W.ids && W.ids.length) { const id = W.ids.pop(),snapshot=W.snapshots?.pop(); if(snapshot)S.project=restoreSnapshot(snapshot);else S.project.objects=objs().filter(o=>o.id!==id);W.pts.pop();W.made=Math.max(0,(W.made||1)-1); }
   endWallDraw();
 }
 plan.addEventListener('pointermove', (e) => {
@@ -13866,7 +14222,27 @@ $('drawBtn').onclick = () => { setDraw(!S.draw); if (S.draw && S.view !== 'plan'
 $('tab-plan').onclick = () => setView('plan'); $('tab-cams').onclick = () => setView('cams'); $('tab-3d').onclick = () => setView('3d');
 // исходный вид 3D: камера по центру площадки, тот же ракурс и расстояние, что при первом открытии
 $('v3Home').onclick = () => { v3HomeView(); V3.dirty = true; };
-$('v3Lit').onclick = () => { V3.lit = !V3.lit; $('v3Lit').setAttribute('aria-pressed', V3.lit); V3.dirty = true; };
+$('v3Lit').onclick = () => {
+  V3.lit=!V3.lit;v3AccumReset(true);cameraShadowsCancel(true);
+  if(V3.r){V3.r.shadowMap.enabled=true;V3.r.userData.shadowSyncState=null;}
+  T3.scene?.traverse(l=>{if(l.shadow){l.userData.shv={};l.shadow.needsUpdate=true;}});
+  $('v3Lit').setAttribute('aria-pressed',V3.lit);V3.dirty=true;
+};
+
+function syncExposureControl() {
+  const ev=exposureCompensation(), value=$('expValue');
+  value.textContent=(ev>0?'+':'')+ev.toFixed(1);
+  $('expMinus').disabled=ev<=-3;$('expPlus').disabled=ev>=3;
+}
+function changeExposureCompensation(step) {
+  const before=exposureCompensation(),next=Math.max(-3,Math.min(3,before+step));
+  if(next===before)return;
+  checkpoint();S.project.exposureEV=next;save();
+  T3.exposureRev=(T3.exposureRev||0)+1;T3.exposureThumbnails=null;
+  v3AccumReset();syncExposureControl();repaintExposure(false);
+}
+$('expMinus').onclick=()=>changeExposureCompensation(-.5);
+$('expPlus').onclick=()=>changeExposureCompensation(.5);
 
 // ---------- экспорт PNG: схема, 3D-вид, кадры камер ----------
 const DL = (window.claude && window.claude.use) ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
@@ -13937,15 +14313,15 @@ async function export3D() {
   if (!V3.r) { toast('3D-вид ещё не готов'); return; }
   V3.exporting=true;v3AccumReset();
   try {
-  // снимок всегда горизонтальный 1920×1080 с текущего ракурса, но с расстоянием, при котором видна вся площадка
-  const W = 1920, H = 1080, r = V3.r, sc = t3build(V3.lit, true), b = t3bounds();
-  const t = V((b.minx + b.maxx) / 2, 0.8, (b.miny + b.maxy) / 2), d = Math.max(v3fitDist(W / H), 1.2);
+  // Export uses the same initial-view framing at the PNG aspect ratio.
+  const W = 1920, H = 1080, r = V3.r, sc = t3build(V3.lit, true), home = v3HomePose(W/H);
+  const t = home.tgt, d = home.dist;
   const cam = new THREE.PerspectiveCamera(45, W / H, 0.05, 200);
-  cam.position.set(t.x + d * Math.cos(V3.el) * Math.cos(V3.az), t.y + d * Math.sin(V3.el), t.z + d * Math.cos(V3.el) * Math.sin(V3.az)); cam.lookAt(t);
+  cam.position.set(t.x + d * Math.cos(home.el) * Math.cos(home.az), t.y + d * Math.sin(home.el), t.z + d * Math.cos(home.el) * Math.sin(home.az)); cam.lookAt(t);
   const lit = V3.lit, exposure = lit ? frameExposure(r, sc) : null;
   const render = () => {
     t3size(r, W, H); r.setScissorTest(false); r.setViewport(0, 0, W, H);
-    r.toneMappingExposure = exposure?.target ?? viewExposure(r, sc, lit);
+    r.toneMappingExposure = displayExposure(exposure?.target ?? viewExposure(r, sc, lit), lit);
     shadowSync(r);
     if (T3.helpers) T3.helpers.visible = false;
     setCuts(cam.position); (T3.corr || []).forEach(c => c.visible = false); (T3.ceil || []).forEach(c => c.visible = cam.position.y < WALL_H - 0.05);
@@ -14046,7 +14422,7 @@ roomSizeForm.addEventListener('submit', (e) => {
   recenter();
   renderAll(true);
   save();
-  plan.focus();
+  document.activeElement?.blur();
 });
 $('v3ToPlan').onclick = () => setView('plan');
 $('exportBtn').onclick = (e) => { e.stopPropagation(); exportMenu(!$('exportMenu')); };
@@ -14063,9 +14439,11 @@ function applyTheme() {
     : '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.4 14.8A8.6 8.6 0 0 1 9.2 3.6 8.6 8.6 0 1 0 20.4 14.8z"/><path d="M16.9 4.1l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z"/></svg>';
 }
 $('themeBtn').onclick = () => { S.theme = S.theme === 'dark' ? 'light' : 'dark'; store.set('setboard-theme', S.theme); applyTheme(); renderAll(); };
+document.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();e.stopImmediatePropagation();}},true);
 document.addEventListener('keydown', (e) => {
   if(v3HandleKeyDown(e))return;
-  const tag = (e.target.tagName || '').toLowerCase(); const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+  if(planHandleKeyDown(e))return;
+  const tag = (e.target.tagName || '').toLowerCase(); const typing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
   const mod = e.ctrlKey || e.metaKey;
   if (mod && (e.code === 'KeyZ' || e.code === 'KeyY') && S.view !== 'plan') return;
   if (mod && e.code === 'KeyZ' && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -14075,14 +14453,11 @@ document.addEventListener('keydown', (e) => {
   if (mod && !typing && e.code === 'KeyV' && !e.shiftKey) { if (pasteClip()) e.preventDefault(); return; }
   if (mod && e.code === 'KeyD') { e.preventDefault(); const o = byId(S.sel); o && duplicate(o); return; }
   if ((e.key === 'Delete' || e.key === 'Backspace') && selIds().length && S.view === 'plan') { e.preventDefault(); checkpoint(); const del = new Set(selIds()); S.project.objects = objs().filter(o => !del.has(o.id)); setSel([]); renderAll(true); save(); return; }
-  // клавиатура на схеме: Tab — следующий объект, стрелки — сдвиг выделенного
-  if (S.view === 'plan' && e.key === 'Tab' && document.activeElement === plan && !mod) {
-    e.preventDefault(); const L = objs().filter(o => o.type !== 'stroke' && o.type !== 'floor'); if (!L.length) return;
-    const i = L.findIndex(o => o.id === S.sel); const n = L[(i + (e.shiftKey ? -1 : 1) + L.length) % L.length]; setSel([n.id]); renderAll(true); revealSel(); return;
-  }
+  // Стрелки сдвигают выделенные объекты с учётом привязки к стенам.
   if (S.view === 'plan' && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) && selIds().length && !mod && (byId(S.sel) || {}).type !== 'floor') {
     e.preventDefault(); const st = e.shiftKey ? 0.5 : 0.05, dx = e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0, dy = e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0;
-    checkpoint(); selIds().forEach(id => { const o = byId(id); if (o) moveObj(o, JSON.parse(JSON.stringify(o)), dx, dy); }); renderAll(true); save(); return;
+    const moves=selIds().map(id=>[byId(id),keyboardObjectMove(byId(id),dx,dy)]).filter(([,next])=>next);
+    if(moves.length){checkpoint();moves.forEach(([o,next])=>Object.assign(o,next));renderAll(true);save();}return;
   }
   if (mod && e.code === 'KeyA' && S.view === 'plan') { e.preventDefault(); setSel(objs().map(o => o.id)); renderAll(true); return; }
   if (e.key === 'Escape' && S.placing) { endPlacing(false); return; }
@@ -14093,7 +14468,7 @@ document.addEventListener('keydown', (e) => {
   if (mod) return;
   const k = e.key.toLowerCase();
   if (e.key === '?' && S.view === 'plan') { keysDialog(); return; }
-  if (k === 'd' || e.code === 'KeyD') $('drawBtn').click(); else if (k === 'r' || e.code === 'KeyR') $('rulerBtn').click();
+  if (e.code === 'KeyB') $('drawBtn').click(); else if (k === 'r' || e.code === 'KeyR') $('rulerBtn').click();
   else if ((k === 'q' || k === 'e') && S.sel) { const o = byId(S.sel); if (o && o.rot !== undefined && !isStage(o)) { checkpoint(); o.rot = ((o.rot + (k === 'e' ? 15 : -15)) % 360 + 360) % 360; renderAll(true); save(); } }
 });
 document.addEventListener('pointerdown', (e) => { if (S.pop && !e.target.closest('.tools, #menus, .top')) { S.pop = null; renderMenus(); } }, true);
@@ -14107,7 +14482,7 @@ function railOpen(key, btn) {
   S.rail = true; S.railTop = Math.max(64, Math.min(window.innerHeight - catalogHeight - 16, Math.round(r.top - 6)));
   S.pop = key; renderMenus();
 }
-[['rtCam', 'add-cam'], ['rtLight', 'add-light'], ['rtPrac', 'add-prac'], ['rtProp', 'add-prop'], ['rtHero', 'add-hero'], ['rtRoom', 'add-room']]
+[['rtCam', 'add-cam'], ['rtLight', 'add-light'], ['rtProp', 'add-prop'], ['rtPrac', 'add-prac'], ['rtHero', 'add-hero'], ['rtRoom', 'add-room']]
   .forEach(([btn, key]) => { $(btn).onclick = (e) => railOpen(key, e.currentTarget); });
 /* на телефоне «Меню», «назад» и «вперёд» переезжают в нижнюю панель */
 const mqBar = matchMedia('(max-width: 700px)');
@@ -14136,6 +14511,7 @@ document.body.dataset.view = 'plan';
 $('saveBackup').onclick = saveProjectFile;
 // ---------- camera view ----------
 function setView(v) {
+  if(v!=='plan')planClearKeys();
   if(v!=='cams')cameraShadowsCancel();
   if(v!=='3d')v3AccumReset(true);
   if(v!=='3d')v3ClearKeys();
@@ -14294,7 +14670,7 @@ function renderCams() {
       if (i < 0 || !cvs[i]) return;
       const k = L2[i], cv = cvs[i], ar = aspectOf(k), off = document.createElement('canvas');
       off.width = Math.max(1, Math.min(cv.width, Math.round(cv.height * ar))); off.height = Math.max(1, Math.round(off.width / ar));
-      const probe=S.ov.lit&&T3.exposureThumbnails?.key===frameSceneKey()?T3.exposureThumbnails.frames.get(k.id):null;
+      const probe=exposureCompensation()===0&&S.ov.lit&&T3.exposureThumbnails?.key===frameSceneKey()?T3.exposureThumbnails.frames.get(k.id):null;
       if(probe){drawExposureThumbnail(off,probe,exposureState?.target||viewExposure(T3.r,T3.scene,true));}
       else if (!renderFrame(off, k, { lit: S.ov.lit, thumbnail: true, directThumbnail: true, thumbnailDraft:true, shadowPreviewPairs:0 })) { THUMB_T = setTimeout(next, 60); return; }
       const g = cv.getContext('2d'); g.fillStyle = '#151413'; g.fillRect(0, 0, cv.width, cv.height);
@@ -14425,10 +14801,10 @@ function focusPipArea() {
 let pipRAF = 0;
 const FRAME_KEYS = { rev: -1, key: '' };
 function frameSceneKey() {
-  const token = S.rev + '|' + T3.quality + '|' + (T3.modelRev || 0)+'|'+(T3.textureRev||0);
+  const token = S.rev + '|' + exposureCompensation() + '|' + T3.quality + '|' + (T3.modelRev || 0)+'|'+(T3.textureRev||0);
   if (FRAME_KEYS.token !== token || FRAME_KEYS.project !== S.project) {
     FRAME_KEYS.token = token; FRAME_KEYS.project = S.project;
-    FRAME_KEYS.key = sceneKeys().full + '|' + T3.quality + '|' + (T3.modelRev || 0) + '|' +(T3.textureRev||0)+'|'+
+    FRAME_KEYS.key = sceneKeys().full + '|ev'+exposureCompensation()+'|' + T3.quality + '|' + (T3.modelRev || 0) + '|' +(T3.textureRev||0)+'|'+
       JSON.stringify(objs().filter(o => o.type === 'light'), (k, v) => ['name', 'cap', 'locked', 'showLbl', 'lbl', 'desc'].includes(k) ? undefined : v) + '|' +
       JSON.stringify(cams().map(c => [c.id, cameraModelId(c), c.aspect]));
     if(T3.exposureThumbnails&&T3.exposureThumbnails.key!==FRAME_KEYS.key)T3.exposureThumbnails=null;
@@ -14473,6 +14849,7 @@ function bindPip(el) {
   el.querySelector('.pip-x').addEventListener('click', () => { delete S.project.pip; save(); renderPlan(); });
 }
 function renderAll(full) {
+  syncExposureControl();
   loadNeededModels();
   S.rev = (S.rev || 0) + 1; WALL_H = Math.max(WALL_H_MIN, S.project.wh || 3);
   { const ve = $('v3Empty'); if (ve) ve.hidden = objs().length > 0; }
