@@ -137,17 +137,16 @@ button { cursor: pointer; }
 .tool svg { width: 18px; height: 18px; }
 .tool[aria-pressed="true"] .tl, .tool[aria-expanded="true"] .tl { color: var(--fg); }
 #plan.placing { cursor: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='24'%20height='24'%3E%3Cpath%20d='M12%202v20M2%2012h20'%20stroke='white'%20stroke-width='4'%20stroke-linecap='round'/%3E%3Cpath%20d='M12%202v20M2%2012h20'%20stroke='%23111'%20stroke-width='1.6'%20stroke-linecap='round'/%3E%3C/svg%3E") 12 12, crosshair; }   /* тёмный крестик с белой обводкой — виден на любом фоне */
-.view-loading { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, var(--bg) 66%, transparent); backdrop-filter: blur(12px); cursor: wait; }
-.view-loading[data-preview="true"] { place-items: end center; padding-bottom: max(24px, env(safe-area-inset-bottom)); background: transparent; backdrop-filter: none; pointer-events: none; cursor: auto; }
+#viewLoading { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, var(--bg) 66%, transparent); backdrop-filter: blur(12px); cursor: wait; }
+.view-loading[data-preview="true"] { background: transparent; backdrop-filter: none; pointer-events: none; cursor: auto; }
 #saveWarning:not([hidden]) { position:fixed; z-index:450; bottom:16px; left:50%; transform:translateX(-50%); width:max-content; max-width:95vw; background:var(--surface); color:var(--fg); padding:12px; border:1px solid currentColor; border-radius:8px; }
 .view-loading[hidden] { display: none; }
 .view-load-card { width: min(360px, 100%); box-sizing: border-box; padding: 22px 24px 20px; border: 1px solid var(--hair); border-radius: 16px; background: var(--surface); box-shadow: var(--card-shadow); color: var(--fg); }
-.view-load-title { font-size: var(--type-body); font-weight: var(--type-medium); text-align: center; }
-.view-load-sub { margin-top: 6px; color: var(--muted); font-size: var(--type-small); text-align: center; }
-.view-load-track { height: 6px; margin-top: 20px; overflow: hidden; border-radius: 6px; background: var(--line2); }
+.view-load-title { font-size: var(--type-body); font-weight: 600; text-align: center; }
+.view-load-sub { margin-top: 8px; color: var(--muted); font-size: var(--type-small); font-weight: 400; line-height: 1.3; text-align: center; }
+.view-load-track { height: 6px; margin-top: 14px; overflow: hidden; border-radius: 6px; background: var(--line2); }
 .view-load-fill { display: block; width: 35%; height: 100%; border-radius: inherit; background: var(--brand); transform: translateX(-110%); animation: view-load-sweep 1.4s ease-in-out infinite; }
 .view-loading[data-state="complete"] .view-load-fill { width: 100%; transform: none; animation: none; }
-.view-load-pct { margin-top: 10px; color: var(--muted); font-size: var(--type-small); line-height: 1.5; text-align: center; }
 @keyframes view-load-sweep { from { transform: translateX(-110%); } to { transform: translateX(390%); } }
 @media (prefers-reduced-motion: reduce) { .view-load-fill { animation: none; transform: none; width: 100%; opacity: .55; } }
 body.view-loading { overscroll-behavior: none; }
@@ -1281,7 +1280,7 @@ body[data-view="cams"] .ctrlcard {display:flex !important;}
 </div>
 <div id="saveWarning" role="alert" hidden>Не удалось сохранить проект в браузере. <button id="saveBackup" class="btn">Скачать .setb</button></div>
 <div class="view-loading" id="viewLoading" role="status" aria-live="polite" aria-busy="true" hidden>
-  <div class="view-load-card"><div class="view-load-title">Подготавливаем 3D-вид</div><div class="view-load-sub">Загружаем модели и текстуры</div><div class="view-load-track" aria-hidden="true"><span class="view-load-fill"></span></div><div class="view-load-pct">При первом открытии это может занять несколько секунд</div></div>
+  <div class="view-load-card"><div class="view-load-title">Подготовка</div><div class="view-load-sub"></div><div class="view-load-track" aria-hidden="true"><span class="view-load-fill"></span></div></div>
 </div>
 <div id="menus"></div>
 <input type="file" id="fileIn" accept=".setb,.json,.setboard,application/json" hidden>
@@ -5232,10 +5231,10 @@ const FLAG_PIN=.14, FLAG_THICKNESS=.01;
 const isReflector=o=>o?.type==='prop'&&o.kind==='reflector';
 const isFlagPanel=o=>o?.type==='prop'&&['flag','reflector'].includes(o.kind);
 const flagBottom = o => Math.max(.3, Math.min(4, Math.round((o.flagBottom ?? 1)*10)/10));
-const flagTilt = o => Math.max(0,Math.min(90,Math.round(o.flagTilt||0)));
+const flagTilt = o => Math.max(isReflector(o)?-90:0,Math.min(90,Math.round(o.flagTilt||0)));
 function flagPose(o) {
   const angle=flagTilt(o)*RAD,a=(o.rot||0)*RAD,c=Math.cos(a),s=Math.sin(a),ct=Math.cos(angle),st=Math.sin(angle);
-  const pivotY=flagBottom(o)-FLAG_PIN*ct+FLAG_THICKNESS/2*st,span=FLAG_PIN+o.h/2;
+  const pivotY=flagBottom(o)-FLAG_PIN*ct+FLAG_THICKNESS/2*Math.abs(st),span=FLAG_PIN+o.h/2;
   const tangent=[c,0,s],up=[s*st,ct,-c*st],normal=[-s*ct,st,c*ct];
   return {angle,pivotY,tangent,up,normal,center:[o.x+span*up[0],stageElevation(o)+pivotY+span*up[1],o.y+span*up[2]],hw:o.w/2,hh:o.h/2};
 }
@@ -5261,7 +5260,7 @@ const PROPS = {
   stool: { name: 'Барный стул', w: .4, d: .4, h: .75, icon: `<circle cx="12" cy="12" r="7" ${F}/><circle cx="12" cy="12" r="3.5"/>` },
   tcoffee: { name: 'Журнальный столик', w: 1, d: .55, h: .42, icon: `<rect x="3" y="7.5" width="18" height="9" rx="3" ${F}/>` },
   bed: { name: 'Кровать', w: 1.6, d: 2, h: .9, icon: `<rect x="5" y="3" width="14" height="18" rx="1" ${F}/><rect x="6.5" y="4.6" width="4.6" height="3" rx="1"/><rect x="12.9" y="4.6" width="4.6" height="3" rx="1"/><path d="M5 10h14"/>` },
-  laptop: { name: 'Ноутбук', w: .34, d: .24, h: .22, icon: `<rect x="3" y="4.6" width="18" height="1.8" rx=".9" ${F}/><rect x="3" y="7.6" width="18" height="12" rx="1.4" ${F}/>` + [9.6, 11.6].map(y => [6, 8, 10, 12, 14, 16, 18].map(x => `<rect x="${x - .7}" y="${y - .6}" width="1.4" height="1.2" rx=".25" class="d"/>`).join('')).join('') + `<rect x="7.5" y="13" width="9" height="1.2" rx=".3" class="d"/><rect x="9.5" y="15.4" width="5" height="2.8" rx=".5"/>` },
+  laptop: { name: 'Ноутбук', w: .35, d: .25, h: .25, icon: `<rect x="3" y="4.6" width="18" height="1.8" rx=".9" ${F}/><rect x="3" y="7.6" width="18" height="12" rx="1.4" ${F}/>` + [9.6, 11.6].map(y => [6, 8, 10, 12, 14, 16, 18].map(x => `<rect x="${x - .7}" y="${y - .6}" width="1.4" height="1.2" rx=".25" class="d"/>`).join('')).join('') + `<rect x="7.5" y="13" width="9" height="1.2" rx=".3" class="d"/><rect x="9.5" y="15.4" width="5" height="2.8" rx=".5"/>` },
   mic: { name: 'Микрофон', w: .15, d: .22, h: .26, icon: `<rect x="7" y="2.5" width="10" height="14" rx="5"/><path d="M8 7h3M13 7h3M8 10.5h3M13 10.5h3M8 14h3M13 14h3M4.5 11v3a7.5 7.5 0 0 0 15 0v-3M12 21.5v-3M8.5 21.5h7"/>` },
   monitor: { name: 'Монитор', w: .6, d: .2, h: .45, icon: `<rect x="3" y="12.5" width="18" height="2.4" rx=".8" ${F}/><path d="M12 12.5V8.5M8.5 8h7"/>` },
   books: { name: 'Стопка книг', w: .26, d: .2, h: .15, icon: `<rect x="5.5" y="6.5" width="13" height="11" rx=".8" ${F}/><path d="M5.5 10h13M5.5 13.8h13"/>` },
@@ -5955,9 +5954,9 @@ function renderPlan(layout=null) {
     } else if (isStage(o)) {
       const id='stage-hatch-'+o.id;
       geo+=`<defs><pattern id="${id}" patternUnits="userSpaceOnUse" width=".24" height=".24" patternTransform="rotate(45)"><path d="M0 0V.24" stroke="var(--prop)" stroke-opacity=".38" stroke-width=".025"/></pattern></defs><g data-id="${o.id}" class="${g}" style="color:var(--prop)" transform="translate(${o.x} ${o.y}) rotate(${o.rot||0})"><rect x="${-o.w/2}" y="${-o.d/2}" width="${o.w}" height="${o.d}" fill="var(--propfill)" fill-opacity=".55"/><rect x="${-o.w/2}" y="${-o.d/2}" width="${o.w}" height="${o.d}" fill="url(#${id})" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></g>`;
-    } else if (isFlagPanel(o) && flagTilt(o)>0) {
-      const sin=Math.sin(flagTilt(o)*RAD),length=o.h*sin,offset=FLAG_PIN*sin,hw=Math.max(o.w,28/s),hd=Math.max(length+offset,28/s);
-      geo+=`<g data-id="${o.id}" class="${g}" style="color:var(--prop)" transform="translate(${o.x} ${o.y}) rotate(${o.rot||0})"><rect x="${-hw/2}" y="${-hd}" width="${hw}" height="${hd+14/s}" fill="transparent"/><rect x="${-o.w/2}" y="${-offset-length}" width="${o.w}" height="${Math.max(.01,length)}" rx=".008" fill="var(--propfill)" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/><path d="M0 ${-offset}V0M0 0L-.08 .07M0 0L.08 .07M0 0V-.08" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/><circle r=".025" fill="currentColor"/></g>`;
+    } else if (isFlagPanel(o) && flagTilt(o)!==0) {
+      const sin=Math.abs(Math.sin(flagTilt(o)*RAD)),length=o.h*sin,offset=FLAG_PIN*sin,hw=Math.max(o.w,28/s),hd=Math.max(length+offset,28/s);
+      geo+=`<g data-id="${o.id}" class="${g}" style="color:var(--prop)" transform="translate(${o.x} ${o.y}) rotate(${o.rot||0}) scale(1,${Math.sign(flagTilt(o))})"><rect x="${-hw/2}" y="${-hd}" width="${hw}" height="${hd+14/s}" fill="transparent"/><rect x="${-o.w/2}" y="${-offset-length}" width="${o.w}" height="${Math.max(.01,length)}" rx=".008" fill="var(--propfill)" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/><path d="M0 ${-offset}V0M0 0L-.08 .07M0 0L.08 .07M0 0V-.08" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/><circle r=".025" fill="currentColor"/></g>`;
     } else if (o.type === 'prop') {
       const P = PROPS[o.kind] || PROPS.cabinet; const bb = iconBox(P.icon);
       // зона захвата не меньше ~28 px, чтобы тонкие предметы (картина, ТВ) можно было сразу тащить
@@ -6094,11 +6093,12 @@ function renderPlan(layout=null) {
     if (hitL) hitL.appendChild(c);
   });
   // сенсорный экран: у каждой ручки (точки стены, направления, размера) — невидимая зона касания радиусом ~22 px поверх неё
-  if (COARSE) plan.querySelectorAll('[data-handle]').forEach(h => {
-    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'), bb = h.getBBox();
+  const touchHandles=COARSE?[...plan.querySelectorAll('[data-handle]')].map(h=>({h,bb:h.getBBox(),cursor:getComputedStyle(h).cursor})):[];
+  touchHandles.forEach(({h,bb,cursor}) => {
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     c.setAttribute('cx', bb.x + bb.width / 2); c.setAttribute('cy', bb.y + bb.height / 2); c.setAttribute('r', 22); c.setAttribute('fill', 'transparent');
     for (const at of h.attributes) if (at.name.startsWith('data-')) c.setAttribute(at.name, at.value);
-    c.setAttribute('class', 'handle'); c.style.cursor = getComputedStyle(h).cursor; h.after(c);
+    c.setAttribute('class', 'handle'); c.style.cursor = cursor; h.after(c);
   });
   { const wh = $('wallHint'); if (wh) {
       wh.hidden = !S.wallDraw || !matchMedia('(pointer: coarse)').matches;   /* мышь — без нижней панели, там Esc и двойной клик */
@@ -7192,7 +7192,7 @@ float sbPcssShadow(sampler2D map,vec2 mapSize,float intensity,float bias,float r
   // Analytic spiral recurrence: identical final sample coordinates without
   // dynamically indexing a 48-element local array in every inlined light.
   bool draft=sbMotionShadow>.5||sbShadowPairs<4;
-  int searchCount=finiteSource?(sbOrbitDraft>.5?4:draft?8:sbShadowPairs<8?12:16):0;
+  int searchCount=finiteSource?(sbOrbitDraft>1.5?2:sbOrbitDraft>.5?4:draft?8:sbShadowPairs<8?12:16):0;
   float stride=48./float(max(1,searchCount)),turn=2.39996323*stride;
   vec2 direction=initialDir;
   mat2 rotationStep=mat2(cos(turn),sin(turn),-sin(turn),cos(turn));
@@ -7250,7 +7250,7 @@ float sbPcssShadow(sampler2D map,vec2 mapSize,float intensity,float bias,float r
     penumbra=clamp(pcss.zw*max(0.,receiver-blocker)/max(.001,blocker*receiver)*1.35,texel*.75,texel*96.);
   }
   // Rotated stratified disk: avoid a few repeated full silhouettes.
-  int taps=finiteSource?(sbOrbitDraft>.5?8:draft||sparseBlocker?16:sbShadowPairs<8?24:48):2*(sbMotionShadow>.5?min(sbShadowPairs,4):sbShadowPairs);
+  int taps=finiteSource?(sbOrbitDraft>1.5?4:sbOrbitDraft>.5?8:draft||sparseBlocker?16:sbShadowPairs<8?24:48):2*(sbMotionShadow>.5?min(sbShadowPairs,4):sbShadowPairs);
   stride=48./float(taps);turn=2.39996323*stride;direction=initialDir;
   rotationStep=mat2(cos(turn),sin(turn),-sin(turn),cos(turn));
   float vis=step(centerProbe,center);
@@ -8034,11 +8034,12 @@ function plantSetHeight(o, height) {
   o.w = Math.round(o.h * s[3] * 10000) / 10000; o.d = Math.round(o.h * s[4] * 10000) / 10000;
 }
 function plantSetVariant(o, key) { o.plant = plantSpec(key)[0]; plantSetHeight(o, plantSpec(key)[2]); }
-const PLANT = { variants: {}, states: {} };
+const PLANT = { variants: {}, lods: {}, states: {} };
+const PLANT_LOD_KEYS=new Set(['monstera','haworthia','fern']);
 const plantKey = o => plantSpec(o.plant || 'monstera')[0];
 function plantStandard(x) {
   if (!x || !x.isMeshPhysicalMaterial) return x;
-  const n = new THREE.MeshStandardMaterial({ color: x.color.clone(), map: x.map, roughness: x.roughness, metalness: x.metalness, roughnessMap: x.roughnessMap, metalnessMap: x.metalnessMap, emissive: x.emissive.clone(), emissiveMap: x.emissiveMap, emissiveIntensity: x.emissiveIntensity, side: x.side });
+  const n = new THREE.MeshStandardMaterial().copy(x);
   n.name = x.name; return n;
 }
 function plantMesh(m) {
@@ -8061,9 +8062,41 @@ function plantLoad() {
     PLANT.states[key] = 'loading';
     loader.load(key === 'monstera' ? 'models/plant.glb' : `models/plants/${key}.glb`, g => {
       g.scene.traverse(m => { if (m.isMesh) plantMesh(m); });
-      PLANT.variants[key] = g.scene; PLANT.states[key] = 'ready'; modelsChanged();
+      const url=key==='monstera'?'models/plant-lod.glb':`models/plants/${key}-lod.glb`;
+      const finish=low=>{
+        PLANT.variants[key]=g.scene;PLANT.lods[key]=low;PLANT.states[key]='ready';modelsChanged();
+      };
+      if(PLANT_LOD_KEYS.has(key))loadPlantLod(loader,url,g.scene,finish);
+      else finish(null);
     }, undefined, e => { PLANT.states[key] = 'failed'; console.error('plant GLB', key, e); modelsChanged(); });
   }
+}
+function loadPlantLod(loader,url,high,done){
+  const materials=new Map();
+  high.traverse(m=>{for(const material of(Array.isArray(m.material)?m.material:[m.material]))if(material)materials.set(material.name,material);});
+  loader.load(url,g=>{
+    g.scene.traverse(m=>{
+      if(!m.isMesh)return;
+      const replace=material=>{const shared=materials.get(material.name);if(shared){material.dispose();return shared;}return material;};
+      m.material=Array.isArray(m.material)?m.material.map(replace):replace(m.material);
+      m.castShadow=true;m.receiveShadow=true;m.userData.shared=true;
+    });
+    t3mergeStatic(g.scene);
+    g.scene.traverse(m=>{if(m.isMesh){m.userData.shared=true;m.userData.noMerge=true;}});
+    done(g.scene);
+  },undefined,error=>{console.warn('Plant detail model',url,error);done(null);});
+}
+function plantDetailLevels(high,low,height){
+  if(!low)return high;
+  const simplified=low.clone(true);
+  simplified.position.copy(high.position);simplified.scale.copy(high.scale);simplified.quaternion.copy(high.quaternion);
+  const target=new THREE.Box3().setFromObject(high),actual=new THREE.Box3().setFromObject(simplified);
+  const size=target.getSize(V(0,0,0)),lowSize=actual.getSize(V(0,0,0)).max(V(.000001,.000001,.000001));
+  simplified.scale.multiply(size.divide(lowSize));simplified.updateMatrixWorld(true);
+  actual.setFromObject(simplified);
+  simplified.position.add(target.getCenter(V(0,0,0)).sub(actual.getCenter(V(0,0,0))));
+  const lod=new THREE.LOD();lod.addLevel(high,0,.12);lod.addLevel(simplified,Math.max(3,height*8),.12);
+  return lod;
 }
 function plantInstance(o, w, d, h) {
   const key = plantKey(o), source = PLANT.variants[key];
@@ -8073,10 +8106,10 @@ function plantInstance(o, w, d, h) {
   const pot = key === 'monstera' && p.getObjectByName('plant-pot'), pb = pot ? new THREE.Box3().setFromObject(pot) : b, pc = pb.getCenter(new THREE.Vector3());
   const sx = w / Math.max(0.000001, s.x), sy = h / Math.max(0.000001, s.y), sz = d / Math.max(0.000001, s.z);
   p.scale.set(sx, sy, sz); p.position.set(-pc.x * sx, -b.min.y * sy, -pc.z * sz);
-  return p;
+  return plantDetailLevels(p,PLANT.lods[key],h);
 }
 // Herman Miller Aeron из officehome: исходная геометрия, палитры и сетчатые материалы Pellicle.
-const CHRISTMAS_TREE = { model: null, state: 'idle' };
+const CHRISTMAS_TREE = { model: null, lod: null, state: 'idle' };
 function christmasTreeLoad() {
   if (CHRISTMAS_TREE.state !== 'idle' || !has3() || !THREE.GLTFLoader || !objs().some(o => o.type === 'prop' && o.kind === 'christmas_tree')) return;
   CHRISTMAS_TREE.state = 'loading';
@@ -8095,15 +8128,17 @@ function christmasTreeLoad() {
     });
     t3mergeStatic(model);
     model.traverse(m => { if (m.isMesh) { m.userData.shared = true; m.userData.noMerge = true; } });
-    CHRISTMAS_TREE.model = model; CHRISTMAS_TREE.state = 'ready'; modelsChanged();
+    loadPlantLod(new THREE.GLTFLoader(),'models/christmas-tree-lod.glb',model,low=>{
+      CHRISTMAS_TREE.model=model;CHRISTMAS_TREE.lod=low;CHRISTMAS_TREE.state='ready';modelsChanged();
+    });
   }, undefined, e => { CHRISTMAS_TREE.state = 'failed'; console.error('Christmas tree GLB', e); modelsChanged(); });
 }
 function christmasTreeInstance(w, d, h) {
   const p = CHRISTMAS_TREE.model.clone(true); p.updateMatrixWorld(true);
   const b = new THREE.Box3().setFromObject(p), size = b.getSize(new THREE.Vector3()), center = b.getCenter(new THREE.Vector3());
   const scale = V(w / Math.max(size.x, 1e-6), h / Math.max(size.y, 1e-6), d / Math.max(size.z, 1e-6));
-  const wrapper = new THREE.Group(); wrapper.scale.copy(scale); p.position.set(-center.x, -b.min.y, -center.z); wrapper.add(p);
-  return wrapper;
+  p.scale.copy(scale);p.position.set(-center.x*scale.x,-b.min.y*scale.y,-center.z*scale.z);
+  return plantDetailLevels(p,CHRISTMAS_TREE.lod,h);
 }
 const CHAIR = { model: null, started: false, state: 'idle' };
 function chairLoad() {
@@ -8290,6 +8325,7 @@ function buildProp(g, o) {
     const border=Math.min(.04,o.w*.24,o.h*.24),w=o.w,h=o.h,th=FLAG_THICKNESS;
     const fabric=isReflector(o)?upholsteryMat('reflector-fabric','#D8DCE0',.32):upholsteryMat('flag-fabric','#151518',.98),trim=upholsteryMat('flag-edge','#101012',.98);
     if(isReflector(o))fabric.metalness=.35;
+    else {fabric.side=THREE.DoubleSide;fabric.shadowSide=THREE.DoubleSide;trim.side=THREE.DoubleSide;trim.shadowSide=THREE.DoubleSide;}
     const rounded=(path,w,h,r)=>{const x=w/2,y=h/2;r=Math.min(r,x,y);path.moveTo(-x+r,-y);path.lineTo(x-r,-y);path.quadraticCurveTo(x,-y,x,-y+r);path.lineTo(x,y-r);path.quadraticCurveTo(x,y,x-r,y);path.lineTo(-x+r,y);path.quadraticCurveTo(-x,y,-x,y-r);path.lineTo(-x,-y+r);path.quadraticCurveTo(-x,-y,-x+r,-y);};
     const edge=cachedMesh(head,'flag-edge|'+geoKey([w,h,border]),()=>{const s=new THREE.Shape(),hole=new THREE.Path();rounded(s,w-.002,h-.002,.022);rounded(hole,w-2*border,h-2*border,.008);s.holes.push(hole);const geo=new THREE.ExtrudeGeometry(s,{depth:th-.002,bevelEnabled:true,bevelSize:.001,bevelThickness:.001,bevelSegments:2,curveSegments:6});geo.translate(0,0,-(th-.002)/2);geo.computeVertexNormals();return geo;},trim,0,FLAG_PIN+h/2,0);
     edge.name='flag-edge';edge.userData.noMerge=true;
@@ -8447,24 +8483,7 @@ function buildProp(g, o) {
     [-1, 1].forEach(sx => rbox(g, w / 2 - 0.12, 0.12, 0.38, sheet, sx * (w / 4 + 0.01), 0.53, -hd + 0.3, 0.05));
     rbox(g, w, Math.max(0.6, h), 0.08, fabric, 0, Math.max(0.6, h) / 2, -hd + 0.04, 0.035);
   } else if (k === 'laptop') {   // ноутбук: корпус и раскрытый экран (шарнир сзади, экран смотрит вперёд)
-    const alu = mat('alu', '#B8BCC2', { roughness: 0.35, metalness: 0.6 }), scr = mat('lapscr', '#FFFFFF', { map: obsTex(), emissive: c3('#FFFFFF'), emissiveMap: obsTex(), emissiveIntensity: 0.35, roughness: 0.25 });
-    mbox(g, w, 0.016, d, alu, 0, 0.008, 0);
-    if (!MAT.lapkb) {   // клавиатура — текстура с клавишами (одна на все ноутбуки)
-      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 200; const x = cv.getContext('2d');
-      x.fillStyle = '#B8BCC2'; x.fillRect(0, 0, 512, 200); x.fillStyle = '#9EA2A8'; x.fillRect(4, 4, 504, 192);
-      const kw = 32.2, gap = 3.6; x.fillStyle = '#1C1D20';
-      const key = (kx, ky, ww, hh) => { x.beginPath(); if (x.roundRect) x.roundRect(kx, ky, ww, hh, 3); else x.rect(kx, ky, ww, hh); x.fill(); };
-      for (let c = 0; c < 14; c++) key(8 + c * (kw + gap) * 496 / 501, 8, kw, 18);   // F-ряд, ниже — 4 ряда клавиш со смещением, затем ряд с пробелом
-      const rows = [[0, 12, 1.5], [1.5, 11, 1.5], [1.8, 11, 2.2], [2.3, 10, 2.7]];
-      rows.forEach((r, i) => { const y = 32 + i * 32; let cx = 8; key(cx, y, kw * r[0] || kw, 28); cx += (r[0] ? kw * r[0] : kw) + gap; for (let c = 0; c < r[1]; c++) { key(cx, y, kw, 28); cx += kw + gap; } key(cx, y, 504 - cx, 28); });
-      const y5 = 160; let cx = 8; for (let c = 0; c < 4; c++) { key(cx, y5, kw, 30); cx += kw + gap; } key(cx, y5, 190, 30); cx += 190 + gap; for (let c = 0; c < 3; c++) { key(cx, y5, kw, 30); cx += kw + gap; } key(cx, y5 + 16, 504 - cx, 14); key(cx, y5, 504 - cx, 13);
-      const tx = new THREE.CanvasTexture(cv); tx.anisotropy = 4;
-      MAT.lapkb = new THREE.MeshStandardMaterial({ map: tx, roughness: 0.5, metalness: 0.2 });
-    }
-    const kbD = d * 0.42, kb = mesh(g, new THREE.PlaneGeometry(w * 0.9, kbD), MAT.lapkb, 0, 0.0165, -hd + 0.02 + kbD / 2, true); kb.rotation.x = -Math.PI / 2;
-    mbox(g, w * 0.38, 0.001, d * 0.3, mat('laptpad', '#A8ACB2', { roughness: 0.25, metalness: 0.4 }), 0, 0.0165, -hd + 0.035 + kbD + d * 0.17, true);   // тачпад
-    const lid = new THREE.Group(); lid.position.set(0, 0.016, -hd); lid.rotation.x = -0.25; g.add(lid);
-    mbox(lid, w, d * 0.95, 0.008, alu, 0, d * 0.475, 0); mbox(lid, w - 0.02, d * 0.95 - 0.02, 0.002, scr, 0, d * 0.475, 0.005, true);
+    buildMacbook(g,o);
   } else if (k === 'mic') {
     buildSM7B(g, o);
   } else if (k === 'monitor') {   // монитор: подставка, ножка, тонкий экран лицом вперёд
@@ -8475,9 +8494,21 @@ function buildProp(g, o) {
     detailedBookStack(g, o);
   } else if (k === 'cup') {   // чашка с ручкой
     const cf = furnRow(o), cc = cf ? cf[2] : '#F1EFEA', cer = mat('ceramic|' + cc, cc, { roughness: 0.35 });
-    mesh(g, new THREE.CylinderGeometry(0.042, 0.034, h, 24, 1, true), mat('ceramic2|' + cc, cc, { roughness: 0.35, side: THREE.DoubleSide }), -0.012, h / 2, 0);
-    mcyl(g, 0.034, 0.034, 0.006, cer, -0.012, 0.003, 0, 20); mcyl(g, 0.039, 0.039, 0.004, mat('coffee', '#3B2618', { roughness: 0.2 }), -0.012, h * 0.82, 0, 20, true);
-    const hd2 = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.006, 8, 16, Math.PI), cer); hd2.position.set(0.03, h * 0.5, 0); hd2.rotation.z = -Math.PI / 2; g.add(hd2);
+    const wall=.003,rim=.042,lip=.0015,base=.034;
+    const profile=[
+      [0,0],[base-.003,0],[base,.002],[base,.006],
+      [rim-.001,h-.006],[rim,h-.003],
+      [rim-lip,h],[rim-wall,h-.001],
+      [rim-wall-.001,h-.005],[base-wall,.009],[0,.009]
+    ].map(([x,y])=>new THREE.Vector2(x,y));
+    cachedMesh(g,'cup-body|'+geoKey([h]),()=>new THREE.LatheGeometry(profile,48),cer,-.012,0,0);
+    mcyl(g,rim-wall-.002,rim-wall-.002,.001,mat('coffee','#3B2618',{roughness:.2}),-.012,h*.80,0,40,true);
+    const handleH=Math.min(.028,h*.30),handleW=.022,tube=.0055,points=[];
+    for(let i=0;i<=24;i++){
+      const a=-Math.PI/2+Math.PI*i/24;
+      points.push(V(.023+handleW*Math.cos(a),h*.52+handleH*Math.sin(a),0));
+    }
+    cachedMesh(g,'cup-handle|'+geoKey([h]),()=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),32,tube,10,false),cer,0,0,0);
   } else if (k === 'cabinet' && CABINET.model) {
     g.add(cabinetInstance(o));
   } else if (k === 'mirror') {
@@ -8947,6 +8978,105 @@ function updateMetalRoomReflection(r,sc,view){
     r.xr.enabled=xr;r.clippingPlanes=clipping;r.toneMapping=tone;r.shadowMap.needsUpdate=shadowUpdate;WOCC_U.sbShadowCached.value=cached;WOCC_MOTION.value=motion;ORBIT_DRAFT.value=draft;
     r.setViewport(viewport);r.setScissor(scissor);r.setScissorTest(scissorTest);r.setRenderTarget(rt);
   }
+}
+// MacBook Pro 16-inch proportions. The lid and lower enclosure share an outline.
+function macbookPlate(parent,w,h,thickness,material,x,y,z,radius,horizontal=false,notch=false){
+  const key='macbook-plate|'+geoKey([w,h,thickness,radius,+notch]);
+  const plate=cachedMesh(parent,key,()=>{
+    const shape=new THREE.Shape(),a=w/2,b=h/2,r=Math.min(radius,a/3,b/3);
+    shape.moveTo(-a+r,-b);
+    if(notch){
+      const n=w*.075;
+      shape.lineTo(-n,-b);shape.bezierCurveTo(-n*.6,-b+.002,n*.6,-b+.002,n,-b);
+    }
+    shape.lineTo(a-r,-b);shape.quadraticCurveTo(a,-b,a,-b+r);
+    shape.lineTo(a,b-r);shape.quadraticCurveTo(a,b,a-r,b);
+    shape.lineTo(-a+r,b);shape.quadraticCurveTo(-a,b,-a,b-r);
+    shape.lineTo(-a,-b+r);shape.quadraticCurveTo(-a,-b,-a+r,-b);
+    const bevel=Math.min(.00065,thickness*.2);
+    const geometry=new THREE.ExtrudeGeometry(shape,{depth:thickness-2*bevel,bevelEnabled:true,bevelSize:bevel,bevelThickness:bevel,bevelSegments:3,curveSegments:8});
+    geometry.center();
+    const position=geometry.attributes.position,uv=geometry.attributes.uv;
+    for(let i=0;i<position.count;i++)uv.setXY(i,position.getX(i)/w+.5,position.getY(i)/h+.5);
+    return geometry;
+  },material,x,y,z);
+  if(horizontal)plate.rotation.x=-Math.PI/2;
+  return plate;
+}
+function macbookKeyboard(){
+  return canvasTex('macbook-keyboard-2026',1024,432,(ctx,w,h)=>{
+    ctx.fillStyle='#111315';ctx.fillRect(0,0,w,h);
+    const rows=[
+      ['esc','F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12','●'],
+      ['§','1','2','3','4','5','6','7','8','9','0','−','=','⌫'],
+      ['⇥','Q','W','E','R','T','Y','U','I','O','P','[',']','↵'],
+      ['⇪','A','S','D','F','G','H','J','K','L',';','\'','↵'],
+      ['⇧','Z','X','C','V','B','N','M',',','.','/','⇧'],
+      ['fn','⌃','⌥','⌘','','⌘','⌥','◀','▲','▼','▶']
+    ];
+    const rowHeight=h/6,gap=8;
+    rows.forEach((row,i)=>{
+      const weights=row.map(label=>label===''?5:label==='⇧'?1.5:1);
+      const unit=(w-gap*(row.length+1))/weights.reduce((sum,n)=>sum+n,0);
+      let x=gap;
+      row.forEach((label,j)=>{
+        const keyWidth=unit*weights[j],y=i*rowHeight+gap;
+        ctx.fillStyle='#303337';ctx.beginPath();ctx.roundRect(x,y,keyWidth,rowHeight-gap*1.3,7);ctx.fill();
+        ctx.fillStyle='#191C20';ctx.beginPath();ctx.roundRect(x+1,y+1,keyWidth-2,rowHeight-gap*1.3-3,6);ctx.fill();
+        ctx.fillStyle='#D8DCE1';ctx.font=(i===0?16:21)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillText(label,x+keyWidth/2,y+rowHeight*.35);x+=keyWidth+gap;
+      });
+    });
+  });
+}
+function buildMacbook(g,o){
+  const w=o.w,d=o.d,top=.014,corner=Math.min(w,d)*.045;
+  const aluminium=mat('macbook-silver','#ADB1B6',{roughness:.31,metalness:.82});
+  const edge=mat('macbook-edge','#737980',{roughness:.26,metalness:.8});
+  const black=mat('macbook-black','#101214',{roughness:.7,metalness:.06});
+  const glass=mat('macbook-glass','#080B0E',{roughness:.17,metalness:.12});
+  macbookPlate(g,w-.001,d-.001,.0035,edge,0,.004,0,corner,true);
+  macbookPlate(g,w,d,.009,aluminium,0,top-.0045,0,corner,true,true).name='macbook-base';
+  for(const x of [-w*.37,w*.37])for(const z of [-d*.34,d*.34])
+    mcyl(g,.010,.010,.0025,black,x,.00125,z,24);
+
+  const keyboardDepth=d*.44,keyboardZ=-d*.15;
+  const keyboardMaterial=mat('macbook-keys','#FFFFFF',{map:macbookKeyboard(),roughness:.66});
+  const keys=mesh(g,new THREE.PlaneGeometry(w*.75,keyboardDepth),keyboardMaterial,0,top+.00035,keyboardZ,true);
+  keys.rotation.x=-Math.PI/2;
+  const grille=canvasTex('macbook-speaker-grille',128,512,(ctx,w,h)=>{
+    ctx.fillStyle='#ADB1B6';ctx.fillRect(0,0,w,h);ctx.fillStyle='#363B41';
+    for(let y=5;y<h;y+=9)for(let x=6;x<w;x+=9){ctx.beginPath();ctx.arc(x,y,1.8,0,Math.PI*2);ctx.fill();}
+  });
+  const speakerMaterial=mat('macbook-speakers','#FFFFFF',{map:grille,roughness:.31,metalness:.82});
+  for(const x of [-w*.439,w*.439]){
+    const speaker=mesh(g,new THREE.PlaneGeometry(w*.071,keyboardDepth),speakerMaterial,x,top+.00025,keyboardZ,true);
+    speaker.rotation.x=-Math.PI/2;
+  }
+  const trackpadZ=d*.279,trackpadW=w*.425,trackpadD=d*.284;
+  const trackpadFrame=macbookPlate(g,trackpadW+.0012,trackpadD+.0012,.0007,edge,0,top+.0001,trackpadZ,.005,true);
+  const trackpad=macbookPlate(g,trackpadW,trackpadD,.0006,aluminium,0,top+.00035,trackpadZ,.005,true);
+  trackpadFrame.castShadow=false;trackpad.castShadow=false;
+  for(const x of [-w*.31,w*.31]){
+    const hinge=mcyl(g,.0045,.0045,w*.22,black,x,top-.001,-d/2+.006,20);
+    hinge.rotation.z=Math.PI/2;
+  }
+  // USB-C, headphone, HDMI and card-slot openings sit flush with the enclosure.
+  for(const side of [-1,1]){
+    const ports=side<0?[-.32,-.18,.03]:[-.31,-.12,.09];
+    ports.forEach((z,i)=>mbox(g,.0005,.0022,d*(side>0&&i===0?.054:.031),black,side*(w/2+.0001),.008,d*z));
+  }
+  const lid=new THREE.Group();
+  lid.position.set(0,top,-d/2+.004);
+  lid.rotation.x=-Math.acos(Math.max(.72,Math.min(.99,((o.h||d)-top)/d)));
+  g.add(lid);
+  macbookPlate(lid,w,d,.004,aluminium,0,d/2,0,corner).name='macbook-lid';
+  macbookPlate(lid,w-.005,d-.005,.001,glass,0,d/2,.0027,corner-.0015).castShadow=false;
+  const screenW=w-.012,screenH=d-.016;
+  const screenMaterial=mat('macbook-display','#FFFFFF',{map:obsTex(),emissive:c3('#FFFFFF'),emissiveMap:obsTex(),emissiveIntensity:.28,roughness:.18,metalness:.03});
+  macbookPlate(lid,screenW,screenH,.0005,screenMaterial,0,d/2+.002,.0035,corner*.55).castShadow=false;
+  macbookPlate(lid,w*.071,.0032,.0005,black,0,d-.012,.004,.0015);
+  msph(lid,.00085,mat('macbook-camera','#163544',{roughness:.1,metalness:.4}),0,d-.012,.0045,true);
 }
 // герои появляются только когда готовы и модель, и перекрашенные футболки — без «мигания» цвета
 const HUMAN = { m: null, f: null, state: 'idle', fState: 'idle' };
@@ -11174,7 +11304,16 @@ function sceneKeys() {
 }
 const expoKey = (lit) => sceneKeys().light + '|' + lit + '|' + T3.quality;
 function t3finishDeferredBounce(sc,lit){
-  if(!T3.directOnly&&!T3.bounceDirty)return;
+  if(!T3.directOnly&&!T3.bounceDirty&&!T3.shadowPriorityDirty)return;
+  if(T3.shadowPriorityDirty&&lit){
+    const high=T3.quality==='high',picks=shadowPicks(fixtureShadowLimit(high),high),old=T3.shadowIds||new Set();
+    const changed=new Set([...picks].filter(id=>!old.has(id)).concat([...old].filter(id=>!picks.has(id))));
+    if(changed.size){
+      changed.forEach(id=>T3.per.delete(id));T3.shadowIds=picks;
+      t3partial(sc,lit,sceneKeys(),true);T3.ver=(T3.ver||0)+1;
+    }
+  }
+  T3.shadowPriorityDirty=false;
   const dirty=T3.bounceDirty;T3.directOnly=false;T3.bounceDirty=false;
   if(dirty&&lit){t3bounceReset(sc);try{t3bounce(sc);}catch(e){console.error('bounce',e);}T3.ver=(T3.ver||0)+1;}
   else t3softSync(sc);
@@ -11314,6 +11453,19 @@ function t3drop(sc, id) {
   if (!byId(id)) goboForget(id);
   if (T3.refl) T3.refl = T3.refl.filter(r => r.oid !== id);
 }
+// A horizontal move keeps the fixture, its stand and the GPU resources alive.
+// Boom rotation changes the local mounting geometry and still uses the builder.
+function t3moveFixture(o,old){
+  if(!lightMountable(o)||o.kind==='reflector'||stageElevation(o)!==(old._stageY||0))return false;
+  if(lightMount(o)==='boom'&&((o.rot||0)!==(old.rot||0)||stageElevationAt(...boomBase(o))!==(old._boomStageY||0)))return false;
+  const g=T3.byId[o.id];if(!g)return false;
+  g.updateWorldMatrix(true,true);const previous=g.matrixWorld.clone().invert();
+  g.position.set(o.x,stageElevation(o),o.y);g.rotation.y=-(o.rot||0)*RAD;g.updateWorldMatrix(true,true);
+  const delta=g.matrixWorld.clone().multiply(previous);
+  for(const node of T3.nodesOf?.[o.id]||[]){node.applyMatrix4(delta);node.updateWorldMatrix(true,true);}
+  for(const light of T3.lightsOf?.[o.id]||[])syncGoboProjection(light);
+  return true;
+}
 // частичное обновление: пересобираются только добавленные/изменённые/удалённые предметы, герои, камеры и приборы;
 // если сдвинули стол или тумбу — заодно переставляются предметы, которые могут на них стоять
 function t3partial(sc, lit, K,directOnly=false) {
@@ -11329,7 +11481,10 @@ function t3partial(sc, lit, K,directOnly=false) {
     objs().forEach(o => { if ((o.type==='prop'||o.type==='light')&&ON_TABLE.includes(o.kind)) ids.add(o.id); });
   let camsChanged = false, other = false, lightChanged = [...ids].some(id => { const o = byId(id) || was(id); return o && o.type === 'light'; });
   const maxShadows = fixtureShadowLimit(T3.quality === 'high'), budget = { n: maxShadows };
-  if (lightChanged || [...ids].some(id => {const o=byId(id)||was(id);return o?.type==='hero'||o?.type==='prop';})) {
+  const priorityChanged=lightChanged||[...ids].some(id=>{const o=byId(id)||was(id);return o?.type==='hero'||o?.type==='prop';});
+  const deferPriority=directOnly&&(lightChanged||T3.shadowPriorityDirty);
+  if(deferPriority&&priorityChanged)T3.shadowPriorityDirty=true;
+  if (!deferPriority&&priorityChanged) {
     const picks = shadowPicks(maxShadows, T3.quality === 'high'), old = T3.shadowIds || new Set();
     const areaId = areaShadowFixture(picks, maxShadows);
     if (areaId !== T3.areaShadowId) {
@@ -11354,7 +11509,10 @@ function t3partial(sc, lit, K,directOnly=false) {
     const o = byId(id), old = was(id), isLight = (o && o.type === 'light') || (old && old.type === 'light');
     if ((o && o.type === 'camera') || (old && old.type === 'camera')) camsChanged = true; else other = true;
     const poseKey=s=>JSON.stringify(JSON.parse(s||'null'),(k,v)=>['x','y','rot','_stageY'].includes(k)?undefined:v);
-    if(directOnly&&o&&old&&T3.byId[id]&&!isStage(o)&&['hero','prop','camera'].includes(o.type)&&poseKey(prev.get(id))===poseKey(K.per.get(id))){
+    const samePoseModel=o&&old&&poseKey(prev.get(id))===poseKey(K.per.get(id));
+    const ownsShadow=(T3.lightsOf?.[id]||[]).some(l=>l.castShadow&&!l.userData.bounce);
+    if(directOnly&&samePoseModel&&o.type==='light'&&ownsShadow===T3.shadowIds.has(id)&&t3moveFixture(o,old))return;
+    if(directOnly&&samePoseModel&&T3.byId[id]&&!isStage(o)&&['hero','prop','camera'].includes(o.type)){
       const g=T3.byId[id];g.position.set(o.x,stageElevation(o)+(o.type==='prop'&&ON_TABLE.includes(o.kind)&&!o.wall?supportTop(o):0),o.y);g.rotation.y=-(o.rot||0)*RAD;return;
     }
     t3drop(sc, id); if (o) t3obj(sc, o, lit, isLight ? budget : null);
@@ -12374,7 +12532,72 @@ function renderCameraDof(r, sc, pc, cam, W, H, BH, thumbnail) {
     r.shadowMap.enabled = oldShadow;
   }
 }
-const VIEW_LOAD = { active: false, view: null, progress: 0, gen: 0, hideT: 0 };
+const VIEW_LOAD = { active: false, view: null, progress: 0, gen: 0, hideT: 0, phraseT: 0, phraseIndex: -1 };
+const VIEW_LOAD_PHRASES = [
+  'Убираем отражение оператора…',
+  'Выбиваем дополнительный съёмочный день…',
+  'Рассчитываем переработки осветителей…',
+  'Выключаем дежурный свет…',
+  'Ищем мультитул…',
+  'Гафер ищет, откуда запитаться…',
+  'Выясняем, на каком автомате чайник…',
+  'Ждём, пока пролетит самолёт…',
+  'Ожидаем утверждения от клиента…',
+  'Оператор ждёт облако...',
+  'Механик протирает объектив футболкой...',
+  'Вешаем мусорные мешки на окна...',
+  'Гафер рассказывает анекдот в интеркоме...',
+  'Кто-то унёс последний удлинитель...',
+  'Наводим резкость на уши...',
+  'Актёр снова не попал в метку...',
+  'Ищем заряженный аккумулятор...',
+  'Тащим сендбэги на этаж без лифта...',
+  'Убираем бум из кадра...',
+  'Звукорежиссёр договаривается с соседями...',
+  'Проверяем горизонт…',
+  'Балансируем стаб после открытия монитора…',
+  'Откручиваем то, что закрутили плоскогубцами…',
+  'Выясняем, где списки на въезд…',
+  'Объясняем ренталу, где разгружаться...',
+  'Уточняем по парковке...',
+  'Объявляем текущий обед...',
+  'Меняем оптику обратно…',
+  'Проверяем, почему пропала картинка…',
+  'Обновляем прошивку камеры перед сменой…',
+  'Отогреваем аккумуляторы в карманах…',
+  'Выясняем, кто потратил половину тейпа...',
+  'Заклеиваем светящиеся кнопки приборов…',
+  'Заклеиваем надписи на стойках…',
+  'Заклеиваем надписи на приборе…',
+  'Ждём, пока остынет прибор…',
+  'Осветители ищут свои перчатки…',
+  'Осветители освобождают проход...',
+  'Переносим тележку через порог…',
+  'Уговариваем строителей сделать перерыв…',
+  'Просим актёра снять цепочку…',
+  'Выясняем, кто оставил телефон на вибрации…',
+  'Выясняем, где грузовой лифт…',
+  'Согласовываем отключение пожарной сигнализации…',
+  'Переписываем вызывной на завтра…',
+  'Просим переставить машину из кадра…',
+  'Выясняем, до скольки оплачена локация…',
+  'Обсуждаем кадр, которого нет в раскадровке…',
+  'Выясняем, какой рукой актёр держал кружку…',
+  'Объясняем, почему нельзя снять обе стороны одновременно…',
+  'Прячем офисные провода за мебелью…',
+  'Отклеиваем этикетки с бутылок…',
+  'Ищем удлинитель для отпаривателя…',
+  'Ждём, пока все вернутся с перекура…',
+  'Выясняем, в каком кейсе переходники…',
+  'Допиваем утренний кофе после обеда…',
+  'Слушаем историю гафера с прошлой смены…'
+];
+function viewLoadPhrase() {
+  const count=VIEW_LOAD_PHRASES.length;
+  VIEW_LOAD.phraseIndex=VIEW_LOAD.phraseIndex<0?Math.floor(Math.random()*count):(VIEW_LOAD.phraseIndex+1+Math.floor(Math.random()*(count-1)))%count;
+  const sub=$('viewLoading')?.querySelector('.view-load-sub');
+  if(sub)sub.textContent=VIEW_LOAD_PHRASES[VIEW_LOAD.phraseIndex];
+}
 let shadowRefineTimer=0;
 function resetShadowRefinement(){clearTimeout(shadowRefineTimer);shadowRefineTimer=0;SHADOW_PAIRS.value=2;V3.shadowPreviewPairs=2;}
 function scheduleShadowRefinement(){
@@ -12396,8 +12619,10 @@ function scheduleShadowRefinement(){
 function viewLoadStart(view) {
   const el = $('viewLoading'); if (!el) return;
   clearTimeout(VIEW_LOAD.hideT); VIEW_LOAD.active = true; VIEW_LOAD.preview = false; VIEW_LOAD.view = view; VIEW_LOAD.gen++; VIEW_LOAD.progress = 0;
+  clearInterval(VIEW_LOAD.phraseT);
+  viewLoadPhrase();
+  VIEW_LOAD.phraseT=setInterval(viewLoadPhrase,2000);
   el.hidden = false; el.dataset.state = 'loading'; delete el.dataset.preview; el.setAttribute('aria-busy', 'true'); document.body.classList.add('view-loading');
-  const label = el.querySelector('.view-load-title'); if (label) label.textContent = view === 'cams' ? 'Подготавливаем вид с камеры' : 'Подготавливаем 3D-вид';
   viewLoadProgress(5);
 }
 function viewLoadProgress(value) {
@@ -12408,13 +12633,6 @@ function viewLoadProgress(value) {
      прогресс компиляции. Показываем непрерывную активность до готового кадра. */
   const done = VIEW_LOAD.progress === 100;
   el.dataset.state = done ? 'complete' : 'loading';
-  const sub = el.querySelector('.view-load-sub');
-  const stage = done ? 'Готово' : VIEW_LOAD.preview ? (VIEW_LOAD.view === 'cams' ? 'Уточняем свет, материалы и ГРИП' : 'Уточняем свет и материалы') : VIEW_LOAD.progress >= 62 ? 'Подготавливаем освещение и материалы' : VIEW_LOAD.progress >= 32 ? 'Собираем сцену' : 'Загружаем модели и текстуры';
-  if (sub && sub.textContent !== stage) sub.textContent = stage;
-  const pct = el.querySelector('.view-load-pct');
-  const hint = done ? 'Открываем вид…' : VIEW_LOAD.preview ? '' : 'При первом открытии это может занять несколько секунд';
-  if(pct)pct.hidden=!hint;
-  if (pct && pct.textContent !== hint) pct.textContent = hint;
 }
 function viewLoadPreview(view) {
   if (!VIEW_LOAD.active || VIEW_LOAD.view !== view || VIEW_LOAD.progress === 100) viewLoadStart(view);
@@ -12426,6 +12644,7 @@ function viewLoadPreview(view) {
 function viewLoadFinish(view) {
   if (!VIEW_LOAD.active || VIEW_LOAD.progress === 100 || view && VIEW_LOAD.view !== view) return;
   viewLoadProgress(100);
+  clearInterval(VIEW_LOAD.phraseT); VIEW_LOAD.phraseT=0;
   const gen = VIEW_LOAD.gen;
   clearTimeout(VIEW_LOAD.hideT); VIEW_LOAD.hideT = setTimeout(() => {
     if (gen !== VIEW_LOAD.gen) return;
@@ -12435,12 +12654,13 @@ function viewLoadFinish(view) {
 }
 function viewLoadCancel() {
   VIEW_LOAD.gen++; VIEW_LOAD.active = false; VIEW_LOAD.preview = false; clearTimeout(VIEW_LOAD.hideT);
+  clearInterval(VIEW_LOAD.phraseT); VIEW_LOAD.phraseT=0;
   const el = $('viewLoading'); if (el) { el.hidden = true; el.setAttribute('aria-busy', 'false'); }
   document.body.classList.remove('view-loading');
 }
 // ---------- 3D view ----------
 const V3 = { r: null, az: 0.9, el: 0.62, dist: 10, tgt: null, dirty: true, raf: 0, lit: true, drag: null, fullFrame: false, fastStart: false, fastHoldUntil: 0, motionUntil: 0, needsClear: true, shadowPreviewPairs: 2 };
-const V3_MOTION_IDLE = 50, V3_NEAR_SCALE = 0.8, V3_MOTION_PIXELS=650000;
+const V3_MOTION_IDLE = 100, V3_NEAR_SCALE = 0.8, V3_MOTION_PIXELS=320000;
 const V3_ACCUM_FRAMES=8;
 // While navigating, shade each pixel once and smooth edges in a short pass.
 // A stationary/exported frame retains the original hardware antialiasing.
@@ -12682,11 +12902,11 @@ function v3GpuPoll(r,active){
   if(!gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE))return;
   if(!gl.getParameter(ext.GPU_DISJOINT_EXT)){
     const ms=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6;
-    if(ms>28){V3.gpuSlow=(V3.gpuSlow||0)+1;V3.gpuFast=0;}
-    else if(ms<18){V3.gpuFast=(V3.gpuFast||0)+1;V3.gpuSlow=0;}
+    if(ms>16){V3.gpuSlow=(V3.gpuSlow||0)+1;V3.gpuFast=0;}
+    else if(ms<10){V3.gpuFast=(V3.gpuFast||0)+1;V3.gpuSlow=0;}
     else V3.gpuSlow=V3.gpuFast=0;
-    if(V3.gpuSlow>=2||ms>42){V3.gpuScale=Math.max(.55,(V3.gpuScale||1)-.12);V3.gpuSlow=0;}
-    else if(V3.gpuFast>=3){V3.gpuScale=Math.min(1,(V3.gpuScale||1)+.08);V3.gpuFast=0;}
+    if(V3.gpuSlow>=2||ms>30){V3.gpuScale=Math.max(.55,(V3.gpuScale||1)-.12);V3.gpuSlow=0;}
+    else if(V3.gpuFast>=6){V3.gpuScale=Math.min(1,(V3.gpuScale||1)+.08);V3.gpuFast=0;}
   }
   gl.deleteQuery(q);V3.gpuQuery=null;
 }
@@ -12791,7 +13011,7 @@ function start3d() {
     if (S.view !== '3d') return;
     const now = performance.now();
     v3MoveKeys(now);
-    if (now >= V3.motionUntil) v3CameraSettled();
+    if (now >= V3.motionUntil&&!V3.drag&&!v3Keys.size) v3CameraSettled();
     if (!V3.exporting && V3.dirty && !V3_ACCUM.task && now >= V3.fastHoldUntil) {
       try { draw3(); } catch (e) { console.error(e); }
     }
@@ -12867,6 +13087,7 @@ function ensureV3() {
 let lastAct = 0;   // время последнего движения мыши/нажатия — фоновая подготовка 3D не должна мешать работе на схеме
 ['pointermove', 'pointerdown', 'keydown', 'wheel'].forEach(ev => window.addEventListener(ev, () => { lastAct = performance.now(); }, { passive: true, capture: true }));
 function prewarm3d() {
+  if(S.view==='plan')return;
   if (S.view === '3d' || S.view === 'cams') return;
   // до загрузки моделей не собираем сцену с временными упрощёнными героями и не блокируем схему
   if (sceneAssetsPending()) { schedPrewarm(500); return; }
@@ -12888,7 +13109,7 @@ function prewarm3d() {
   } catch (e) { console.error(e); }
 }
 function schedPrewarm(delay) {
-  clearTimeout(V3.pw); if (S.view === '3d') return;
+  clearTimeout(V3.pw); if (S.view === '3d'||S.view==='plan') return;
   // После загрузки моделей и компиляции полный кадр делаем без прежних пауз по 1,5 с.
   // Во время активной работы на схеме prewarm3d всё равно откладывает себя отдельно.
   V3.pw = setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(prewarm3d, { timeout: 3000 }) : prewarm3d()), delay == null ? 350 : delay);
@@ -12927,7 +13148,7 @@ function draw3(quiet) {
     if (!T3.scene || (T3.key !== key && (T3.structKey !== K.struct || T3.lit !== V3.lit || T3.buildQ !== T3.quality || !objs().some(o => o.type === 'wall')))) { viewLoadStart('3d'); V3.dirty = true; return false; }
   }
   V3.dirty = false; const wrap = (S.view === '3d' ? $('v3wrap') : $('stagewrap')).getBoundingClientRect(); const W = Math.max(50, Math.floor(wrap.width)), H = Math.max(50, Math.floor(wrap.height));
-  const near = v3Near(W / H), moving = !quiet && V3.motionUntil > performance.now();
+  const near = v3Near(W / H), moving = !quiet && (V3.motionUntil > performance.now()||!!V3.drag||v3Keys.size>0);
   const dpr = window.devicePixelRatio || 1;
   const interactive=moving&&near&&V3.lit;
   const r = V3.r;
@@ -12958,7 +13179,7 @@ function draw3(quiet) {
   r.toneMappingExposure = displayExposure(exposure ? exposureValue(exposure) : viewExposure(r, sc, V3.lit), V3.lit);
   shadowSync(r);
   WOCC_MOTION.value=interactive?1:0;
-  ORBIT_DRAFT.value=moving&&V3.lit?1:0;
+  ORBIT_DRAFT.value=moving&&V3.lit?(near?2:1):0;
   const accumulate=v3AccumBefore(r,exposure,moving,quiet);
   if(accumulate===3)return true;
   const timing=v3GpuBegin(r,interactive&&!r.shadowMap.needsUpdate);
@@ -13064,7 +13285,7 @@ function drawPreview() {
   if (!cv._rev) { cv._rev = 1; setTimeout(() => revealSel(), 30); }   // панель снизу выросла на высоту превью — объект не должен оказаться под ней
 }
 // подписи объектов: текст (можно в несколько строк) и флажок «показывать»
-const LBL_DEF = { camera: true, light: true, hero: true };
+const LBL_DEF = { camera: true };
 const NO_LBL = ['wall', 'window', 'door'];   // у стен, окон и дверей подпись на схеме не показывается
 const lblShown = (o) => NO_LBL.includes(o.type) ? false : o.showLbl != null ? o.showLbl : !!LBL_DEF[o.type];
 const camName = (c) => capOf(c).split('\n').map(s => s.trim()).filter(Boolean).join(' · ') || ('Камера ' + (c.letter || ''));   // название камеры = её подпись
@@ -13109,20 +13330,23 @@ function sunElevSvg(a){
   return `<svg class="tiltv" viewBox="0 0 120 68" aria-hidden="true"><path d="M4 58H116" stroke="var(--line3)" stroke-width="1.5"/><path d="M74 58A45 45 0 0 0 29 13" fill="none" stroke="var(--line3)" stroke-dasharray="3 3"/><path d="M${x.toFixed(1)} ${y.toFixed(1)}L29 58" stroke="var(--light)" stroke-dasharray="4 3" stroke-width="1.5"/><path d="M${(29+15*Math.cos(r)).toFixed(1)} ${(58-15*Math.sin(r)).toFixed(1)}A15 15 0 0 1 44 58" fill="none" stroke="var(--light)"/><g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" stroke="var(--light)" stroke-width="1.5"><circle r="5" fill="var(--light)" fill-opacity=".3"/>${Array.from({length:8},(_,i)=>`<path d="M0 -8V-11" transform="rotate(${i*45})"/>`).join('')}</g></svg>`;
 }
 function angleDiagramBlock(id,label,min,max,step,val,svg){return `<div class="cblock"><div class="tilt-row"><span id="${id}V">${svg(val)}</span><div style="flex:1;min-width:0">${slider(id,label,min,max,step,val,'°','linear-gradient(90deg,var(--line2),var(--line2))')}</div></div></div>`;}
-function flagTiltSvg(a){
+function flagTiltSvg(a,reflector=false){
+  if(reflector)return `<svg class="tiltv" viewBox="0 0 120 68" aria-label="Рабочая сторона отражателя показана стрелкой"><path d="M4 34H116M46 55V66" stroke="var(--line3)" stroke-dasharray="3 3"/><g transform="translate(46 34) rotate(${a})"><rect x="-3" y="-20" width="6" height="40" rx="1.5" fill="var(--propfill)" stroke="var(--fg)"/><path d="M3 -18V18M8 0H27M22 -4L27 0L22 4" stroke="var(--light)" stroke-width="2" fill="none"/></g></svg>`;
+
   return `<svg class="tiltv" viewBox="0 0 120 68" aria-hidden="true"><path d="M28 8V62M6 48H116" stroke="var(--line3)" stroke-dasharray="3 3"/><path d="M28 48V66" stroke="var(--muted)" stroke-width="2"/><g transform="translate(28 48) rotate(${a})"><path d="M0 2V-12M0 -4L-5 -12" stroke="var(--fg)" stroke-width="2"/><rect x="-4" y="-41" width="8" height="29" rx="1.5" fill="var(--prop)" stroke="var(--fg)"/></g><circle cx="28" cy="48" r="4" fill="var(--fg)"/></svg>`;
 }
-function flagTiltBlock(o){return `<div class="cblock"><div class="tilt-row"><span id="flagTiltV">${flagTiltSvg(flagTilt(o))}</span><div style="flex:1;min-width:0">${slider('inFlagTilt','Наклон',0,90,1,flagTilt(o),'°','linear-gradient(90deg,var(--line2),var(--line2))')}</div></div></div>`;}
+function flagTiltBlock(o){return `<div class="cblock"><div class="tilt-row"><span id="flagTiltV">${flagTiltSvg(flagTilt(o),isReflector(o))}</span><div style="flex:1;min-width:0">${slider('inFlagTilt','Наклон',isReflector(o)?-90:0,90,1,flagTilt(o),'°','linear-gradient(90deg,var(--line2),var(--line2))')}</div></div></div>`;}
 function colorBlock(o) {
   const hsi = o.mode === 'hsi';
-  let h = `<div class="cblock"><h3 class="ins-section">Свет</h3><div class="cb-top"><span class="seg" role="group" aria-label="Режим цвета"><button data-act="lmode" data-v="cct" aria-pressed="${!hsi}">CCT</button><button data-act="lmode" data-v="hsi" aria-pressed="${hsi}">HSI</button></span><span class="cswatch" id="cSw" style="background:${lightSwatch(o)}"></span></div>`;
+  let h = '<div class="cblock"><h3 class="ins-section">Свет</h3>';
+  h += slider('inPw', 'Яркость', 0, 100, 1, Math.round(lightPower(o) * 100), ' %', 'linear-gradient(90deg,#333,#fff)');
+  h += `<div class="cb-top"><span class="seg" role="group" aria-label="Режим цвета"><button data-act="lmode" data-v="cct" aria-pressed="${!hsi}">CCT</button><button data-act="lmode" data-v="hsi" aria-pressed="${hsi}">HSI</button></span><span class="cswatch" id="cSw" style="background:${lightSwatch(o)}"></span></div>`;
   if (!hsi) {
     h += slider('inK', 'Температура', 2700, 7000, 100, Math.max(2700, Math.min(7000, lightKelvin(o))), ' K', 'linear-gradient(90deg,#ffb264 0%,#ffc48c 11.6%,#ffe3cb 37.2%,#ffffff 67.4%,#e6f4ff 88.4%,#d6e4ff 100%)');
   } else {
     h += slider('inHue', 'Тон', 0, 360, 1, Math.round(o.hue || 0), '°', 'linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)');
     h += slider('inSat', 'Насыщенность', 0, 100, 1, o.sat != null ? o.sat : 100, ' %', `linear-gradient(90deg,#fff,hsl(${Math.round(o.hue || 0)} 100% 50%))`);
   }
-  h += slider('inPw', 'Яркость', 0, 100, 1, Math.round(lightPower(o) * 100), ' %', 'linear-gradient(90deg,#333,#fff)');
   return h + '</div>';
 }
 // цвет образца в панели: тот же цвет, что светит прибор (в sRGB для экрана)
@@ -13186,17 +13410,17 @@ function renderInspector() {
     h += `<span class="row" role="group" aria-label="Цвет">${HERO_COLORS.map((c, i) => `<button class="swatch" data-act="color" data-v="${i}" aria-label="Цвет ${i + 1}" aria-pressed="${!o.hcol && (o.color || 0) === i}" style="background:var(--${c})"></button>`).join('')}${customSwatch('inHCol', hero3d(o), !!o.hcol)}</span>`;
     h += `<span class="seg" role="group" aria-label="Поза"><button data-act="pose" data-v="stand" aria-pressed="${o.pose !== 'sit'}">Стоит</button><button data-act="pose" data-v="sit" aria-pressed="${o.pose === 'sit'}">Сидит</button></span>`;
   } else if (o.type === 'light') {
-    h += `<div class="ins-head"><span class="kind">${typeName(o)}</span><button type="button" class="light-toggle" data-act="lightToggle" aria-label="Включить или выключить прибор" title="${lightEnabled(o)?'Выключить':'Включить'}" aria-pressed="${lightEnabled(o)}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9M7 5.8a8 8 0 1 0 10 0"/></svg></button></div>` + capBlock(o);
+    h += `<div class="ins-head"><span class="kind">${typeName(o)}</span><button type="button" class="light-toggle" data-act="lightToggle" aria-label="Включить или выключить прибор" title="${lightEnabled(o)?'Выключить':'Включить'}" aria-pressed="${lightEnabled(o)}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9M7 5.8a8 8 0 1 0 10 0"/></svg></button></div>`;
     if (!NO_COLOR.includes(o.kind)) h += colorBlock(o);
     if (!LIGHTS[o.kind]?.prac) h += '<h3 class="ins-section">Положение</h3>';
+    if (tiltable(o)) h += tiltBlock(o);
+    if(o.kind==='astera')h += field('Высота', `<input type="number" id="inAH" step="0.1" min="${lightMount(o)==='stand'?0:.5}" max="8" value="${asteraBaseH(o)}"> м`);
+    if (!PRAC_FIXED.includes(o.kind) && o.kind !== 'astera' && o.kind !== 'sun') h += field('Высота', `<input type="number" id="inH" step="0.1" min="${o.kind==='practical'?.15:0}" max="${o.kind==='practical'?practicalMaxHeight(o):8}" value="${o.kind==='practical'?Math.min(o.h??1.6,practicalMaxHeight(o)):o.h}"> м`);
     if(lightMountable(o)) {
       const mount=lightMount(o);
       h += `<span class="seg" role="group" aria-label="Крепление">${LIGHT_MOUNTS.map(([v,n])=>`<button data-act="mount" data-v="${v}" aria-pressed="${mount===v}">${n}</button>`).join('')}</span>`;
       if(mount!=='hang')h += `<label class="chk solo"><input type="checkbox" id="inStand" ${o.stand!==false?'checked':''}> Показать стойку</label>`;
     }
-    if(o.kind==='astera')h += field('Высота', `<input type="number" id="inAH" step="0.1" min="${lightMount(o)==='stand'?0:.5}" max="8" value="${asteraBaseH(o)}"> м`);
-    if (!PRAC_FIXED.includes(o.kind) && o.kind !== 'astera' && o.kind !== 'sun') h += field('Высота', `<input type="number" id="inH" step="0.1" min="${o.kind==='practical'?.15:0}" max="${o.kind==='practical'?practicalMaxHeight(o):8}" value="${o.kind==='practical'?Math.min(o.h??1.6,practicalMaxHeight(o)):o.h}"> м`);
-    if (tiltable(o)) h += tiltBlock(o);
     if (o.kind === 'astera') { h += field('Длина', `<input type="number" id="inALen" step="0.1" min="0.3" max="2.5" value="${asteraLen(o)}"> м`); h += `<span class="seg" role="group" aria-label="Положение"><button data-act="horiz" data-v="v" aria-pressed="${!o.horiz}">Вертикально</button><button data-act="horiz" data-v="h" aria-pressed="${!!o.horiz}">Горизонтально</button></span>`; }
     if (o.kind === 'p_neon') {
       h += `<label class="neon-field"><span>Надпись</span><textarea id="inNeonText" class="note-ta" rows="2" aria-label="Текст неоновой вывески" placeholder="До двух строк">${esc(o.neonText == null ? '' : o.neonText)}</textarea><small>Не больше двух строк</small></label>`;
@@ -13212,7 +13436,7 @@ function renderInspector() {
     if (o.kind === 'sun') h += angleDiagramBlock('inElev','Высота солнца',5,85,5,sunElev(o),sunElevSvg);
     if (!SHADOW_KINDS_OFF.includes(o.kind)) { const hq = T3.quality === 'high', picks = shadowPicks(hq ? 7 : 3, hq);
       if (!picks.has(o.id)) h += `<span class="hint" style="font-family:var(--font-ui)">В 3D без тени: тени получают приборы, сильнее всего освещающие героев (не больше ${hq ? 7 : 3})</span>`; }
-    if (o.kind === 'spot' || GRID_KINDS.includes(o.kind)) h += '<h3 class="ins-section">Дополнительно</h3>';
+    h += '<h3 class="ins-section">Дополнительно</h3>' + capBlock(o);
     if (o.kind === 'spot') {
       h += `<span class="seg" role="group" aria-label="Угол луча"><button data-act="beam" data-v="19" aria-pressed="${o.beam !== 36}">19°</button><button data-act="beam" data-v="36" aria-pressed="${o.beam === 36}">36°</button></span>`;
       h += goboBlock(o);
@@ -13485,7 +13709,7 @@ $('inspector').addEventListener('input', (e) => {
     case 'inWallH': if (ok) { const v = Math.max(WALL_H_MIN, Math.min(10, num)); if (Math.abs(v - 3) < 0.001) delete S.project.wh; else S.project.wh = v; WALL_H = v; objs().filter(isStage).forEach(p=>normalizePropSizes(p)); } break;
     case 'inTvH': if (ok) o.tvh = Math.max(0.3, Math.min(1.8, num)); break;
     case 'inFlagBottom': if(ok) o.flagBottom=flagBottom({flagBottom:num});break;
-    case 'inFlagTilt': case 'inFlagTiltN': if(ok){o.flagTilt=flagTilt({flagTilt:num});const pair=$(t.dataset.pair);if(pair&&document.activeElement!==pair)pair.value=o.flagTilt;const view=$('flagTiltV');if(view)view.innerHTML=flagTiltSvg(o.flagTilt);}break;
+    case 'inFlagTilt': case 'inFlagTiltN': if(ok){o.flagTilt=flagTilt({...o,flagTilt:num});const pair=$(t.dataset.pair);if(pair&&document.activeElement!==pair)pair.value=o.flagTilt;const view=$('flagTiltV');if(view)view.innerHTML=flagTiltSvg(o.flagTilt,isReflector(o));}break;
     case 'inPictureMountH': if (ok) o.pictureMountH=propSize5(Math.max(0,Math.min(8,num)));break;
     case 'inGoboAngle': case 'inGoboAngleN': case 'inGoboBlur': case 'inGoboBlurN': {
       if (!ok) break;
@@ -13659,9 +13883,10 @@ $('menus').addEventListener('click', (e) => {
 function addObject(type, v) {
   if(type==='light'&&v==='reflector')type='prop';
   if (type === 'pip') {   // окно «Вид с камеры» поверх схемы
-    S.pop = null; if (!cams().length) { toast('Сначала добавьте камеру'); renderMenus(); return; }
+    S.pop = null; if (!S.project.pip&&!cams().length) { toast('Сначала добавьте камеру'); renderMenus(); return; }
     const opening = !S.project.pip;
     if (opening) S.project.pip = { cam: cams()[0].id };
+    else delete S.project.pip;
     if (S.view !== 'plan') setView('plan');
     renderAll(true);
     if (opening) focusPipArea();
@@ -13857,6 +14082,23 @@ $('fileIn').addEventListener('change', (e) => { const f = e.target.files && e.ta
 
 // ---------- plan interaction ----------
 let drag = null;
+plan.addEventListener('pointerdown',e=>{
+  if(e.button!==1||S.view!=='plan')return;
+  e.preventDefault();e.stopImmediatePropagation();plan.setPointerCapture(e.pointerId);
+  drag={mode:'pan',middle:true,pointerId:e.pointerId,sx:e.clientX,sy:e.clientY,ox:S.vp.ox,oy:S.vp.oy,moved:false};
+},true);
+plan.addEventListener('pointermove',e=>{
+  if(!drag?.middle||drag.pointerId!==e.pointerId)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
+  drag.moved=drag.moved||Math.abs(dx)+Math.abs(dy)>3;
+  S.vp.ox=drag.ox+dx;S.vp.oy=drag.oy+dy;plan.classList.add('panning');renderPlanSoon();
+},true);
+for(const event of ['pointerup','pointercancel'])plan.addEventListener(event,e=>{
+  if(!drag?.middle||drag.pointerId!==e.pointerId)return;
+  e.preventDefault();e.stopImmediatePropagation();endDrag();
+},true);
+plan.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault();});
 plan.addEventListener('dragstart',e=>e.preventDefault());
 plan.addEventListener('selectstart',e=>e.preventDefault());
 const PLAN_PAN_KEYS=new Set(['KeyW','KeyA','KeyS','KeyD']),planPanKeys=new Set();
@@ -14173,7 +14415,7 @@ plan.addEventListener('pointermove', (e) => {
 });
 function endDrag() {
   if (!drag) return; plan.classList.remove('panning');
-  if (drag.mode === 'pan') { if (!drag.moved) { setSel(drag.pick ? [drag.pick] : []); renderAll(true); if (drag.pick) setTimeout(() => revealSel(), 60); }   /* после раскладки панели свойств */ drag = null; return; }
+  if (drag.mode === 'pan') { if (!drag.moved&&!drag.middle) { setSel(drag.pick ? [drag.pick] : []); renderAll(true); if (drag.pick) setTimeout(() => revealSel(), 60); }   /* после раскладки панели свойств */ drag = null; return; }
   if (drag.mode === 'box') { S.box = null; drag = null; renderAll(true); return; }
   if (drag.mode === 'draw') { if (drag.st.pts.length < 2) S.project.objects = objs().filter(o => o !== drag.st); else { pushHistory(drag.ck); S.future = []; save(); } drag = null; renderAll(true); return; }
   if (drag.mode === 'lbl' && !drag.moved) S.sel = drag.id;
@@ -14850,7 +15092,7 @@ function bindPip(el) {
 }
 function renderAll(full) {
   syncExposureControl();
-  loadNeededModels();
+  if(S.view!=='plan'||S.project.pip||byId(S.sel)?.type==='camera')loadNeededModels();
   S.rev = (S.rev || 0) + 1; WALL_H = Math.max(WALL_H_MIN, S.project.wh || 3);
   { const ve = $('v3Empty'); if (ve) ve.hidden = objs().length > 0; }
   { const pn = $('pname'); if (pn && document.activeElement !== pn) pn.value = S.project.name || 'Без названия'; if (typeof fitName === 'function') fitName(); }   // название проекта в шапке
@@ -14869,7 +15111,7 @@ function renderAll(full) {
 let rzT = 0;
 new ResizeObserver(() => { cancelAnimationFrame(rzT); rzT = requestAnimationFrame(() => { if (!S.fitted && S.view === 'plan' && !S.wallDraw) fit();   /* не подгоняем вид, пока строим стены */ S.view === 'plan' ? renderPlan() : S.view === '3d' ? (V3.dirty = true) : renderCams(); }); }).observe(document.querySelector('.body'));
 applyTheme();
-try { loadNeededModels(); } catch (e) { }
+try { if(S.view!=='plan'||S.project.pip||byId(S.sel)?.type==='camera')loadNeededModels(); } catch (e) { }
 requestAnimationFrame(() => { fit(); renderAll(true); });
 })();
 if (window.Capacitor && window.Capacitor.getPlatform) document.body.classList.add('native-' + window.Capacitor.getPlatform());
