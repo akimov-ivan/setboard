@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Setboard</title>
 <script>/* тема до первой отрисовки: по умолчанию светлая; явный выбор пользователя сохраняется (без вспышки) */try{document.documentElement.setAttribute('data-theme',localStorage.getItem('setboard-theme')==='dark'?'dark':'light')}catch(e){document.documentElement.setAttribute('data-theme','light')}</script>
 <meta name="description" content="Setboard — схема площадки для оператора-постановщика: камеры, свет, герои, реквизит, 3D-превиз и кадр с любой камеры.">
@@ -1195,6 +1195,9 @@ body[data-view="cams"] .ctrlcard {display:flex !important;}
   --steel-inspector:var(--steel-panel);
 }
 body { background:var(--steel-shell); }
+/* Reserve pinch gestures for the plan/3D controls, even when JS is busy.
+   Panel scrolling stays native; touch-action:none on canvases stays in force. */
+html,body { touch-action:pan-x pan-y; overscroll-behavior:none; }
 body[data-view="plan"] { background:var(--canvas); }
 #planView .stagewrap { inset:0; border:0; border-radius:0; background:var(--canvas); box-shadow:none; }
 .top { height:74px; gap:12px; padding:12px 22px; background:var(--steel-shell); border-bottom:1px solid var(--hair); }
@@ -1406,6 +1409,13 @@ body[data-view="cams"] .ctrlcard {
 .plist .pinfo b { overflow-wrap:anywhere; }
 .project-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-left:auto; }
 .mobile-view-tools { display:none; }
+/* Text and activity animate on the compositor, independently of scene JS. */
+.view-load-sub { --phrase-height:34px; position:relative; height:var(--phrase-height); overflow:hidden; }
+.view-load-phrase-reel { display:block; will-change:transform; animation:view-load-phrases var(--phrase-duration) steps(var(--phrase-count),end) infinite; }
+.view-load-phrase { display:flex; align-items:center; justify-content:center; height:var(--phrase-height); box-sizing:border-box; line-height:1.4; padding:0 1px; }
+.view-load-phrase-a11y { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.view-load-fill { will-change:transform; }
+@keyframes view-load-phrases { to { transform:translateY(calc(-1 * var(--phrase-count) * var(--phrase-height))); } }
 @media(max-width:700px) {
   #menus .menu .sub-head,#menus .menu .mlabel { background:transparent; }
   #menus .menu .sub-head { position:static; }
@@ -1418,6 +1428,7 @@ body[data-view="cams"] .ctrlcard {
   .mobile-view-tools #mobileExp { order:2; }
   .mobile-view-tools .rtool { font-size:14px; }
   body[data-view="cams"] #mobileHome { display:none; }
+  body[data-view="cams"] #mobileLight { display:none; }
   body:is([data-view="3d"],[data-view="cams"]) .ctrlcard { display:none!important; }
   body:is([data-view="3d"],[data-view="cams"]).mobile-exp-open .ctrlcard {
     display:flex!important; position:fixed; right:12px; bottom:calc(80px + env(safe-area-inset-bottom,0px));
@@ -1425,11 +1436,46 @@ body[data-view="cams"] .ctrlcard {
   }
   body.mobile-exp-open .ctrlcard :is(#v3Lit,#v3Home) { display:none!important; }
   body.mobile-exp-open .exposure-control { padding-bottom:0; }
+  body.mobile-exp-open .exposure-label { display:none; }
+  body.mobile-exp-open .exposure-stepper { width:100%; justify-content:space-between; }
   #mobileExp[aria-expanded="true"],#mobileLight[aria-pressed="true"] { background:var(--steel-lens); color:var(--steel-lens-fg); box-shadow:inset 0 1px 1px var(--steel-rim); }
 }
 @media(max-width:700px) {
   body[data-view="cams"] #camView { bottom:calc(76px + env(safe-area-inset-bottom,0px)); }
 }
+
+/* Typography: 12 / 14 / 16, regular controls and medium headings.
+   Active states use the surface/color rather than changing text weight. */
+:root {
+  --type-small:12px; --type-body:14px; --type-title:16px;
+  --type-regular:400; --type-medium:500; --font-data:var(--font-ui);
+}
+body { font:var(--type-regular) var(--type-body)/1.4 var(--font-ui); font-synthesis:none; }
+button,input,textarea,select,output { font-family:var(--font-ui); font-style:normal; letter-spacing:0; }
+.inspector :is(.ins-x,.light-toggle,.stp,.sheet-grip) { font-size:var(--type-body); font-weight:var(--type-regular); }
+.brand,.brand .bname { font-size:var(--type-title); font-weight:var(--type-medium); letter-spacing:0; }
+.top .pname,.top .tab,.top .tab[aria-selected="true"],.top .mbtn,.top #exportBtn,
+.btn,.menu .mi,.pill,.lchip,.chipb,.prow .btn,.dlg p,.dlg textarea,
+.inspector :is(.fld,.fld input,.fld select,.sld-h,.sld-v,.sld-v input,.sld-v output,.chk,.seg button,.del,.note-ta,.capb textarea,.ins-summary span),
+body:is([data-view="3d"],[data-view="cams"]) .ctrlcard :is(.exposure-control,.exposure-label,.exposure-control output,.d3-only) {
+  font-family:var(--font-ui); font-size:var(--type-body); font-weight:var(--type-regular); line-height:1.4; letter-spacing:0;
+}
+.top .pname { line-height:normal; }
+.inspector :is(.ins-head .kind,.ins-name,.ins-summary strong),.dlg h2,
+.cam-shelf-heading strong,#menus .menu :is(.sub-head,.sub-head strong,.mlabel),.planempty-setup h2 {
+  font-family:var(--font-ui); font-size:var(--type-title); font-weight:var(--type-medium); line-height:1.4; letter-spacing:0; text-transform:none;
+}
+.inspector :is(.ins-section,.gobo-head),.pinfo b,.camview .camcard .t,.cam-meta strong,.view-load-title {
+  font-family:var(--font-ui); font-size:var(--type-body); font-weight:var(--type-medium); line-height:1.4; letter-spacing:0; text-transform:none;
+}
+.saved,.cellhint,.hint,.pinfo small,.cam-meta span,.camview .camcard small,
+.cam-shelf-heading>span,.camera-sensor-info,.exposure-unit,.view-load-sub,
+.inspector :is(.hint,.gobo-meta,.gobo-drop small,.neon-field small,.capb .lab,.gobo-file>span),
+#menus .tile,.tools .rtool[data-tool-label]::after,.keys kbd,#exportBtn::after {
+  font-family:var(--font-ui); font-size:var(--type-small); font-weight:var(--type-regular); line-height:1.4; letter-spacing:0;
+}
+.catalog-group { font-size:var(--type-small); font-weight:var(--type-medium); line-height:1.4; letter-spacing:0; }
+.inspector .sld-v,.inspector output,.exposure-readout { font-variant-numeric:tabular-nums; }
 </style>
 </head>
 <body>
@@ -5880,7 +5926,7 @@ function lightSize(kind, o) {
   if (kind === 'astera' && o) { const v = !o.horiz, ic = lightIcon(o), bb = iconBox(ic); return (v ? 0.38 : asteraLen(o)) * 0.85 * 24 / Math.max(bb.w, bb.h, 1); }
   if (kind === 'panel' && o) { const bb = iconBox(LIGHTS.panel.icon); return panelW(o) * 0.85 * 24 / Math.max(bb.w, bb.h, 1); }
   if (kind !== 'softbox' && _lsz[kind]) return _lsz[kind];
-  const L = LIGHTS[kind] || LIGHTS.fresnel; const bb = iconBox(L.icon), real = kind === 'softbox' ? softboxSize(o) / 100 : (LIGHT_REAL[kind] || 0.5);
+  const L = LIGHTS[kind] || LIGHTS.fresnel; const bb = iconBox(L.icon), real = kind === 'softbox' ? softboxSize(o) / 100 : kind === 'pot' ? LIGHT_REAL.fresnel : (LIGHT_REAL[kind] || 0.5);
   const size = real * 0.85 * 24 / Math.max(bb.w, bb.h, 1);
   return kind === 'softbox' ? size : (_lsz[kind] = size);
 }
@@ -9637,6 +9683,35 @@ function skinnedMinY(root) {
     for (let i = 0; i < P.count; i += step) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < mn) mn = v.y; } });
   return mn;
 }
+function seatedFootMinY(root, foot) {
+  const bones=new Set();foot.traverse(b=>{if(b.isBone)bones.add(b);});
+  root.updateMatrixWorld(true);let min=Infinity;const v=new THREE.Vector3();
+  root.traverse(m=>{
+    if(!m.isSkinnedMesh)return;
+    const {position,skinIndex,skinWeight}=m.geometry.attributes;
+    if(!skinIndex||!skinWeight)return;
+    for(let i=0;i<position.count;i++){
+      let weight=0;for(let j=0;j<4;j++)if(bones.has(m.skeleton.bones[skinIndex.getComponent(i,j)]))weight+=skinWeight.getComponent(i,j);
+      if(weight<.5)continue;
+      m.getVertexPosition(i,v).applyMatrix4(m.matrixWorld);min=Math.min(min,v.y);
+    }
+  });return min;
+}
+function groundSeatedFeet(root, legs) {
+  for(const leg of legs){
+    const low=seatedFootMinY(root,leg.ft);if(!Number.isFinite(low)||Math.abs(low-.002)<.0001)continue;
+    const hip=leg.up.getWorldPosition(new THREE.Vector3()),knee=leg.lo.getWorldPosition(new THREE.Vector3()),ankle=leg.ft.getWorldPosition(new THREE.Vector3());
+    const thigh=hip.distanceTo(knee),shin=knee.distanceTo(ankle),target=ankle.clone();target.y+=.002-low;
+    const rotation=leg.ft.getWorldQuaternion(new THREE.Quaternion()),axis=target.clone().sub(hip),distance=axis.length();
+    if(distance<1e-6||distance>thigh+shin-.00001)continue;
+    axis.normalize();const along=(thigh*thigh-shin*shin+distance*distance)/(2*distance);
+    const pole=knee.clone().sub(hip);pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+    const newKnee=hip.clone().addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(0,thigh*thigh-along*along)));
+    aimBone(leg.up,leg.lo,newKnee);aimBone(leg.lo,leg.ft,target);setBoneWorldRotation(leg.ft,rotation);
+    root.updateMatrixWorld(true);
+  }
+  return legs.map(l=>[l.up.quaternion.clone(),l.lo.quaternion.clone(),l.ft.quaternion.clone()]);
+}
 function humanClone(tpl, o) {
   const c = THREE.SkeletonUtils.clone(tpl);
   c.traverse(m => {
@@ -9793,6 +9868,13 @@ function buildHumanModel(g, o) {
     });
     wrap.updateMatrixWorld(true);
     alignFeet(c, H.seatBase ? V(0, 0, -1) : null); const low = wrap.position.y + myc(tk + '|sit|' + HIPJ.toFixed(3), () => skinnedMinY(wrap) - wrap.position.y); if (low < 0.002) wrap.position.y += 0.002 - low;   // подстраховка: ничего не уходит под пол
+    if(ok){
+      // Seat height and template determine the pose; solve once per combination.
+      // Each shoe contacts the supporting surface without moving the pelvis.
+      const rotations=myc(tk+'|groundedFeet|'+HIPJ.toFixed(3),()=>groundSeatedFeet(wrap,legs));
+      legs.forEach((l,i)=>[l.up,l.lo,l.ft].forEach((bone,j)=>bone.quaternion.copy(rotations[i][j])));
+      wrap.updateMatrixWorld(true);
+    }
     if (handSupports) {
       const mesh = c.getObjectByProperty('isSkinnedMesh', true);
       mesh.geometry = myc(tk + '|handNormals|' + HIPJ.toFixed(3), () => sophiaSeatedGeometry(mesh));
@@ -12886,7 +12968,24 @@ function viewLoadPhrase() {
   const count=VIEW_LOAD_PHRASES.length;
   VIEW_LOAD.phraseIndex=VIEW_LOAD.phraseIndex<0?Math.floor(Math.random()*count):(VIEW_LOAD.phraseIndex+1+Math.floor(Math.random()*(count-1)))%count;
   const sub=$('viewLoading')?.querySelector('.view-load-sub');
-  if(sub)sub.textContent=VIEW_LOAD_PHRASES[VIEW_LOAD.phraseIndex];
+  if(sub){const accessible=sub.querySelector('.view-load-phrase-a11y');if(accessible&&VIEW_LOAD.phrases)accessible.textContent=VIEW_LOAD.phrases[Math.floor((performance.now()-VIEW_LOAD.phraseStarted)/2000)%VIEW_LOAD.phrases.length];else sub.textContent=VIEW_LOAD_PHRASES[VIEW_LOAD.phraseIndex];}
+}
+function viewLoadPhraseReel() {
+  const sub=$('viewLoading')?.querySelector('.view-load-sub');if(!sub)return;
+  // Preselect the phrases once. A stepped compositor animation keeps the
+  // visible text changing even while scene construction blocks JS timers.
+  const count=32,phrases=[];let index=VIEW_LOAD.phraseIndex;
+  for(let i=0;i<count;i++){
+    if(i)index=(index+1+Math.floor(Math.random()*(VIEW_LOAD_PHRASES.length-1)))%VIEW_LOAD_PHRASES.length;
+    phrases.push(VIEW_LOAD_PHRASES[index]);
+  }
+  sub.replaceChildren();
+  const accessible=document.createElement('span');accessible.className='view-load-phrase-a11y';accessible.textContent=phrases[0];sub.append(accessible);
+  const reel=document.createElement('span');reel.className='view-load-phrase-reel';reel.setAttribute('aria-hidden','true');
+  reel.style.setProperty('--phrase-count',count);reel.style.setProperty('--phrase-duration',`${count*2}s`);
+  for(const phrase of [...phrases,phrases[0]]){const line=document.createElement('span');line.className='view-load-phrase';line.textContent=phrase;reel.append(line);}
+  sub.append(reel);
+  VIEW_LOAD.phrases=phrases;VIEW_LOAD.phraseStarted=performance.now();
 }
 let shadowRefineTimer=0;
 function resetShadowRefinement(){clearTimeout(shadowRefineTimer);shadowRefineTimer=0;SHADOW_PAIRS.value=2;V3.shadowPreviewPairs=2;}
@@ -12911,6 +13010,7 @@ function viewLoadStart(view) {
   clearTimeout(VIEW_LOAD.hideT); VIEW_LOAD.active = true; VIEW_LOAD.preview = false; VIEW_LOAD.view = view; VIEW_LOAD.gen++; VIEW_LOAD.progress = 0;
   clearInterval(VIEW_LOAD.phraseT);
   viewLoadPhrase();
+  viewLoadPhraseReel();
   VIEW_LOAD.phraseT=setInterval(viewLoadPhrase,2000);
   el.hidden = false; el.dataset.state = 'loading'; delete el.dataset.preview; el.setAttribute('aria-busy', 'true'); document.body.classList.add('view-loading');
   viewLoadProgress(5);
@@ -15061,6 +15161,10 @@ function railOpen(key, btn) {
   .forEach(([btn, key]) => { $(btn).onclick = (e) => railOpen(key, e.currentTarget); });
 /* на телефоне «Меню», «назад» и «вперёд» переезжают в нижнюю панель */
 const mqBar = matchMedia('(max-width: 700px)');
+// Safari's gesture events can otherwise zoom the page across UI overlays.
+for(const name of ['gesturestart','gesturechange','gestureend'])document.addEventListener(name,e=>{
+  if(mqBar.matches)e.preventDefault();
+},{passive:false});
 const navAnchors = new Map();
 function syncNav() {
   const tools = document.querySelector('.tools'), top = document.querySelector('.top');
