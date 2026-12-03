@@ -6,7 +6,7 @@
 <title>Setboard</title>
 <script>/* тема до первой отрисовки: по умолчанию светлая; явный выбор пользователя сохраняется (без вспышки) */try{document.documentElement.setAttribute('data-theme',localStorage.getItem('setboard-theme')==='dark'?'dark':'light')}catch(e){document.documentElement.setAttribute('data-theme','light')}</script>
 <meta name="description" content="Setboard — схема площадки для оператора-постановщика: камеры, свет, герои, реквизит, 3D-превиз и кадр с любой камеры.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23121417'/%3E%3Cpath d='M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4' stroke='%23F2A93B' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='12' r='2.6' fill='%23F2A93B'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2343566E'/%3E%3Cpath d='M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4' stroke='%23F4F6F8' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='12' r='2.6' fill='%23F4F6F8'/%3E%3C/svg%3E">
 <style>
 /* IBM Plex Sans + Mono, subset cyrillic/latin. Встраивается в сборку (build.py). */
 @font-face {
@@ -1163,6 +1163,273 @@ body[data-view="cams"] .ctrlcard {display:flex !important;}
   #menus .menu.room-catalog {width:min(374px,calc(100vw - 16px));grid-template-columns:repeat(4,minmax(0,1fr));}
   #menus .menu.room-catalog .tile {width:auto;min-width:0;padding-inline:2px;}
 }
+/* Prism / Steel Glass — shared visual tokens and controls. The plan itself is flat. */
+:root[data-theme="light"] {
+  --bg:#f4f6f8; --panel:#fafbfc; --surface:#fff; --raised:#f4f6f8; --chip:#edf1f4; --chip-bg:#eef2f5; --active:#e1e7ed;
+  --fg:#25323e; --muted:#596b79; --ink:#fff; --brand:#506580; --accent:#43566d; --accent-ink:#fff; --focus-ring:#506580;
+  --hair:#dbe1e6; --hair2:#c6d0d8; --line:#e1e6eb; --line2:#d4dde4; --line3:#a6b3bf;
+  --canvas:#f3f5f7; --room:#fdfefe; --gridline:#cbd2d94d; --wall:#70808d; --propfill:#e2e7eb; --prop:#596a77; --propline:#8795a0;
+  --cam:#536f81; --light:#b17a43; --light-label:#82613c; --glass:#80a1ae;
+  --steel-shell:#eff2f5; --steel-dock:#fffffff9; --steel-tint:#e7edf3f8; --steel-edge:#fff; --steel-rim:#ffffffef; --steel-shadow:#293d561c;
+  --steel-well:#b7c2ce30; --steel-lens:linear-gradient(165deg,#fff,#edf1f5); --steel-lens-fg:#344d64;
+  --steel-action:linear-gradient(150deg,#6e8299f9,#43566ef8); --steel-action-edge:#7e91a4; --steel-action-fg:#fff;
+  --steel-tile:#fffffff9; --steel-input:#fff; --steel-input-border:#aab8c5; --steel-thumb:#657a8f;
+}
+:root[data-theme="dark"] {
+  --bg:#171b20; --panel:#222831; --surface:#252d36; --raised:#303943; --chip:#2b343e; --chip-bg:#303942; --active:#3e4c59;
+  --fg:#edf1f4; --muted:#a9b5c1; --ink:#141b23; --brand:#a4b7c8; --accent:#c2d0dc; --accent-ink:#17212b; --focus-ring:#b9cddd;
+  --hair:#46525d; --hair2:#526372; --line:#3d4853; --line2:#495967; --line3:#758493;
+  --canvas:#14191e; --room:#1e252c; --gridline:#74849320; --wall:#92a0ad; --propfill:#323d47; --prop:#9aaab6; --propline:#708391;
+  --cam:#a1bbce; --light:#d5a467; --light-label:#e0b986; --glass:#7593a1;
+  --steel-shell:#20262d; --steel-dock:#38434dfc; --steel-tint:#232d37fa; --steel-edge:#65717f; --steel-rim:#c8d6e371; --steel-shadow:#0007;
+  --steel-well:#11182080; --steel-lens:linear-gradient(165deg,#647785,#3e4e5e); --steel-lens-fg:#fff;
+  --steel-action:linear-gradient(150deg,#6e8299fc,#43566efa); --steel-action-edge:#8a9baa; --steel-action-fg:#fff;
+  --steel-tile:#35414dfc; --steel-input:#1c2630; --steel-input-border:#6c7d8b; --steel-thumb:#adc1d1;
+}
+:root {
+  --r-card:26px; --r-btn:22px; --r-in:12px; --r-media:15px;
+  --type-body:14px; --type-small:12px; --type-title:16px;
+  --card-shadow:0 10px 24px var(--steel-shadow),inset 0 1px 1px var(--steel-rim);
+  --workspace-gutter:16px; --panel-padding:16px; --item-gap:8px; --section-gap:16px;
+  --steel-panel:linear-gradient(150deg,var(--steel-dock),var(--steel-tint));
+  --steel-inspector:var(--steel-panel);
+}
+body { background:var(--steel-shell); }
+body[data-view="plan"] { background:var(--canvas); }
+#planView .stagewrap { inset:0; border:0; border-radius:0; background:var(--canvas); box-shadow:none; }
+.top { height:74px; gap:12px; padding:12px 22px; background:var(--steel-shell); border-bottom:1px solid var(--hair); }
+.brand { letter-spacing:-.6px; font-size:21px; }
+.brand svg { color:var(--fg); }
+.top .tabs,.inspector .seg { padding:4px; gap:3px; border:1px solid var(--hair); border-radius:999px; background:var(--steel-well); box-shadow:inset 0 1px 4px #0001; }
+.top .tab { height:39px; padding:0 20px; border-radius:999px; color:var(--muted); }
+.top .tab[aria-selected="true"], .inspector .seg button[aria-pressed="true"], .layerbar .lchip[aria-pressed="true"], .tools .rtool:is([aria-expanded="true"],[aria-pressed="true"]) {
+  background:var(--steel-lens); color:var(--steel-lens-fg); border-color:var(--steel-edge); box-shadow:0 2px 6px var(--steel-shadow),inset 0 1px 1px var(--steel-rim);
+}
+#exportBtn,.btn.primary,.tools .rtool.add,.inspector .light-toggle[aria-pressed="true"] { background:var(--steel-action); color:var(--steel-action-fg); border:1px solid var(--steel-action-edge); box-shadow:0 4px 12px var(--steel-shadow),inset 0 1px 1px #ffffff57; }
+#exportBtn { height:44px; padding-inline:18px; border-radius:999px; }
+.top .pfield { box-sizing:border-box; height:40px; padding:0 12px; gap:10px; align-items:center; border:1px solid var(--hair2); border-radius:999px; background:var(--steel-tile); }
+.top .pname { box-sizing:border-box; margin:0; padding:0; height:100%; line-height:normal; }
+.top .pfield svg { flex:none; align-self:center; width:14px; height:14px; }
+@supports (field-sizing:content) { .top .pname { field-sizing:content; width:auto!important; min-width:6ch; max-width:28ch; } }
+.top .pfield:focus-within { border-color:var(--focus-ring); background:var(--steel-input); }
+/* A translucent look without a large backdrop blur over the interactive scene. */
+.tools,.inspector,#menus .menu,.layerbar,.camview .camshelf,.ctrlcard,.view-load-card,.dlg,.pip,.planempty-setup {
+  background:var(--steel-panel); border:1px solid var(--steel-edge); border-radius:var(--r-card); box-shadow:var(--card-shadow); backdrop-filter:none;
+}
+.tools .rtool { border-radius:999px; color:var(--fg); }
+.tools .rtool:hover,#menus .tile:hover { background:var(--steel-lens); color:var(--steel-lens-fg); border-color:var(--steel-edge); box-shadow:0 3px 9px var(--steel-shadow); }
+.tools .rsep { background:var(--hair); }
+.btn,.menu .mi,.lchip,.inspector .del,.pill,.chipb { border-radius:999px; }
+:is(.iconbtn,.mbtn,.ins-x,.light-toggle,.stp,.sub-back,.menu-x,.pip-x,.dlg-close,.ibtn,.camadd,.view-home-icon,.exposure-control button) { border-radius:50%; }
+.btn:not(.primary):not(.del),.inspector .stp,.inspector .light-toggle:not([aria-pressed="true"]) { background:var(--steel-tile); border:1px solid var(--hair2); }
+@media(hover:hover) {
+  :is(.iconbtn,.mbtn,.ins-x,.sub-back,.menu-x,.pip-x,.dlg-close):hover { background:var(--active); color:var(--fg); }
+  :is(.btn,.inspector .stp):not(:disabled):hover { border-color:var(--steel-input-border); filter:brightness(1.04); }
+  #exportBtn:hover,.btn.primary:hover { background:var(--steel-action); filter:brightness(1.12); color:#fff; }
+}
+:is(button,input,textarea,select):disabled { cursor:default; }
+/* Common form rhythm. Every editable value has a visible input border. */
+.inspector { --ins-gap:8px; --ins-control:36px; width:326px; padding:16px; gap:var(--ins-gap); line-height:1.4; background:var(--steel-inspector); }
+.inspector .ins-toolbar-row { padding-bottom:4px; }
+.inspector .ins-head .kind { color:var(--fg); font-weight:var(--type-medium); letter-spacing:0; }
+.inspector .ins-section { padding-top:12px; color:var(--fg); border-color:var(--hair); font-weight:var(--type-medium); }
+.inspector .cblock .ins-section { padding:0; }
+.inspector .ins-body,.inspector :is(.cblock,.capb,.gobo-panel) { gap:var(--ins-gap); }
+.inspector .capb { margin:0; }
+.inspector .capb .lab { color:var(--muted); line-height:1.4; }
+.inspector .capb .chks { display:flex; flex-direction:column; gap:var(--ins-gap); margin:0; padding:0; }
+.inspector label.chk { display:flex; gap:10px; align-items:center; box-sizing:border-box; width:100%; min-height:var(--ins-control); margin:0; padding:0; color:var(--fg); font:var(--type-regular) var(--type-body)/1.4 var(--font-ui); }
+.inspector label.chk input[type="checkbox"] { appearance:none; flex:0 0 18px; width:18px; height:18px; margin:0; display:grid; place-items:center; border:1px solid var(--steel-input-border); border-radius:5px; background:var(--steel-input); cursor:pointer; }
+.inspector label.chk input[type="checkbox"]:checked { background:var(--steel-action); border-color:var(--steel-action-edge); }
+.inspector label.chk input[type="checkbox"]:checked::after { content:""; width:8px; height:4px; border-left:2px solid #fff; border-bottom:2px solid #fff; transform:translateY(-1px) rotate(-45deg); }
+.inspector label.chk input[type="checkbox"]:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+.inspector :is(.capb textarea,.note-ta,.gobo-text,.fld input:not([type="range"]),.fld select,.sld-v input,.ins-name input),.dlg :is(input:not([type="checkbox"]):not([type="range"]),textarea,select),.room-size-form input,.pip-h select {
+  box-sizing:border-box; background-color:var(--steel-input); border:1px solid var(--steel-input-border); border-radius:var(--r-in); color:var(--fg); font:var(--type-regular) var(--type-body)/1.4 var(--font-ui);
+}
+.inspector :is(.capb textarea,.note-ta,.gobo-text) { width:100%; min-height:var(--ins-control); padding:8px 11px; }
+.inspector .note-ta:not(.neon-field .note-ta) { min-height:88px; }
+.inspector .capb textarea { resize:none; }
+.inspector :is(input,textarea,select):not([type="range"]):not([type="checkbox"]):focus,.dlg :is(input,textarea,select):focus,.room-size-form input:focus { border-color:var(--focus-ring); outline:none; box-shadow:0 0 0 2px color-mix(in srgb,var(--focus-ring) 20%,transparent); }
+.inspector .sld-v input { min-height:28px; padding:2px 6px; text-align:right; font-variant-numeric:tabular-nums; }
+.inspector .sld-v output { font:inherit; font-variant-numeric:tabular-nums; color:var(--fg); border:0; background:none; padding:0; }
+.inspector .fld input[type="number"][readonly],
+.inspector .fld input[type="number"][readonly]:hover,
+.inspector .fld input[type="number"][readonly]:focus {
+  border-color:transparent; background:transparent; cursor:default;
+  box-shadow:none; outline:none; transition:none;
+}
+.inspector .sld-h { min-height:28px; gap:8px; }
+.inspector .sld { gap:2px; }
+.inspector .sld input[type="range"] { height:28px; }
+.inspector .sld input[type="range"]::-webkit-slider-thumb { background:var(--steel-thumb); border:2px solid var(--steel-edge); box-shadow:0 2px 6px var(--steel-shadow); }
+.inspector .sld input[type="range"]::-moz-range-thumb { background:var(--steel-thumb); border:2px solid var(--steel-edge); }
+.inspector .seg button { border-radius:999px; height:calc(var(--ins-control) - 10px); }
+.inspector .tiltv { background:var(--steel-input); border:1px solid var(--hair2); border-radius:12px; }
+.inspector button.stp { border-radius:50%; width:var(--ins-control); height:var(--ins-control); box-shadow:inset 0 1px 1px var(--steel-rim); }
+.inspector .light-toggle,.inspector .ins-x { border-radius:50%; }
+.inspector .del { height:var(--ins-control); min-height:var(--ins-control); }
+.inspector .tilt-q button { border-radius:999px; height:var(--ins-control); }
+.inspector .plant-choice,.inspector .gobo-tile { background:var(--steel-tile); border-color:var(--hair2); border-radius:14px; }
+.inspector .plant-choice[aria-pressed="true"],.inspector .gobo-tile[aria-pressed="true"] { background:var(--steel-lens); color:var(--steel-lens-fg); border-color:var(--steel-input-border); }
+/* Catalog tiles, project dialogs and camera gallery share one interaction language. */
+#menus .menu { padding:14px; }
+#menus .menu :is(.sub-head,.mlabel) { font-size:var(--type-title); }
+#menus .menu .mi { min-height:40px; padding:8px 12px; }
+#menus .tile { display:flex; justify-content:center; min-height:76px; padding:8px 4px; gap:6px; border-radius:18px; border:1px solid var(--steel-edge); background:var(--steel-tile); line-height:1.25; }
+#menus .tile svg { width:30px; height:30px; flex:none; }
+#menus .tile.sq { min-height:48px; min-width:48px; }
+.catalog-group { color:var(--muted); padding:10px 4px 6px; }
+.ctrlcard .rtool { border-radius:50%; background:var(--steel-tile); color:var(--fg); border:1px solid var(--steel-edge); box-shadow:inset 0 1px 1px var(--steel-rim); }
+.ctrlcard .rtool[aria-pressed="true"] { background:var(--steel-lens); color:var(--steel-lens-fg); border-color:var(--steel-input-border); }
+body:is([data-view="3d"],[data-view="cams"]) :is(#v3wrap,.camview .frame) { border-radius:26px; overflow:hidden; }
+body:is([data-view="3d"],[data-view="cams"]) .ctrlcard { --fg:#f0f5ff; --muted:#e0e8f7; --hair:#dbe5ff30; --brand:#91a5b8; --ink:#fff; background:linear-gradient(145deg,#596d83fc,#35485cfa); border:1px solid #a1b0c28c; border-radius:26px; box-shadow:0 10px 24px #0004,inset 0 1px 1px #fff7; }
+.view-light-switch { background:#778492; }
+#v3Lit[aria-pressed="true"] .view-light-switch::after { background:#fff; }
+.exposure-control button,.view-home-icon { border:1px solid #ffffff3d; background:#ffffff0d; }
+.exposure-control button:hover:not(:disabled) { background:#ffffff33; }
+.camview .camcard { background:transparent; border:1px solid transparent; padding:7px; border-radius:20px; }
+.camview .camcard[aria-current="true"] { background:var(--steel-lens); color:var(--steel-lens-fg); outline:1px solid var(--steel-edge); border-color:var(--steel-edge); box-shadow:0 4px 9px var(--steel-shadow),inset 0 1px 1px var(--steel-rim); }
+.camview .frame { border:1px solid var(--steel-edge); box-shadow:0 12px 30px var(--steel-shadow); }
+.view-load-card { padding:20px 24px; }
+.view-load-sub { margin-top:8px; line-height:1.4; }
+.view-load-track { margin-top:12px; }
+.view-load-fill { background:var(--brand); }
+@media(min-width:701px) {
+  .tools { left:18px; top:15px; width:124px; box-sizing:border-box; padding:6px; gap:3px; max-height:calc(100% - 30px); overflow:auto; scrollbar-width:none; }
+  .tools .rtool { width:110px; height:46px; display:flex; align-items:center; justify-content:flex-start; padding:0 8px; gap:7px; }
+  .tools .rtool svg { width:23px; height:23px; flex:none; }
+  .tools .rtool[data-tool-label]::after { content:attr(data-tool-label); font-size:var(--type-small); font-weight:var(--type-medium); line-height:1.4; white-space:nowrap; }
+  .tools .rsep { width:84px; margin-block:6px; }
+  .inspector { top:15px; right:22px; max-height:calc(100% - 30px); }
+  .camview { padding:16px 12px 12px; gap:16px; }
+  #v3wrap { inset:0 12px 12px; }
+  #menus .menu.grid6 { max-height:min(76dvh,640px); }
+}
+@media(min-width:701px) and (max-width:1000px), (min-width:701px) and (max-height:620px) {
+  .tools { width:62px; padding:6px; }
+  .tools .rtool { width:46px; height:42px; justify-content:center; padding:0; }
+  .tools .rtool[data-tool-label]::after { display:none; }
+  .tools .rsep { width:30px; margin-block:3px; }
+  .top { gap:5px; padding-inline:12px; }
+  .top .tab { padding-inline:10px; }
+}
+@media(max-width:700px) {
+  :root { --workspace-gutter:8px; }
+  .top { height:auto; padding:6px 8px 8px; gap:5px; border-bottom:0; }
+  body.native-android .top { padding-top:max(28px,env(safe-area-inset-top,0px)); }
+  .top .tabs { padding:3px; gap:1px; }
+  .top .tab { height:40px; min-width:0; padding:0 6px; }
+  .top .pname { font-size:15px; min-width:0; max-width:100%; }
+  .top .pfield { height:38px; padding-inline:10px; }
+  #exportBtn { height:38px; min-width:76px; width:auto; padding:0 8px; }
+  .tools { left:8px; right:8px; bottom:max(8px,env(safe-area-inset-bottom,0px)); top:auto; padding:6px; gap:3px; border-radius:999px; justify-content:space-around; }
+  .tools :is(.rtool,#menuBtn,#undoBtn,#redoBtn) { border-radius:50%; }
+  .inspector { --ins-control:40px; --ins-gap:8px; top:auto; right:8px; left:8px; bottom:calc(76px + env(safe-area-inset-bottom,0px)); width:auto; padding:10px 16px 14px; max-height:min(60dvh,560px); border-radius:26px; }
+  .inspector .ins-toolbar-row { padding-bottom:6px; }
+  .inspector .ins-section { padding-top:10px; }
+  .inspector .sld input[type="range"] { height:32px; }
+  .inspector .sld-v input { min-height:32px; }
+  .inspector label.chk input[type="checkbox"] { flex-basis:20px; width:20px; height:20px; }
+  #menus .menu { padding:12px; border-radius:24px; max-height:62dvh; }
+  #menus .menu.grid6 .tile { min-height:72px; border-radius:15px; }
+  #menus .menu.grid6 .tile svg { width:28px; height:28px; }
+  .camview .camshelf { border-radius:22px; }
+}
+@media(max-width:360px) {
+  .tools :is(.rtool,#menuBtn,#undoBtn,#redoBtn) { width:40px; height:40px; flex-basis:40px; }
+  .inspector { padding-inline:12px; --ins-control:36px; }
+  .inspector .fld .v { gap:3px; }
+  .inspector .fld input[type="number"] { width:5.5ch; }
+}
+
+/* Compact inspector: shared spacing, with touch controls retained on phones. */
+.inspector { --ins-gap:6px; }
+.inspector .ins-toolbar-row { padding-bottom:2px; }
+.inspector .ins-section { padding-top:8px; }
+.inspector .camera-sensor-info { margin:0; font-size:var(--type-small); line-height:1.4; }
+.inspector .capb textarea { padding:5px 9px; }
+.inspector .capb:has(.chks) + label.chk,
+.inspector label.chk + label.chk { margin-top:-6px; }
+.inspector .camera-field-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.inspector .camera-field-pair .fld { display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:3px; }
+.inspector .camera-field-pair .fld .v { width:100%; }
+.inspector .camera-field-pair select { width:100%; min-width:0; max-width:100%; text-align:left; }
+@media(min-width:701px) {
+  .inspector { width:300px; padding:14px; --ins-control:32px; }
+  .inspector .sheet-grip { display:none; }
+  .inspector label.chk { min-height:30px; }
+  .inspector .sld-h { min-height:22px; }
+  .inspector .sld input[type="range"] { height:24px; }
+  .inspector .tiltv { width:72px; height:42px; }
+  .inspector .capb textarea { min-height:32px; }
+  .inspector .seg button { height:22px; }
+  .inspector .del { margin-top:4px; }
+}
+
+/* One capsule style for every property segment, including rug texture. */
+.inspector .seg {
+  padding:4px; gap:3px; border-radius:999px;
+  background:var(--steel-well); border:1px solid var(--hair); box-shadow:inset 0 1px 4px #0001;
+}
+.inspector .seg button {
+  flex:1 1 0; min-width:0; height:24px; padding:0 10px;
+  display:flex; align-items:center; justify-content:center;
+  border-radius:999px; line-height:1.2; font-weight:400;
+}
+.inspector .seg button[aria-pressed="true"] {
+  background:var(--steel-lens); color:var(--steel-lens-fg);
+  box-shadow:0 2px 6px var(--steel-shadow),inset 0 1px 1px var(--steel-rim);
+}
+.inspector .fld .v .seg[aria-label="Текстура ковра"] { width:168px; }
+.inspector .gobo-switch button { padding-inline:5px; }
+@media(max-width:700px) {
+  .inspector .seg button { height:32px; }
+}
+
+/* A single quiet scrollbar treatment for property panes, menus and galleries. */
+:root { --scroll-thumb:color-mix(in srgb,var(--muted) 45%,transparent); }
+* { scrollbar-width:thin!important; scrollbar-color:var(--scroll-thumb) transparent!important; }
+*::-webkit-scrollbar { display:block!important; width:4px; height:4px; }
+*::-webkit-scrollbar-track,*::-webkit-scrollbar-corner { background:transparent; }
+*::-webkit-scrollbar-thumb { background:var(--scroll-thumb); border:0; border-radius:999px; }
+*::-webkit-scrollbar-thumb:hover { background:var(--muted); }
+*::-webkit-scrollbar-button { display:none; width:0; height:0; }
+
+/* Exposure occupies its own row below the camera image. */
+body[data-view="cams"] #camView .framebox { min-height:0; }
+body[data-view="cams"] .ctrlcard {
+  position:static; flex:none; align-self:flex-end; margin-top:12px;
+  visibility:visible;
+}
+.plist .prow { flex-wrap:wrap; gap:8px; }
+.plist .pinfo { flex:1 1 180px; min-width:0; }
+.plist .pinfo b { overflow-wrap:anywhere; }
+.project-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-left:auto; }
+.mobile-view-tools { display:none; }
+@media(max-width:700px) {
+  #menus .menu .sub-head,#menus .menu .mlabel { background:transparent; }
+  #menus .menu .sub-head { position:static; }
+  body:is([data-view="3d"],[data-view="cams"]) .tools :is(#undoBtn,#redoBtn) { display:none!important; }
+  body:is([data-view="3d"],[data-view="cams"]) .mobile-view-tools { display:flex; flex:1; justify-content:space-around; align-items:center; }
+  body:is([data-view="3d"],[data-view="cams"]) .tools #menuBtn { order:-1; margin-right:auto; }
+  body:is([data-view="3d"],[data-view="cams"]) .mobile-view-tools { justify-content:flex-end; gap:8px; }
+  .mobile-view-tools #mobileLight { order:0; }
+  .mobile-view-tools #mobileHome { order:1; }
+  .mobile-view-tools #mobileExp { order:2; }
+  .mobile-view-tools .rtool { font-size:14px; }
+  body[data-view="cams"] #mobileHome { display:none; }
+  body:is([data-view="3d"],[data-view="cams"]) .ctrlcard { display:none!important; }
+  body:is([data-view="3d"],[data-view="cams"]).mobile-exp-open .ctrlcard {
+    display:flex!important; position:fixed; right:12px; bottom:calc(80px + env(safe-area-inset-bottom,0px));
+    margin:0; width:208px; z-index:65; visibility:visible;
+  }
+  body.mobile-exp-open .ctrlcard :is(#v3Lit,#v3Home) { display:none!important; }
+  body.mobile-exp-open .exposure-control { padding-bottom:0; }
+  #mobileExp[aria-expanded="true"],#mobileLight[aria-pressed="true"] { background:var(--steel-lens); color:var(--steel-lens-fg); box-shadow:inset 0 1px 1px var(--steel-rim); }
+}
+@media(max-width:700px) {
+  body[data-view="cams"] #camView { bottom:calc(76px + env(safe-area-inset-bottom,0px)); }
+}
 </style>
 </head>
 <body>
@@ -1170,7 +1437,7 @@ body[data-view="cams"] .ctrlcard {display:flex !important;}
 <div class="app" id="app">
   <header class="top">
     <div class="brand">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4" stroke="#F2A93B" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="12" cy="12" r="2.6" fill="#F2A93B"/></svg>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/></svg>
       <span class="bname">Setboard</span>
     </div>
     <span class="psep" aria-hidden="true"></span>
@@ -1199,12 +1466,12 @@ body[data-view="cams"] .ctrlcard {display:flex !important;}
       <button class="rtool type" id="rtCam" title="Добавить камеру" aria-label="Добавить камеру" aria-haspopup="menu" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.6" y="6.8" width="12.6" height="10.4" rx="2.6" fill="currentColor" fill-opacity=".25"/><path d="M15.2 10.8l6.2-3.4v9.2l-6.2-3.4"/></svg></button>
       <button class="rtool type" id="rtLight" title="Свет" aria-label="Свет" aria-haspopup="menu" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16c0 8-4 13-8 13S4 13 4 5z" fill="currentColor" fill-opacity=".25"/></svg></button>
       <button class="rtool type" id="rtProp" title="Реквизит" aria-label="Реквизит" aria-haspopup="menu" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.4 14.6h9.2l-1.1 6.8H8.5z" fill="currentColor" fill-opacity=".25"/><path d="M12 14.6V6.2M12 11.2L7.2 7.4M12 9.6l4.5-3.5"/><path d="M7.2 8.2C3.9 7.7 3.4 4.9 3.6 3.1c3.2-.2 5.5 1.4 5.6 4.5zM11.9 6.8C9.7 4.4 11 1.9 12.7 1.3c2.1 1.8 2.3 4.2-.8 5.5zM13 8.2c.7-3.4 3.6-4.3 6.2-3.5-.1 3.1-2.1 5.3-5.5 4.8z" fill="currentColor" fill-opacity=".32"/></svg></button>
-      <button class="rtool type" id="rtPrac" title="Свет в кадре" aria-label="Свет в кадре" aria-haspopup="menu" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 3h11.6l2 5.8H4.2z" fill="currentColor" fill-opacity=".25"/><path d="M12 8.8v11.6M8.6 20.4h6.8"/></svg></button>
+      <button class="rtool type" id="rtPrac" title="Практикал" aria-label="Практикал" aria-haspopup="menu" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 3h11.6l2 5.8H4.2z" fill="currentColor" fill-opacity=".25"/><path d="M12 8.8v11.6M8.6 20.4h6.8"/></svg></button>
       <button class="rtool type" id="rtHero" title="Герой" aria-label="Герой" aria-haspopup="menu" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.4" r="2.4" fill="currentColor" fill-opacity=".4"/><path d="M8.6 9.8c0-1.8 1.5-3 3.4-3s3.4 1.2 3.4 3l-.4 4.2h-6z" fill="currentColor" fill-opacity=".25"/><path d="M8.8 10l-1.6 4.6M15.2 10l1.6 4.6"/><path d="M10.4 14.6l-.8 6M13.6 14.6l.8 6"/><path d="M8.4 20.6h2.2M13.4 20.6h2.2"/></svg></button>
       <button class="rtool type" id="rtRoom" title="Объекты комнаты" aria-label="Объекты комнаты" aria-haspopup="menu" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 2.4v19.2L3.4 18.2V5.8z" fill="currentColor" fill-opacity=".22"/><path d="M16.2 3.6h4.4v16.8h-4.4"/><circle cx="10.4" cy="12" r=".9" fill="currentColor" stroke="none"/></svg></button>
       <button class="rtool type" id="rtNote" title="Заметка" aria-label="Заметка"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 3.4h14.4v10.4l-4 4H4.8z" fill="currentColor" fill-opacity=".2"/><path d="M15.2 17.8v-4H19.2"/><path d="M8 7.8h8M8 11.2h5.4"/></svg></button>
       <span class="rsep"></span>
-      <button class="rtool type" id="rtPip" title="Вид с камеры" aria-label="Вид с камеры"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="5" width="18.4" height="13.2" rx="2.4"/><rect x="5.4" y="7.4" width="7.8" height="5.6" rx="1.2" fill="currentColor" fill-opacity=".3"/></svg></button>
+      <button class="rtool type" id="rtPip" title="Кадр" aria-label="Кадр"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="5" width="18.4" height="13.2" rx="2.4"/><rect x="5.4" y="7.4" width="7.8" height="5.6" rx="1.2" fill="currentColor" fill-opacity=".3"/></svg></button>
       <span class="rsep"></span>
       <button class="rtool" id="drawBtn" title="Рисование (B)" aria-label="Рисование" aria-pressed="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.4 19.6l.9-4.2L15.6 5.1l3.3 3.3L8.6 18.8z"/><path d="M13.7 7l3.3 3.3"/></svg></button>
       <button class="rtool" id="rulerBtn" title="Линейка (R)" aria-label="Линейка" aria-pressed="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.4 16.6L16.6 3.4l4 4L7.4 20.6z"/><path d="M7.4 12.6l1.8 1.8M10.4 9.6l1.8 1.8M13.4 6.6l1.8 1.8"/></svg></button>
@@ -1262,7 +1529,7 @@ body[data-view="cams"] .ctrlcard {display:flex !important;}
       </div>
       <button class="rtool d3-only" id="v3Lit" aria-pressed="true" title="Освещение" aria-label="Освещение"><span>Освещение</span><span class="view-light-switch" aria-hidden="true"></span></button>
 
-      <button class="rtool plan-only" id="zFit" title="Показать всё" aria-label="Показать всё"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.8 9V3.8H9M15 3.8h5.2V9M20.2 15v5.2H15M9 20.2H3.8V15"/></svg></button>
+      <button class="rtool plan-only" id="zFit" title="Исходный вид" aria-label="Исходный вид"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.8 9V3.8H9M15 3.8h5.2V9M20.2 15v5.2H15M9 20.2H3.8V15"/></svg></button>
       <button class="rtool d3-only" id="v3Home" title="Исходный вид" aria-label="Исходный вид"><span>Исходный вид</span><span class="view-home-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 9V3.8H9M15 3.8h5.2V9M20.2 15v5.2H15M9 20.2H3.8V15"/></svg></span></button>
     </div>
 
@@ -5271,6 +5538,19 @@ const PROPS = {
 const PROP_DIMS = { christmas_tree: ['h'], mirror: ['w','h'], flag: ['w', 'h'], reflector:['w','h'], ochair: [], mic: [], cup: ['h'], books: ['h'], carpet: ['w', 'd'], picture: ['w', 'h'], monitor: ['w', 'h'], tv: ['w', 'h'], curtain: ['w'], plant: [], shelf: ['w', 'd'] };
 PROPS.christmas_tree = { name: 'Новогодняя елка', w: 1.6, d: 1.6, h: 2.2, icon: `<path d="M12 1.5l3 5h-1.6L18 12h-2.5l5 7H3.5l5-7H6l4.6-5.5H9z" ${F}/><path d="M10 19v3h4v-3"/><circle cx="10" cy="11" r=".8"/><circle cx="14" cy="16" r=".8"/>` };
 const propDims = (o) => PROP_DIMS[o.kind] || ['w', 'd', 'h'];
+const TV_DIAGONALS = [24,32,40,43,48,50,55,58,60,65,70,75,77,83,85,86,98,100,115,120];
+function tvDiagonalStep(current, direction) {
+  return direction>0 ? (TV_DIAGONALS.find(n=>n>current)??120) : ([...TV_DIAGONALS].reverse().find(n=>n<current)??24);
+}
+function tvDiagonal(o) {
+  const inches = Number(o.tvDiagonal) || (Number(o.w)>0 ? Number(o.w)*Math.hypot(16,9)/16/.0254 : 55);
+  return Math.max(24,Math.min(120,Math.round(inches)));
+}
+function setTvDiagonal(o, inches) {
+  o.tvDiagonal=tvDiagonal({tvDiagonal:inches});
+  const scale=o.tvDiagonal*.0254/Math.hypot(16,9);
+  o.w=16*scale;o.h=9*scale;
+}
 const isStage = o => o?.type==='prop'&&o.kind==='stage';
 const STAGE_HEADROOM=1.8;
 const stageMaxHeight=(project=S.project)=>Math.max(.05,Math.floor((Math.max(2.3,project?.wh||3)-STAGE_HEADROOM+1e-9)*20)/20);
@@ -5291,6 +5571,7 @@ function propSize(o, k, v, project=S.project) {
 }
 function normalizePropSizes(o, project=S.project) {
   if(o.type!=='prop')return;
+  if(o.kind==='tv'){setTvDiagonal(o,tvDiagonal(o));return;}
   if(isFlagPanel(o)){o.d=PROPS.flag.d;if(o.flagBottom!=null)o.flagBottom=flagBottom(o);if(o.flagTilt!=null)o.flagTilt=flagTilt(o);}
   if(isStage(o))o.rot=0;
   const dims=o.kind==='plant'?['h']:propDims(o);
@@ -5470,6 +5751,14 @@ function cameraPose(c) {
 }
 function cameraPlanHalf(c) {
   return Math.atan(Math.tan(cameraField(c).horizontal / 2) / Math.cos((c.tilt || 0) * RAD));
+}
+// The schematic lens face is x=21 in the 24-unit icon. Align its centre
+// to the same optical origin used by the frame and the plan's view sector.
+const CAMERA_PLAN_SIZE = 0.62;
+function cameraPlanIconCenter(c) {
+  const [x, , y] = cameraPose(c).position, [dx, dy] = dirOf(c.rot || 0);
+  const tip = (21 - 12) * CAMERA_PLAN_SIZE / 24;
+  return [x - dx * tip, y - dy * tip];
 }
 const segOf = (o) => { const dx = o.x2 - o.x1, dy = o.y2 - o.y1, len = Math.hypot(dx, dy) || 0.001; return { dx, dy, len, ux: dx / len, uy: dy / len, nx: -dy / len, ny: dx / len }; };
 function centerOf(o) { return o.x1 !== undefined ? [(o.x1 + o.x2) / 2, (o.y1 + o.y2) / 2] : o.type === 'stroke' ? (o.pts[0] || [0, 0]) : [o.x, o.y]; }
@@ -5975,7 +6264,8 @@ function renderPlan(layout=null) {
     } else if (o.type === 'hero') {
       geo += `<g data-id="${o.id}" class="${g}" style="color:${heroCss(o)}"><ellipse cx="${o.x}" cy="${o.y}" rx=".18" ry=".14" transform="rotate(${o.rot} ${o.x} ${o.y})" fill="transparent"/>${glyph(o.hcol ? HERO_ICON + HERO_EDGE : HERO_ICON, o.x, o.y, o.rot, 0.46, heroCss(o))}</g>`;
     } else if (o.type === 'camera') {
-      geo += `<g data-id="${o.id}" class="${g}" style="color:var(--cam)"><circle cx="${o.x}" cy="${o.y}" r=".2" fill="transparent"/>${glyph(CAM_ICON(cameraModelId(o)), o.x, o.y, o.rot - 90, 0.62, 'var(--cam)')}</g>`;
+      const [iconX, iconY] = cameraPlanIconCenter(o);
+      geo += `<g data-id="${o.id}" class="${g}" style="color:var(--cam)"><circle cx="${o.x}" cy="${o.y}" r=".2" fill="transparent"/>${glyph(CAM_ICON(cameraModelId(o)), iconX, iconY, (o.rot || 0) - 90, CAMERA_PLAN_SIZE, 'var(--cam)')}</g>`;
     } else if (o.type === 'note') {
       // drawn in screen space
     } else if (o.type === 'stroke') {
@@ -13292,7 +13582,7 @@ const camName = (c) => capOf(c).split('\n').map(s => s.trim()).filter(Boolean).j
 const capOf = (o) => o.type === 'camera' ? (o.cap ? o.cap : (o.letter || '')) : (o.name || '');
 function typeName(o) {
   if (o.type === 'camera') return 'Камера'; if (o.type === 'hero') return heroSex(o) === 'f' ? 'Героиня' : 'Герой';
-  if (o.type === 'light') return ((LIGHTS[o.kind] || {}).prac ? 'Свет в кадре · ' : 'Свет · ') + ((LIGHTS[o.kind] || {}).name || '');
+  if (o.type === 'light') return ((LIGHTS[o.kind] || {}).prac ? 'Практикал · ' : 'Свет · ') + ((LIGHTS[o.kind] || {}).name || '');
   if (isStage(o)) return 'Сцена';
   if (o.type === 'prop') return 'Реквизит · ' + ((PROPS[o.kind] || {}).name || '');
   if (ROOM[o.type]) return ROOM[o.type].name; if (o.type === 'note') return 'Заметка'; if (o.type === 'floor') return 'Пол'; return 'Рисунок';
@@ -13300,10 +13590,13 @@ function typeName(o) {
 function capBlock(o) {
   if (NO_LBL.includes(o.type)) return '';
   const val = o.type === 'camera' ? capOf(o) : (o.name || ''), ph = o.type === 'camera' ? (o.letter || 'Подпись') : o.type === 'hero' ? 'Имя персонажа' : 'Подпись';
-  return `<div class="capb"><textarea id="inCap" rows="${Math.max(1, val.split('\n').length)}" aria-label="Подпись" placeholder="${esc(ph)}">${esc(val)}</textarea><div class="chks"><label class="chk"><input type="checkbox" id="inShow" ${lblShown(o) ? 'checked' : ''}> Показать подпись</label></div></div>`;
+  return `<div class="capb"><textarea id="inCap" aria-label="Подпись" rows="${Math.max(1, val.split('\n').length)}" placeholder="${esc(ph)}">${esc(val)}</textarea><div class="chks"><label class="chk"><input type="checkbox" id="inShow" ${lblShown(o) ? 'checked' : ''}> Показать подпись</label></div></div>`;
 }
 // блок цвета прибора: CCT / HSI и яркость — ползунок + поле с числом
 function slider(id, label, min, max, step, val, unit, track) {
+  if (/^(Наклон|Высота|Яркость|Температура)/.test(label)) {
+    return `<div class="sld"><div class="sld-h"><span id="${id}Label">${label}</span><span class="sld-v"><output id="${id}N" for="${id}">${val}</output>${unit}</span></div><input type="range" id="${id}" aria-labelledby="${id}Label" data-pair="${id}N" min="${min}" max="${max}" step="${step}" value="${val}" ${track ? `style="--trk:${track}"` : ''}></div>`;
+  }
   return `<div class="sld"><div class="sld-h"><span id="${id}Label">${label}</span><span class="sld-v"><input type="number" class="nostp" id="${id}N" aria-labelledby="${id}Label" data-pair="${id}" min="${min}" max="${max}" step="${step}" value="${val}">${unit}</span></div>`
     + `<input type="range" id="${id}" aria-labelledby="${id}Label" data-pair="${id}N" min="${min}" max="${max}" step="${step}" value="${val}" ${track ? `style="--trk:${track}"` : ''}></div>`;
 }
@@ -13396,11 +13689,10 @@ function renderInspector() {
     h += capBlock(o);
     h += field('Модель', `<select id="inCameraModel">${CAMERA_MODELS.map(c=>`<option value="${c.id}" ${c.id===cameraModelId(o)?'selected':''}>${c.name}</option>`).join('')}</select>`);
     h += '<h3 class="ins-section">Кадр</h3>';
-    h += `<canvas id="insCanvas" aria-label="Вид с камеры"></canvas>`;
-    h += field('Формат', `<select id="inAspect">${ASPECTS.map(a => `<option value="${a[0]}" ${a[0] === o.aspect ? 'selected' : ''}>${a[1]}</option>`).join('')}</select>`);
-    h += '<h3 class="ins-section">Оптика</h3>';
     h += `<div class="camera-sensor-info">Сенсор ${cameraSensor(o).map(v=>fx(v,2)).join(' × ')} мм · Кроп кадра ×${fx(cameraCropFactor(o),2)}</div>`;
-    h += field('Объектив', `<select id="inLens">${LENSES.map(l => `<option value="${l}" ${l === o.lens ? 'selected' : ''}>${l} мм</option>`).join('')}</select>`);
+    h += `<canvas id="insCanvas" aria-label="Вид с камеры"></canvas>`;
+    h += '<div class="camera-field-pair">' + field('Формат', `<select id="inAspect">${ASPECTS.map(a => `<option value="${a[0]}" ${a[0] === o.aspect ? 'selected' : ''}>${a[1]}</option>`).join('')}</select>`)
+      + field('Объектив', `<select id="inLens">${LENSES.map(l => `<option value="${l}" ${l === o.lens ? 'selected' : ''}>${l} мм</option>`).join('')}</select>`) + '</div>';
     h += '<h3 class="ins-section">Положение</h3>';
     h += field('Высота', `<input type="number" id="inH" step="0.05" min="0.1" max="5" value="${cameraHeight(o)}" title="Высота оптической оси над полом при нулевом наклоне"> м`);
     h += angleDiagramBlock('inTilt','Наклон',-60,60,1,o.tilt||0,cameraTiltSvg);
@@ -13444,10 +13736,11 @@ function renderInspector() {
     if (GRID_KINDS.includes(o.kind)) h += `<label class="chk solo"><input type="checkbox" id="inGrid" ${o.grid ? 'checked' : ''}> Соты</label>`;
   } else if (o.type === 'prop') {
     h += `<div class="ins-head"><span class="kind">${typeName(o)}</span></div>` + capBlock(o);
-    const dims = propDims(o);
+    const dims = o.kind==='tv'?[]:propDims(o);
+    if(o.kind==='tv') h += field('Диагональ', `<input type="number" id="inTvDiagonal" step="1" min="24" max="120" value="${tvDiagonal(o)}"> ″`);
     for (const [k,id,label] of [['w','inW','Ширина'],['d','inD','Глубина'],['h','inHH','Высота']]) if(dims.includes(k)) {
       const [min,max]=propSizeLimits(o,k);
-      h += field(isStage(o)?{w:'Ширина',d:'Длина',h:'Высота'}[k]:o.kind==='carpet'?{w:'Длина',d:'Ширина'}[k]:label, `<input type="number" id="${id}" data-prop-size="${k}" step="${isFlagPanel(o)?.1:.05}" min="${min}" max="${max}" value="${isStage(o)&&k!=='h'?o[k]:propSize(o,k,o[k])}"> м`);
+      h += field(isStage(o)?{w:'Ширина',d:'Длина',h:'Высота'}[k]:o.kind==='carpet'?{w:'Длина',d:'Ширина'}[k]:label, `<input type="number" id="${id}" data-prop-size="${k}"${FURN_KINDS.includes(o.kind)?' readonly title="Изменяется кнопками − и +"':''} step="${isFlagPanel(o)?.1:.05}" min="${min}" max="${max}" value="${isStage(o)&&k!=='h'?o[k]:propSize(o,k,o[k])}"> м`);
     }
     if (isStage(o)) {
       const col=floorCol(o).toUpperCase();h+='<h3 class="ins-section">Пол сцены</h3>';
@@ -13523,9 +13816,13 @@ function renderInspector() {
   if (o.type !== 'floor') h += INS_DELETE;
   const detail = o.type === 'camera' ? `${o.lens} мм · ${(ASPECTS.find(a => a[0] === o.aspect) || ASPECTS[0])[1]}` : o.type === 'light' && !NO_COLOR.includes(o.kind) ? `${Math.round(lightPower(o) * 100)}%${o.mode === 'hsi' ? '' : ` · ${lightKelvin(o)} K`}` : typeName(o);
   const compact = `<button class="ins-summary" data-act="inscompact"><strong>${esc(capOf(o).replace(/\n/g, ' ') || typeName(o))}</strong><span>${esc(detail)}</span><span aria-hidden="true">⌃</span></button>`;
+  const manualSize = o.type === 'wall' || o.type === 'window' || isStage(o) || (o.type === 'prop' && o.kind === 'carpet');
+  if(!manualSize) h=h.replace(/<input type="number"[^>]*>/g,tag=>tag.includes('nostp')||/\breadonly\b/.test(tag)?tag:tag.replace('<input','<input readonly title="Изменяется кнопками − и +"'));
   setInspectorContent(el,h,compact,o.id);
   // крупные кнопки −/+ вместо мелких стрелок браузера
   el.querySelectorAll('input[type="number"]:not(.nostp)').forEach(inp => {
+    inp.readOnly = !manualSize;
+    if (!manualSize) { inp.readOnly = true; inp.title = 'Изменяется кнопками − и +'; }
     const mk = (d, txt, lab) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'stp'; b.dataset.step = d; b.setAttribute('aria-label', lab); b.innerHTML = txt; return b; };
     inp.before(mk(-1, '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>', 'Уменьшить'));
     inp.after(mk(1, '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6h7M6 2.5v7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>', 'Увеличить'));
@@ -13551,6 +13848,11 @@ function setInspectorContent(el, content, summary, key) {
 }
 $('inspector').addEventListener('click', (e) => {
   const sb = e.target.closest('.stp');
+  if(sb && sb.parentElement.querySelector('#inTvDiagonal')) {
+    const inp=sb.parentElement.querySelector('#inTvDiagonal');
+    inp.value=tvDiagonalStep(+inp.value,+sb.dataset.step);
+    inp.dispatchEvent(new Event('input',{bubbles:true}));return;
+  }
   if (sb) { const inp = sb.parentElement.querySelector('input[type="number"]'); if (inp) { if (inp.id === 'inAH') { const d = +sb.dataset.step, cur = parseFloat(inp.value) || 0, min=+inp.min||0; inp.value = d > 0 ? Math.min(8, cur < 0.5 ? 0.5 : Math.round((cur + 0.1) * 10) / 10) : cur <= 0.5 ? min : Math.max(min,Math.round((cur - 0.1) * 10) / 10); } else sb.dataset.step > 0 ? inp.stepUp() : inp.stepDown(); inp.dispatchEvent(new Event('input', { bubbles: true })); } return; }
   const b = e.target.closest('[data-act]'); if (!b) return;
   if (b.dataset.act === 'inscompact') { S.insCompact = !S.insCompact; renderInspector(); return; }
@@ -13671,6 +13973,8 @@ $('inspector').addEventListener('keydown', (e) => { if(e.key==='Enter'&&e.target
 $('inspector').addEventListener('input', (e) => {
   if (CUSTOM_COL.includes(e.target.id)) { colorPending = { oid: (colorPending && colorPending.oid) || S.sel, id: e.target.id, v: e.target.value.toUpperCase() }; return; }   // свой цвет — применяется по change или при смене выделения
   const o = byId(S.sel); if (!o) return; const t = e.target; const num = parseFloat(t.value);
+  const readout=t.dataset.pair&&document.getElementById(t.dataset.pair);
+  if(readout?.tagName==='OUTPUT')readout.value=t.value;
   // A series of steps, slider inputs or typed digits is one visual update.
   // Keep the existing camera image and defer all geometry/light work until idle.
   deferPlanPreview(280);
@@ -13708,6 +14012,7 @@ $('inspector').addEventListener('input', (e) => {
     case 'inElev': case 'inElevN': if(ok){o.elev=Math.max(5,Math.min(85,num));const pair=$(t.dataset.pair);if(pair&&document.activeElement!==pair)pair.value=o.elev;const v=$('inElevV');if(v)v.innerHTML=sunElevSvg(o.elev);}break;
     case 'inWallH': if (ok) { const v = Math.max(WALL_H_MIN, Math.min(10, num)); if (Math.abs(v - 3) < 0.001) delete S.project.wh; else S.project.wh = v; WALL_H = v; objs().filter(isStage).forEach(p=>normalizePropSizes(p)); } break;
     case 'inTvH': if (ok) o.tvh = Math.max(0.3, Math.min(1.8, num)); break;
+    case 'inTvDiagonal': if(ok) setTvDiagonal(o,num); break;
     case 'inFlagBottom': if(ok) o.flagBottom=flagBottom({flagBottom:num});break;
     case 'inFlagTilt': case 'inFlagTiltN': if(ok){o.flagTilt=flagTilt({...o,flagTilt:num});const pair=$(t.dataset.pair);if(pair&&document.activeElement!==pair)pair.value=o.flagTilt;const view=$('flagTiltV');if(view)view.innerHTML=flagTiltSvg(o.flagTilt,isReflector(o));}break;
     case 'inPictureMountH': if (ok) o.pictureMountH=propSize5(Math.max(0,Math.min(8,num)));break;
@@ -13844,7 +14149,7 @@ function renderMenus() {
         tiles: HERO_COLORS.map((c, i) => `<button class="tile sq" role="menuitem" data-add="hero" data-v="${i}" aria-label="Герой, цвет ${i + 1}">${ICO(HERO_ICON, 34, `var(--${c})`)}</button>`).join('') },
       'add-light': { head: 'Свет', cls: 'grid6', top: 114,
         tiles: Object.keys(LIGHTS).filter(k => !LIGHTS[k].prac && !LIGHTS[k].legacy).map(k => `<button class="tile" role="menuitem" data-add="light" data-v="${k}">${ICO(LIGHTS[k].icon, 36, 'var(--light)')}${LIGHTS[k].name}</button>`).join('') + propTile('flag')+propTile('reflector') },
-      'add-prac': { head: 'Свет в кадре', cls: 'grid6', top: 198, cols: 5,
+      'add-prac': { head: 'Практикал', cls: 'grid6', top: 198, cols: 5,
         tiles: Object.keys(LIGHTS).filter(k => LIGHTS[k].prac).map(k => `<button class="tile" role="menuitem" data-add="light" data-v="${k}">${ICO(LIGHTS[k].icon, 36, 'var(--light)')}${LIGHTS[k].name}</button>`).join('') },
       'add-prop': { head: 'Реквизит', cls: 'grid6', top: 156,
         tiles: propTiles },
@@ -13855,7 +14160,8 @@ function renderMenus() {
     const trackBox = (cls, style) => `<div class="menu ${cls}" role="menu" aria-label="${track.head}" style="${style}${track.cols ? `;grid-template-columns:repeat(${track.cols},82px)` : ''}">${subHead(track.head)}${track.tiles}</div>`;
     if (S.rail && track) {
       /* открыто из рельса: показываем только подменю, рядом с кнопкой */
-      h += trackBox(track.cls, `left:84px;top:${S.railTop || 64}px`);
+      const rail = document.querySelector('.tools').getBoundingClientRect();
+      h += trackBox(track.cls, `left:${Math.round(rail.right + 12)}px;top:${S.railTop || 64}px`);
     } else {
       const it = (key, label, icon) => `<button class="mi" role="menuitem" data-sub="${key}" aria-haspopup="menu" aria-expanded="${S.pop === key}">${icon}${label}${CHEV}</button>`;
       h += `<div class="menu" role="menu" aria-label="Добавить" style="left:84px;top:64px;min-width:184px"><div class="mlabel">Добавить на схему<button class="menu-x" data-close-menu aria-label="Закрыть"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -13863,15 +14169,24 @@ function renderMenus() {
         ${it('add-hero', 'Герой', ci('hero'))}
         ${it('add-light', 'Свет', ci('light'))}
         ${it('add-prop', 'Реквизит', ci('prop'))}
-        ${it('add-prac', 'Свет в кадре', ci('prac'))}
+        ${it('add-prac', 'Практикал', ci('prac'))}
         ${it('add-room', 'Комната', ci('room'))}
         <button class="mi" role="menuitem" data-add="note">${ci('note')}Заметка</button>
-        <button class="mi" role="menuitem" data-add="pip">${ci('pip')}Вид с камеры</button>`;
+        <button class="mi" role="menuitem" data-add="pip">${ci('pip')}Кадр</button>`;
       if (track) h += trackBox('sub ' + track.cls, `top:${track.top}px`);
       h += `</div>`;
     }
   }
   m.innerHTML = h;
+  if (S.rail && !matchMedia('(max-width: 700px)').matches) {
+    const menu = m.querySelector('.menu');
+    if (menu) {
+      const r = menu.getBoundingClientRect();
+      // Catalogs with different row counts never fall past the viewport.
+      menu.style.top = `${Math.max(8, Math.min(r.top, innerHeight - r.height - 16))}px`;
+      menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - r.width - 16))}px`;
+    }
+  }
 }
 $('menus').addEventListener('click', (e) => {
   if (e.target.closest('[data-close-menu]')) { S.pop = null; renderMenus(); return; }
@@ -13900,7 +14215,7 @@ function addObject(type, v) {
   if (type === 'camera') { const l = nextLetter(); o = { type, letter: l, cap: l, name: 'Камера ' + l, desc: '', x: cx, y: cy, rot: 0, model: cameraModelId({model:v,sensor:v}), lens: 35, h: 1.4, tilt: 0, aspect: '1.78' }; }
   else if (type === 'hero') { o = { type, name: '', x: cx, y: cy, rot: 180, color: +v || 0, pose: 'stand' }; }
   else if (type === 'light') { const L = LIGHTS[v]; o = { type, kind: v, name: L.name, x: cx, y: cy, rot: LIGHTS[v].rotIcon ? 180 : 0, h: v === 'practical' ? 1.6 : 2.0, power: defaultLightPower(v) }; if (v === 'astera') { o.alen = 1; o.ah = 0; o.h = asteraH(o); } if (v === 'softbox') o.size = 90; if (v === 'panel') { o.w = 0.62; o.ph = 0.3; } if (v === 'p_fabric') o.h = 0.42; if (v === 'p_neon') { o.h = 1.5; o.neonText = 'NEON'; o.letterH = 25; o.w = neonDims(o).w; o.d = 0.04; o.name = ''; o.showLbl = false; } if (v === 'p_candle') o.h = 0.14; }
-  else if (type === 'prop') { const P = PROPS[v]; o = { type, kind: v, name: P.name, x: cx, y: cy, rot: 0, w: P.w, d: ON_TABLE.includes(v) ? P.d : Math.max(0.2, P.d), h: P.h }; if (v === 'shelf') { o.shelves = 5; o.h = 2.206; } if (FURN_DEF[v]) o.fc = FURN_DEF[v]; normalizePropSizes(o); }
+  else if (type === 'prop') { const P = PROPS[v]; o = { type, kind: v, name: P.name, x: cx, y: cy, rot: 0, w: P.w, d: ON_TABLE.includes(v) ? P.d : Math.max(0.2, P.d), h: P.h }; if (v === 'tv') setTvDiagonal(o,55); if (v === 'shelf') { o.shelves = 5; o.h = 2.206; } if (FURN_DEF[v]) o.fc = FURN_DEF[v]; normalizePropSizes(o); }
   else if (type === 'stage') { type='prop';o={type,kind:'stage',name:'Сцена',x:cx,y:cy,rot:0,w:3,d:3,h:Math.min(.6,stageMaxHeight())}; }
   else if (ROOM[type]) { const L = ROOM[type].len; if (type === 'wall') { cx = snap(cx, WALL_STEP); cy = snap(cy, WALL_STEP); } o = { type, x1: cx - L / 2, y1: cy, x2: cx + L / 2, y2: cy }; if (type === 'door') o.open = true; if (type === 'window') o.view = 'street'; }
   else if (type === 'note') { o = { type: 'note', text: 'Заметка', x: cx, y: cy }; }
@@ -14032,11 +14347,19 @@ function saveProjectFile() {
 function projectsDialog() {
   if (S.pid) projWrite(S.pid, S.project);
   const fmt = (ts) => new Date(ts).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const rows = () => projIndex().map(x => `<div class="prow${x.id === S.pid ? ' cur' : ''}"${x.id === S.pid ? '' : ` data-open="${x.id}" role="button" tabindex="0" title="Открыть проект"`}><div class="pinfo"><b>${esc(x.name)}</b><small>${fmt(x.updated)} · объектов: ${x.count}${x.id === S.pid ? ' · открыт' : ''}</small></div><button class="btn ghost" data-del="${x.id}" aria-label="Удалить ${esc(x.name)}">Удалить</button></div>`).join('');
-  dialog(`<h2>Мои проекты</h2><p>Проекты сохраняются в этом браузере.</p><div class="plist">${rows()}</div><div class="acts"><button class="btn" data-download-project>Скачать открытый проект</button></div>`, (d, close) => {
-    d.querySelector('[data-download-project]').onclick = saveProjectFile;
-    d.querySelector('.plist').addEventListener('keydown', (e) => { const o = e.target.closest('[data-open]'); if (o && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); o.click(); } });
+  const rows = () => projIndex().map(x => `<div class="prow${x.id === S.pid ? ' cur' : ''}"${x.id === S.pid ? '' : ` data-open="${x.id}" role="button" tabindex="0" title="Открыть проект"`}><div class="pinfo"><b>${esc(x.name)}</b><small>${fmt(x.updated)} · объектов: ${x.count}${x.id === S.pid ? ' · открыт' : ''}</small></div><div class="project-actions"><button class="btn ghost" data-copy="${x.id}" aria-label="Скопировать ${esc(x.name)}">Скопировать</button><button class="btn ghost" data-del="${x.id}" aria-label="Удалить ${esc(x.name)}">Удалить</button></div></div>`).join('');
+  dialog(`<h2>Мои проекты</h2><p>Проекты сохраняются в этом браузере.</p><div class="plist">${rows()}</div>`, (d, close) => {
+    d.querySelector('.plist').addEventListener('keydown', (e) => { if(e.target.closest('button'))return; const o = e.target.closest('[data-open]'); if (o && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); o.click(); } });
     d.querySelector('.plist').addEventListener('click', (e) => {
+      const copy=e.target.closest('[data-copy]');
+      if(copy){
+        const source=copy.dataset.copy===S.pid?S.project:projRead(copy.dataset.copy);
+        if(!source){toast('Проект не найден');return;}
+        const duplicate=JSON.parse(JSON.stringify(source));
+        duplicate.name='Копия_'+(source.name||'Без названия');
+        if(switchProject(null,duplicate)){close();toast('Копия проекта открыта');}
+        return;
+      }
       const del = e.target.closest('[data-del]');
       const o = !del && e.target.closest('[data-open]'); if (o) { close(); if(switchProject(o.dataset.open, null)) toast('Проект открыт'); return; }
       if (!del) return;
@@ -14442,16 +14765,24 @@ function fit() {
   objs().forEach(o => { const pts = isStage(o)?stageCorners(o):o.x1 !== undefined ? [[o.x1, o.y1], [o.x2, o.y2]] : o.type === 'stroke' ? [...o.pts] : [[o.x, o.y]]; if(lightMountable(o)&&lightMount(o)==='boom')pts.push(boomBase(o)); pts.forEach(([x, y]) => { minx = Math.min(minx, x); maxx = Math.max(maxx, x); miny = Math.min(miny, y); maxy = Math.max(maxy, y); }); });
   if (minx > maxx) { minx = 0; miny = 0; maxx = 8; maxy = 5; }
   minx -= 0.6; miny -= 0.6; maxx += 0.6; maxy += 0.6;
+  objs().filter(o=>o.type==='door'&&o.open!==false&&!doorInfo(o).inward).forEach(o=>{
+    const sg=segOf(o),sw=o.swing||1;
+    const x=o.x1+sg.nx*sg.len*sw,y=o.y1+sg.ny*sg.len*sw;
+    minx=Math.min(minx,x-1);maxx=Math.max(maxx,x+1);
+    miny=Math.min(miny,y-1);maxy=Math.max(maxy,y+1);
+  });
   // поля в пикселях под подписи по краям и сверху — под плавающие кнопки слоёв/масштаба (на телефоне они в две строки)
   const ov = plan.parentElement && plan.parentElement.querySelector('.ovl-tr'), top = ov ? Math.max(0, ov.getBoundingClientRect().bottom - r.top) : 0;
   const mobile = matchMedia('(max-width: 700px)').matches;
   const controls = document.querySelector('.ctrlcard').getBoundingClientRect();
   const mx = mobile ? 34 : 24, mt = Math.max(mx, top + 6);
   const mb = mobile && controls.height ? Math.max(30, r.bottom - controls.top + 12) : 24;
-  const W = Math.max(1, r.width - 2 * mx), H = Math.max(1, r.height - mt - mb);
+  const rail = document.querySelector('.tools').getBoundingClientRect();
+  const ml = !mobile && rail.width ? Math.max(mx, rail.right - r.left + 18) : mx;
+  const W = Math.max(1, r.width - ml - mx), H = Math.max(1, r.height - mt - mb);
   const s = Math.min(300, W / (maxx - minx), H / (maxy - miny));
   S.vp.minScale = Math.min(20, s);
-  S.vp.s = s; S.vp.ox = mx + (W - (maxx - minx) * s) / 2 - minx * s; S.vp.oy = mt + (H - (maxy - miny) * s) / 2 - miny * s; S.fitted = true;
+  S.vp.s = s; S.vp.ox = ml + (W - (maxx - minx) * s) / 2 - minx * s; S.vp.oy = mt + (H - (maxy - miny) * s) / 2 - miny * s; S.fitted = true;
 }
 $('zFit').onclick = () => { fit(); renderPlan(); };
 [['lyCones', 'cones'], ['lyLight', 'light'], ['lyGrid', 'grid']].forEach(([id, k]) => $(id).onclick = () => { S.layers[k] = !S.layers[k]; $(id).setAttribute('aria-pressed', S.layers[k]); renderPlan(); });
@@ -14717,6 +15048,8 @@ document.addEventListener('pointerdown', (e) => { if (S.pop && !e.target.closest
 
 
 // ---------- компоновка v2: рельс типов, зум, строка состояния ----------
+const railLabels = {rtCam:'Камеры',rtLight:'Свет',rtProp:'Реквизит',rtPrac:'Практикал',rtHero:'Герои',rtRoom:'Комната',rtNote:'Заметка',rtPip:'Кадр',drawBtn:'Рисование',rulerBtn:'Линейка'};
+Object.entries(railLabels).forEach(([id,label]) => { $(id).dataset.toolLabel = label; });
 function railOpen(key, btn) {
   if (S.view !== 'plan') setView('plan');
   const r = btn.getBoundingClientRect();
@@ -14750,6 +15083,25 @@ syncAddBtn(); if (mqAdd.addEventListener) mqAdd.addEventListener('change', syncA
 $('rtNote').onclick = () => addObject('note');
 $('rtPip').onclick = () => addObject('pip');
 document.body.dataset.view = 'plan';
+// Small-screen view controls share the bottom navigation rail.
+const mobileViewTools=document.createElement('span');mobileViewTools.className='mobile-view-tools';
+mobileViewTools.innerHTML=`<button class="rtool" id="mobileExp" aria-label="Коррекция экспозиции" aria-expanded="false" title="Экспозиция">Exp</button><button class="rtool" id="mobileLight" aria-label="Освещение" aria-pressed="true" title="Освещение"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 18h6M10 21h4M8 13a6 6 0 1 1 8 0c-1 1-1 2-1 3H9c0-1 0-2-1-3Z"/></svg></button><button class="rtool" id="mobileHome" aria-label="Исходный вид" title="Исходный вид"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>`;
+document.querySelector('.tools').append(mobileViewTools);
+$('mobileExp').onclick=()=>{
+  const open=document.body.classList.toggle('mobile-exp-open');
+  $('mobileExp').setAttribute('aria-expanded',open);
+};
+$('mobileHome').onclick=()=>$('v3Home').click();
+$('mobileLight').onclick=()=>{
+  if(S.view==='3d')$('v3Lit').click();
+  else if(S.view==='cams'){S.ov.lit=!S.ov.lit;cameraShadowsCancel(true);renderAll(true);}
+  $('mobileLight').setAttribute('aria-pressed',S.view==='3d'?V3.lit:S.ov.lit);
+};
+document.addEventListener('pointerdown',e=>{
+  if(!e.target.closest('#mobileExp,.ctrlcard')){
+    document.body.classList.remove('mobile-exp-open');$('mobileExp').setAttribute('aria-expanded','false');
+  }
+});
 $('saveBackup').onclick = saveProjectFile;
 // ---------- camera view ----------
 function setView(v) {
@@ -14766,6 +15118,12 @@ function setView(v) {
   $('planView').hidden = v !== 'plan'; $('camView').hidden = v !== 'cams'; $('view3d').hidden = v !== '3d';
   $('helpBtn').disabled = v !== 'plan';   /* справка по клавишам нужна только на схеме */
   document.body.dataset.view = v;
+  document.body.classList.remove('mobile-exp-open');
+  $('mobileExp')?.setAttribute('aria-expanded','false');
+  $('mobileLight')?.setAttribute('aria-pressed',v==='3d'?V3.lit:S.ov.lit);
+  const viewControls=document.querySelector('.ctrlcard');
+  const controlsParent=v==='cams'?document.querySelector('#camView .framebox'):document.querySelector('.body');
+  if(viewControls.parentElement!==controlsParent)controlsParent.append(viewControls);
   if (v === 'cams' && !S.activeCam) { const so = byId(S.sel); S.activeCam = so && so.type === 'camera' ? so.id : (cams()[0] || {}).id || null; }
   if (v === '3d' || v === 'cams') {
     viewLoadStart(v);
