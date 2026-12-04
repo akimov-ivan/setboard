@@ -6807,7 +6807,8 @@ function sizeCanvas(cv, w, h, cap) {
 }
 
 // ---------- Three.js engine ----------
-const t3TouchTablet=()=>matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)>=600;
+const t3TouchDevice=()=>matchMedia('(pointer:coarse)').matches||/Android/i.test(navigator.userAgent)||navigator.maxTouchPoints>1&&matchMedia('(hover:none)').matches;
+const t3TouchTablet=()=>t3TouchDevice()&&Math.min(screen.width,screen.height)>=600;
 const t3TabletQuality=()=>store.get('setboard-tablet-q')==='high'?'high':'fast';
 const T3 = { r: null, scene: null, key: '', byId: {}, helpers: null, tex: {}, failed: false, pend: 0, center: null,
   quality: t3TouchTablet()?t3TabletQuality():(store.get('setboard-q') === 'fast' ? 'fast' : 'high') };
@@ -6926,6 +6927,17 @@ function t3setup(r) {
   r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.CustomToneMapping; r.toneMappingExposure = 1.05;
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;   // VSM давал пятна на стенах и не пропускал солнце через окна
 }
+function t3SupportsShadowHistory(r){return !T3.compatLighting&&!!r?.extensions.has('EXT_color_buffer_float');}
+function t3EnableCompatLighting(r){
+  if(T3.compatLighting)return;
+  T3.compatLighting=true;T3.shaderError=null;
+  Object.assign(THREE.ShaderChunk,T3_BASE_LIGHT_CHUNKS);
+  const priorKey=THREE.Material.prototype.customProgramCacheKey;
+  THREE.Material.prototype.customProgramCacheKey=function(){return priorKey.call(this)+'|compat-lighting';};
+  T3.scene?.traverse(o=>{if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])m.needsUpdate=true;});
+  T3.shaderScene=null;T3.compiledVer=null;
+  if(r.userData)r.userData.screenShaderKey=null;
+}
 function t3size(r, w, h, ratio) {
   ratio = ratio === undefined ? 1 : ratio;
   if (r.getPixelRatio() !== ratio) r.setPixelRatio(ratio);
@@ -7011,6 +7023,9 @@ function t3cameraCompileSet(sc,cam){
 }
 function t3compile(r, sc, cam,preview=false) {
   if (T3.pendingBuild) return false;
+  if(T3.shaderError&&!T3.compileBusy&&!T3.compatLighting&&t3TouchDevice()){
+    t3EnableCompatLighting(r);T3.key='';t3compileRedraw();return false;
+  }
   if (!r.userData) r.userData = {};
   if (!r.compileAsync || r.userData.compileAsyncFailed || T3.compiledVer === T3.ver) return true;
   if (T3.compileBusy) return false;
@@ -7034,7 +7049,13 @@ function t3compile(r, sc, cam,preview=false) {
 }
 function t3init() {
   if (T3.r) return true; if (!has3()) return false;
-  try { const r = new THREE.WebGLRenderer({ antialias: true, stencil: true, preserveDrawingBuffer: true }); t3setup(r); T3.r = r; setTimeout(humansLoad, 0); return true; }
+  try { const r = new THREE.WebGLRenderer({ antialias: true, stencil: true, preserveDrawingBuffer: true }); t3setup(r); T3.r = r;
+    if(t3TouchTablet())t3EnableCompatLighting(r);
+    if(t3TouchDevice())r.debug.onShaderError=(gl,program,vertex,fragment)=>{
+      const log=[gl.getProgramInfoLog(program),gl.getShaderInfoLog(vertex),gl.getShaderInfoLog(fragment)].filter(Boolean).join('\n');
+      T3.shaderError=log||'Shader link failed';console.error('Setboard GPU shader:',T3.shaderError);V3.dirty=true;
+    };
+    setTimeout(humansLoad, 0); return true; }
   catch (e) { T3.failed = true; return false; }
 }
 function mat(key, color, o) {
@@ -7403,7 +7424,7 @@ function packLightVisibility(slots,grid,blockerKey) {
 }
 /* порядок источников в шейдере повторяет three: обход сцены, затем стабильная сортировка «с тенями — первыми»; нумерация отдельно по типам */
 function t3softSync(sc,directOnly=false) {
-  if (!sc) return; const ls = []; sc.traverseVisible(l => { if (l.isLight) ls.push(l); });
+  if (!sc||T3.compatLighting) return; const ls = []; sc.traverseVisible(l => { if (l.isLight) ls.push(l); });
   ls.sort((a, b) => (b.castShadow ? 2 : 0) - (a.castShadow ? 2 : 0) + (b.map ? 1 : 0) - (a.map ? 1 : 0));
   WINDOW_SHADOW_SLOTS.fill(-1);
   WINDOW_RECT_SLOTS.fill(-1);
@@ -7453,6 +7474,9 @@ function t3softSync(sc,directOnly=false) {
   WOCC_U.wallCnt.value = WOCC.blockers.length||areaObjects.length&&slots.some(s=>s.objectBlockers) ? 1 : 0;
   if(WOCC_U.wallCnt.value||WOCC.nc)packLightVisibility(slots,grid,blockerKey);else WOCC.origins.fill(-1);
 }
+// Keep the Three lighting chunks (including our legacy falloff calibration)
+// for drivers that cannot link the larger custom lighting program.
+const T3_BASE_LIGHT_CHUNKS=Object.fromEntries(['common','lights_pars_begin','lights_fragment_begin','lights_fragment_end','shadowmap_pars_fragment'].map(k=>[k,THREE.ShaderChunk[k]]));
 (function () {
   const C = THREE.ShaderChunk; let a = C.lights_pars_begin, b = C.lights_fragment_begin, ok = true;
   C.common='uniform float sbOrbitDraft;\n'+C.common;
@@ -8076,7 +8100,7 @@ function wallMat(o) {
     opt.normalMap = finishTex('laminate-normal', 'models/finishes/laminate-normal.webp', false, true); opt.normalScale = new THREE.Vector2(0.65, 0.65);
   }
   const material=mat('wall|' + fin + '|' + col, col, opt);
-  if(fin==='matte_metal'){material.envMapIntensity=1.15;material.userData.metalWall=true;material.customProgramCacheKey=()=> 'wall-metal-box-v1';}
+  if(fin==='matte_metal'){material.envMapIntensity=1.15;material.userData.metalWall=true;material.customProgramCacheKey=()=> 'wall-metal-box-v1'+(T3.compatLighting?'|compat':'');}
   return material;
 }
 // UV в метрах: рисунок одного масштаба на кусках любой длины и непрерывный по стене (над дверью, под окном)
@@ -13166,7 +13190,7 @@ function viewLoadPhraseReel() {
 let shadowRefineTimer=0;
 function resetShadowRefinement(){clearTimeout(shadowRefineTimer);shadowRefineTimer=0;SHADOW_PAIRS.value=2;V3.shadowPreviewPairs=2;}
 function scheduleShadowRefinement(){
-  if(SHADOW_PAIRS.value===8||shadowRefineTimer||!T3.lit||!T3.scene)return;
+  if(T3.compatLighting||SHADOW_PAIRS.value===8||shadowRefineTimer||!T3.lit||!T3.scene)return;
   const project=S.pid;
   shadowRefineTimer=setTimeout(function refine(){
     shadowRefineTimer=0;
@@ -13229,7 +13253,7 @@ const V3 = { r: null, az: 0.9, el: 0.62, dist: 10, tgt: null, dirty: true, raf: 
 const V3_MOTION_IDLE = 100, V3_NEAR_SCALE = 0.8, V3_MOTION_PIXELS=320000;
 const V3_ACCUM_FRAMES=8;
 const V3_MOBILE_PIXELS=600000;
-const v3Mobile=()=>matchMedia('(max-width:700px), (pointer:coarse)').matches;
+const v3Mobile=()=>matchMedia('(max-width:700px)').matches||t3TouchDevice();
 // While navigating, shade each pixel once and smooth edges in a short pass.
 // A stationary/exported frame retains the original hardware antialiasing.
 const V3_OUTPUT={target:null};
@@ -13430,7 +13454,7 @@ function v3AccumBefore(r,exposure,moving,quiet){
   if(quiet)return 0;
   const ready=S.view==='3d'&&V3.lit&&!moving&&!V3.drag&&!v3Keys.size&&!document.hidden&&!V3.exporting
     &&!T3.pendingBuild&&!T3.compileBusy&&!T3.bounceDirty&&!sceneAssetsPending()
-    &&exposure?.measured&&SHADOW_PAIRS.value===8&&r.extensions.has('EXT_color_buffer_float');
+    &&exposure?.measured&&SHADOW_PAIRS.value===8&&t3SupportsShadowHistory(r);
   if(!ready){v3AccumReset();return 0;}
   const t=V3.tgt,source=r.domElement;
   // Visibility is independent of exposure; adapting brightness must not restart it.
@@ -13847,10 +13871,14 @@ function draw3(quiet) {
     else if(accumulate===1)v3AccumAfter(r,sc,cam);
     else {
       const pairs=SHADOW_PAIRS.value;
-      if(!quiet&&V3.lit&&r.extensions.has('EXT_color_buffer_float'))SHADOW_PAIRS.value=Math.min(pairs,V3.shadowPreviewPairs);
+      if(!quiet&&V3.lit&&t3SupportsShadowHistory(r))SHADOW_PAIRS.value=Math.min(pairs,V3.shadowPreviewPairs);
       try{r.setRenderTarget(null);v3RenderFrame(r,sc,cam);}finally{SHADOW_PAIRS.value=pairs;}
     }
   }finally{v3GpuEnd(r,timing);WOCC_MOTION.value=0;ORBIT_DRAFT.value=0;SHADOW_PHASE.value=0;}
+  if(!quiet&&T3.shaderError&&t3TouchDevice()){
+    if(!T3.compatLighting){V3.dirty=true;return false;}
+    v3FailLoad('Графический драйвер не смог скомпилировать материалы даже в совместимом режиме.');return false;
+  }
   V3.fullFrame = true;
   // The driver can still be working after render() returns. Only dismiss
   // preparation once that first mobile frame has actually finished on the GPU.
@@ -15288,7 +15316,7 @@ async function export3D() {
     if (T3.scene !== sc) return;
     if (changed) render();
   }
-  if(lit&&r.extensions.has('EXT_color_buffer_float')){
+  if(lit&&t3SupportsShadowHistory(r)){
     V3_ACCUM.started=performance.now();
     for(let i=0;i<V3_ACCUM_FRAMES;i++){
       await frames(1);
@@ -15602,7 +15630,7 @@ function cameraShadowStoreThumb(c,image){
   THUMB[c.id]=entry;cv.getContext('2d').drawImage(cached,0,0);cv._thumbCached=entry;
 }
 function cameraShadowsRequest(delay=150){
-  if(S.view!=='cams'||!S.ov.lit)return;
+  if(S.view!=='cams'||!S.ov.lit||T3.compatLighting)return;
   cameraShadowsSync();
   if(!CAM_SHADOW.timer){
     if(delay===0){CAM_SHADOW.timer=-1;CAM_SHADOW_TASK.port2.postMessage(++CAM_SHADOW.ticket);}
@@ -15614,7 +15642,7 @@ function cameraShadowsPump(){
   if(S.view!=='cams'||!S.ov.lit){cameraShadowsCancel();return;}
   cameraShadowsSync();
   const r=T3.r;if(!r)return;
-  if(!r.extensions.has('EXT_color_buffer_float'))return;
+  if(!t3SupportsShadowHistory(r))return;
   if(T3.pendingBuild||T3.compileBusy||T3.bounceDirty||sceneAssetsPending()||drag||S.placing||SHADOW_PAIRS.value!==8||!exposureState?.measured||exposureState.pending||exposureState.start){cameraShadowsRequest(60);return;}
   const main=byId(S.activeCam),mc=$('mainCanvas');
   if(!main){cameraShadowsCancel();return;}
@@ -15733,7 +15761,7 @@ function renderCams() {
     const dofReady=cameraDof?.preparedRenderer===T3.r&&cameraDof?.preparedVer===T3.ver;
     const preview=!dofReady&&(CAM_MAIN.key!==key||resized);
     const cold=!T3.scene||T3.compiledVer==null||T3.compiledVer!==T3.ver;
-    const shadowPreviewPairs=S.ov.lit&&T3.r?.extensions.has('EXT_color_buffer_float')?2:SHADOW_PAIRS.value;
+    const shadowPreviewPairs=S.ov.lit&&t3SupportsShadowHistory(T3.r)?2:SHADOW_PAIRS.value;
     if (renderFrame(canvas, c, preview?{lit:S.ov.lit,q:.65,fastPreview:cold,shadowPreviewPairs}:{lit:S.ov.lit,dof:true,shadowPreviewPairs}) === false) {
       if (!firstFrameDone) loadingFrame(mc);
       return;
