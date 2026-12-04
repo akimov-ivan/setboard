@@ -1198,6 +1198,8 @@ body { background:var(--steel-shell); }
 /* Reserve pinch gestures for the plan/3D controls, even when JS is busy.
    Panel scrolling stays native; touch-action:none on canvases stays in force. */
 html,body { touch-action:pan-x pan-y; overscroll-behavior:none; }
+/* Reserve every gesture in the 3D workspace, including before its canvas exists. */
+body[data-view="3d"] .app,#view3d,#v3wrap,#viewLoading { touch-action:none; overscroll-behavior:none; }
 /* Use the application's own pressed states instead of the browser's blue tap overlay. */
 html { -webkit-tap-highlight-color:transparent; }
 .v3-load-error { position:absolute; z-index:12; left:50%; top:50%; transform:translate(-50%,-50%); width:min(340px,calc(100% - 32px)); box-sizing:border-box; padding:16px; border:1px solid var(--steel-edge); border-radius:var(--r-card); background:var(--steel-panel); color:var(--fg); box-shadow:var(--card-shadow); }
@@ -1470,6 +1472,8 @@ body[data-view="cams"] .ctrlcard {
 @keyframes view-load-phrases { to { transform:translateY(calc(-1 * var(--phrase-count) * var(--phrase-height))); } }
 @media(max-width:700px) {
   #menus .menu .sub-head,#menus .menu .mlabel { background:transparent; }
+  /* The scrim dismisses background taps, but must never swallow toolbar taps. */
+  body.pop-open .tools { z-index:61; }
   #menus .menu .sub-head { position:static; }
   body:is([data-view="3d"],[data-view="cams"]) .tools :is(#undoBtn,#redoBtn) { display:none!important; }
   body:is([data-view="3d"],[data-view="cams"]) .mobile-view-tools { display:flex; flex:1; justify-content:space-around; align-items:center; }
@@ -1491,6 +1495,10 @@ body[data-view="cams"] .ctrlcard {
   body.mobile-exp-open .exposure-label { display:none; }
   body.mobile-exp-open .exposure-stepper { width:100%; justify-content:space-between; }
   #mobileExp[aria-expanded="true"],#mobileLight[aria-pressed="true"] { background:var(--steel-lens); color:var(--steel-lens-fg); box-shadow:inset 0 1px 1px var(--steel-rim); }
+}
+@media(max-width:700px) and (hover:none) {
+  .tools :is(#drawBtn,#rulerBtn):not([aria-pressed="true"]) { background:transparent; color:var(--muted); box-shadow:none; }
+  .tools :is(#drawBtn,#rulerBtn)[aria-pressed="true"] { background:var(--toggle-on); color:var(--toggle-on-fg); box-shadow:none; }
 }
 @media(max-width:700px) {
   body[data-view="cams"] #camView { bottom:calc(76px + env(safe-area-inset-bottom,0px)); }
@@ -12714,8 +12722,9 @@ function meterExposure(entry, source, cam, sourceW, sourceH) {
   if (entry.measured || performance.now() < entry.due || sceneAssetsPending()||planPreviewMotion()) return null;
   const current = exposureValue(entry);
   const mobile3d=S.view==='3d'&&v3Mobile();
-  const busy=()=>planPreviewMotion()||T3.compileBusy||T3.pendingBuild||V3.motionUntil>performance.now()||(mobile3d&&(!!V3.drag||performance.now()-lastAct<250));
-  const probeDelay=mobile3d?85:24;
+  const phone3d=mobile3d&&v3Phone()&&!V3.exporting;
+  const busy=()=>planPreviewMotion()||T3.compileBusy||T3.pendingBuild||V3.motionUntil>performance.now()||(mobile3d&&(!!V3.drag||performance.now()-lastAct<(phone3d?1200:250)))||(phone3d&&(performance.now()<(V3.meterNotBefore||0)||v3DisplayBusy()));
+  const probeDelay=phone3d?180:mobile3d?85:24;
   const estimate = viewExposure(T3.r, T3.scene, true);
   const valid = () => exposureState === entry && S.pid === entry.project && exposureLightKey() === entry.token&&(!mobile3d||S.view==='3d');
   const samples = [];
@@ -12739,7 +12748,7 @@ function meterExposure(entry, source, cam, sourceW, sourceH) {
     // Validate the predicted target in both directions: LDR/ACES inversion is
     // approximate, so dark faces may need a further increase as well as a cut.
     let candidates=samples.filter(row=>exposureTarget([row.stats])<=next*1.18);
-    for(let pass=0;pass<4&&candidates.length;pass++){
+    for(let pass=0;pass<(phone3d?1:4)&&candidates.length;pass++){
       // Retain all other views' limits: an increase must still protect bright
       // set details and every face, including those not re-rendered this pass.
       for(const row of candidates){
@@ -13190,12 +13199,12 @@ function viewLoadPhraseReel() {
 let shadowRefineTimer=0;
 function resetShadowRefinement(){clearTimeout(shadowRefineTimer);shadowRefineTimer=0;SHADOW_PAIRS.value=2;V3.shadowPreviewPairs=2;}
 function scheduleShadowRefinement(){
-  if(T3.compatLighting||SHADOW_PAIRS.value===8||shadowRefineTimer||!T3.lit||!T3.scene)return;
+  if(T3.compatLighting||S.view==='3d'&&v3Phone()||SHADOW_PAIRS.value===8||shadowRefineTimer||!T3.lit||!T3.scene)return;
   const project=S.pid;
   shadowRefineTimer=setTimeout(function refine(){
     shadowRefineTimer=0;
     if(project!==S.pid||SHADOW_PAIRS.value===8)return;
-    if(S.view==='plan')return;
+    if(S.view==='plan'||S.view==='3d'&&v3Phone())return;
     if(T3.compileBusy||T3.pendingBuild||V3.motionUntil>performance.now()||V3.drag||performance.now()-lastAct<700||exposureState?.pending||exposureState?.start){scheduleShadowRefinement();return;}
     // The 3D preview stays at its initial quality until the complete shadow
     // history can be presented. Intermediate PCSS levels are not displayed.
@@ -13253,12 +13262,14 @@ const V3 = { r: null, az: 0.9, el: 0.62, dist: 10, tgt: null, dirty: true, raf: 
 const V3_MOTION_IDLE = 100, V3_NEAR_SCALE = 0.8, V3_MOTION_PIXELS=320000;
 const V3_ACCUM_FRAMES=8;
 const V3_MOBILE_PIXELS=600000;
+const V3_PHONE_PIXELS=350000;
 const v3Mobile=()=>matchMedia('(max-width:700px)').matches||t3TouchDevice();
+const v3Phone=()=>t3TouchDevice()&&!t3TouchTablet();
 // While navigating, shade each pixel once and smooth edges in a short pass.
 // A stationary/exported frame retains the original hardware antialiasing.
 const V3_OUTPUT={target:null};
 function v3RenderFrame(r,sc,cam){
-  if(V3.exporting||(!V3.drag&&V3.motionUntil<=performance.now())){
+  if(V3.exporting||(!v3Phone()&&!V3.drag&&V3.motionUntil<=performance.now())){
     r.setRenderTarget(null);r.render(sc,cam);V3.frameStats={calls:r.info.render.calls,triangles:r.info.render.triangles};return;
   }
   const o=V3_OUTPUT,w=r.domElement.width,h=r.domElement.height;
@@ -13420,13 +13431,27 @@ function v3AccumReset(release=false){
   if(v3Mobile())V3.shadowPreviewPairs=2;
   WOCC_U.sbShadowHistory.value=null;
   if(a.fence){V3.r.getContext().deleteSync(a.fence);a.fence=null;}
-  if(release){releaseShadowHistory(a);v3CancelFirstFrame();}
+  if(release){releaseShadowHistory(a);v3CancelFirstFrame();v3ClearDisplayFence();}
   if(release&&V3_OUTPUT.target){V3_OUTPUT.target.dispose();V3_OUTPUT.target=null;V3_OUTPUT.material.uniforms.image.value=null;}
 }
 function v3CancelFirstFrame(){
   const pending=V3.firstFrame;
   if(!pending)return;
   V3.firstFrame=null;clearTimeout(pending.timer);pending.gl.deleteSync(pending.fence);
+}
+function v3ClearDisplayFence(){
+  const pending=V3.displayFence;if(!pending)return;
+  V3.displayFence=null;pending.gl.deleteSync(pending.fence);
+}
+function v3DisplayBusy(){
+  const p=V3.displayFence;if(!p)return false;
+  if(p.gl.clientWaitSync(p.fence,0,0)===p.gl.TIMEOUT_EXPIRED)return true;
+  v3ClearDisplayFence();return false;
+}
+function v3FenceDisplay(r){
+  const gl=r.getContext();if(!gl.fenceSync)return;
+  const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);if(!fence)return;
+  V3.displayFence={gl,fence};gl.flush();
 }
 function v3WaitFirstFrame(r,exposure,cam){
   const gl=r.getContext();
@@ -13445,6 +13470,7 @@ function v3WaitFirstFrame(r,exposure,cam){
     }
     if(status===gl.WAIT_FAILED){v3FailLoad('Графический процессор сбросил подготовку кадра.');return;}
     v3CancelFirstFrame();viewLoadFinish('3d');
+    if(v3Phone())V3.meterNotBefore=performance.now()+2500;
     if(exposure)meterExposure(exposure,r.domElement,cam,r.domElement.width,r.domElement.height);
     scheduleShadowRefinement();
   };
@@ -13452,7 +13478,7 @@ function v3WaitFirstFrame(r,exposure,cam){
 }
 function v3AccumBefore(r,exposure,moving,quiet){
   if(quiet)return 0;
-  const ready=S.view==='3d'&&V3.lit&&!moving&&!V3.drag&&!v3Keys.size&&!document.hidden&&!V3.exporting
+  const ready=S.view==='3d'&&!v3Phone()&&V3.lit&&!moving&&!V3.drag&&!v3Keys.size&&!document.hidden&&!V3.exporting
     &&!T3.pendingBuild&&!T3.compileBusy&&!T3.bounceDirty&&!sceneAssetsPending()
     &&exposure?.measured&&SHADOW_PAIRS.value===8&&t3SupportsShadowHistory(r);
   if(!ready){v3AccumReset();return 0;}
@@ -13818,6 +13844,7 @@ function draw3Fast(r, sc, cam) {
 }
 function draw3(quiet) {
   if(!quiet&&V3.firstFrame)return true;
+  if(!quiet&&v3Phone()&&!V3.exporting&&v3DisplayBusy()){V3.dirty=true;return false;}
   if(!quiet)v3AccumCancelTask();
   // полную сборку (стены, режим света, качество, догрузка моделей) показываем через плашку; точечная правка прибора её не требует
   if (!VIEW_LOAD.active && !quiet) {
@@ -13833,8 +13860,10 @@ function draw3(quiet) {
   if(V3.gpuSceneVer!==T3.ver){V3.gpuSceneVer=T3.ver;V3.gpuScale=1;V3.gpuSlow=V3.gpuFast=0;V3.gpuFrame=0;}
   v3GpuPoll(r,interactive);
   const nativeRatio=Math.min(T3.quality==='high'?2:1,dpr);
-  const mobileRatio=v3Mobile()&&!quiet&&!V3.exporting?Math.min(nativeRatio,Math.sqrt(V3_MOBILE_PIXELS/(W*H))):nativeRatio;
-  const ratio=moving?Math.min(mobileRatio,v3MotionRatio(W,H,near,V3.lit,dpr)):mobileRatio;
+  const mobileRatio=v3Mobile()&&!quiet&&!V3.exporting?Math.min(nativeRatio,Math.sqrt((v3Phone()?V3_PHONE_PIXELS:V3_MOBILE_PIXELS)/(W*H))):nativeRatio;
+  // Keep the phone's already allocated drawing buffer on the very first
+  // pinch instead of reallocating it and compiling a new render path.
+  const ratio=v3Phone()&&!quiet&&!V3.exporting?Math.min(mobileRatio,1):moving?Math.min(mobileRatio,v3MotionRatio(W,H,near,V3.lit,dpr)):mobileRatio;
   if (T3.helpers) T3.helpers.visible = false;
   const cam=V3.camera||(V3.camera=new THREE.PerspectiveCamera(45,W/H,.05,200));
   if(cam.aspect!==W/H){cam.aspect=W/H;cam.updateProjectionMatrix();}const t=V3.tgt;
@@ -13871,7 +13900,7 @@ function draw3(quiet) {
     else if(accumulate===1)v3AccumAfter(r,sc,cam);
     else {
       const pairs=SHADOW_PAIRS.value;
-      if(!quiet&&V3.lit&&t3SupportsShadowHistory(r))SHADOW_PAIRS.value=Math.min(pairs,V3.shadowPreviewPairs);
+      if(!quiet&&V3.lit&&t3SupportsShadowHistory(r))SHADOW_PAIRS.value=v3Phone()&&!V3.exporting?(moving?2:4):Math.min(pairs,V3.shadowPreviewPairs);
       try{r.setRenderTarget(null);v3RenderFrame(r,sc,cam);}finally{SHADOW_PAIRS.value=pairs;}
     }
   }finally{v3GpuEnd(r,timing);WOCC_MOTION.value=0;ORBIT_DRAFT.value=0;SHADOW_PHASE.value=0;}
@@ -13883,6 +13912,10 @@ function draw3(quiet) {
   // The driver can still be working after render() returns. Only dismiss
   // preparation once that first mobile frame has actually finished on the GPU.
   if(!quiet&&v3Mobile()&&VIEW_LOAD.active&&VIEW_LOAD.progress<100&&v3WaitFirstFrame(r,exposure,cam))return true;
+  if(!quiet&&v3Phone()&&!V3.exporting){
+    if(VIEW_LOAD.active&&VIEW_LOAD.progress<100)V3.meterNotBefore=performance.now()+2500;
+    v3FenceDisplay(r);
+  }
   if (exposure && !moving && (accumulate===0||V3_ACCUM.count===V3_ACCUM_FRAMES)) meterExposure(exposure, r.domElement, cam, r.domElement.width, r.domElement.height);
   if (!quiet) {viewLoadFinish('3d');scheduleShadowRefinement();}
   if (quiet) {   // высокий LOD загружаем в GPU заранее; крошечный scissor не тратит время на лишние пиксели
@@ -14884,11 +14917,14 @@ plan.addEventListener('pointermove', (e) => {
 const touchEnd = (e) => { if (e.pointerType !== 'touch') return; TOUCH.delete(e.pointerId); if (!TOUCH.size) document.body.classList.remove('ptouch'); if (GEST) { e.stopImmediatePropagation(); if (TOUCH.size < 2) GEST = TOUCH.size ? GEST : null; } };
 plan.addEventListener('pointerup', touchEnd, true); plan.addEventListener('pointercancel', touchEnd, true);
 // касание схемы не порождает «призрачный» клик: иначе после выбора объекта клик попадал в открывшуюся под пальцем панель свойств
-let planTouchUp = -Infinity;   // время, когда отпустили палец, коснувшийся схемы
-plan.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') planTouchUp = performance.now(); }, true);
+let planTouchUp = null;
+// Every new physical pointerdown is a genuine new tap, even if it follows
+// a plan gesture immediately. Guard only the synthetic click from that gesture.
+window.addEventListener('pointerdown',()=>{planTouchUp=null;},true);
+plan.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') planTouchUp = {at:performance.now(),x:e.clientX,y:e.clientY}; }, true);
 // «призрачный» клик после касания схемы (браузер шлёт его в ту же точку ~через 0–300 мс) не должен попасть в открывшуюся под пальцем панель свойств
 ['click', 'mousedown', 'mouseup'].forEach(ev => window.addEventListener(ev, (e) => {
-  if (performance.now() - planTouchUp < 450 && !plan.contains(e.target)) { e.preventDefault(); e.stopPropagation(); }
+  if(planTouchUp&&performance.now()-planTouchUp.at<450&&!plan.contains(e.target)&&Math.hypot(e.clientX-planTouchUp.x,e.clientY-planTouchUp.y)<18){e.preventDefault();e.stopImmediatePropagation();}
 }, true));
 // страховка: палец отпущен вне схемы (над панелью свойств, меню) — всё равно забываем его
 window.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch' && TOUCH.has(e.pointerId)) { TOUCH.delete(e.pointerId); if (!TOUCH.size) { GEST = null; document.body.classList.remove('ptouch'); } } }, true);
@@ -14907,7 +14943,7 @@ function setDraw(on) {
   plan.classList.toggle('draw', on);
 }
 function setRuler(on) { if (on && S.draw) setDraw(false); S.ruler = on ? { a: null, b: null } : null; $('rulerBtn').setAttribute('aria-pressed', !!on); plan.classList.toggle('placing', !!on); renderPlan(); }
-$('rulerBtn').onclick = () => { setRuler(!S.ruler); if (S.ruler && S.view !== 'plan') setView('plan'); };
+$('rulerBtn').onclick = () => { if(S.pop){S.pop=null;renderMenus();}setRuler(!S.ruler); if (S.ruler && S.view !== 'plan') setView('plan'); else if(S.ruler&&matchMedia('(max-width:700px)').matches&&(S.sel||S.multi.size)){setSel([]);renderAll(true);} };
 // линейка: касание/клик — точка начала, следующее — точка конца, третье — новый замер; протяжка двигает схему (и пальцем, и мышью)
 let RP = null;
 plan.addEventListener('pointerdown', (e) => { if (!S.ruler || e.button) return; e.stopImmediatePropagation(); if (!e.isPrimary) { RP = null; return; }
@@ -15195,7 +15231,12 @@ $('zFit').onclick = () => { fit(); renderPlanViewport(); };
 $('menuBtn').onclick = () => { S.pop = S.pop && S.pop.startsWith('menu') ? null : 'menu'; renderMenus(); };
 $('addBtn').onclick = () => { S.pop = S.pop && S.pop.startsWith('add') ? null : 'add'; if (S.view !== 'plan' && S.pop) setView('plan'); renderMenus(); };
 $('undoBtn').onclick = undo; $('redoBtn').onclick = redo;
-$('drawBtn').onclick = () => { setDraw(!S.draw); if (S.draw && S.view !== 'plan') setView('plan'); };
+$('drawBtn').onclick = () => {
+  if(S.pop){S.pop=null;renderMenus();}
+  setDraw(!S.draw);
+  if(S.draw&&S.view!=='plan')setView('plan');
+  else if(S.draw&&matchMedia('(max-width:700px)').matches&&(S.sel||S.multi.size)){setSel([]);renderAll(true);}
+};
 $('tab-plan').onclick = () => setView('plan'); $('tab-cams').onclick = () => setView('cams'); $('tab-3d').onclick = () => setView('3d');
 // исходный вид 3D: камера по центру площадки, тот же ракурс и расстояние, что при первом открытии
 $('v3Home').onclick = () => { v3HomeView(); if(v3Mobile())v3CameraMoved(); V3.dirty = true; };
@@ -15514,8 +15555,13 @@ function railOpen(key, btn) {
 const mqBar = matchMedia('(max-width: 700px)');
 // Safari's gesture events can otherwise zoom the page across UI overlays.
 for(const name of ['gesturestart','gesturechange','gestureend'])document.addEventListener(name,e=>{
-  if(mqBar.matches)e.preventDefault();
+  if(mqBar.matches||t3TouchDevice())e.preventDefault();
 },{passive:false});
+// The loading overlay and canvas wrapper own multi-finger gestures from the
+// first touch. Cancel browser pinch zoom independently of the renderer.
+for(const el of [$('view3d'),$('viewLoading')])for(const name of ['touchstart','touchmove'])el.addEventListener(name,e=>{
+  if(e.touches.length>1&&e.cancelable)e.preventDefault();
+},{passive:false,capture:true});
 const navAnchors = new Map();
 function syncNav() {
   const tools = document.querySelector('.tools'), top = document.querySelector('.top');
@@ -15529,6 +15575,32 @@ function syncNav() {
   }
 }
 syncNav(); if (mqBar.addEventListener) mqBar.addEventListener('change', syncNav);
+
+// Some mobile browsers omit the synthetic click immediately after an SVG
+// drag (its original touch node was replaced). Activate a genuine toolbar
+// tap on pointerup and ignore only its subsequent duplicate native click.
+let mobileToolbarTap=null,mobileToolbarClick=null;
+document.addEventListener('pointerdown',e=>{
+  mobileToolbarTap=null;mobileToolbarClick=null;
+  if(!mqBar.matches||e.pointerType!=='touch'||!e.isPrimary)return;
+  const b=e.target.closest('.tools button,.ctrlcard button,.top button');
+  if(b&&!b.disabled)mobileToolbarTap={button:b,id:e.pointerId,x:e.clientX,y:e.clientY};
+},true);
+document.addEventListener('pointermove',e=>{
+  const t=mobileToolbarTap;if(t?.id===e.pointerId&&Math.hypot(e.clientX-t.x,e.clientY-t.y)>10)mobileToolbarTap=null;
+},true);
+document.addEventListener('pointercancel',e=>{if(mobileToolbarTap?.id===e.pointerId)mobileToolbarTap=null;},true);
+document.addEventListener('pointerup',e=>{
+  const t=mobileToolbarTap;if(t?.id!==e.pointerId)return;mobileToolbarTap=null;
+  const r=t.button.getBoundingClientRect();
+  if(t.button.disabled||!t.button.isConnected||Math.hypot(e.clientX-t.x,e.clientY-t.y)>10||e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;
+  mobileToolbarClick={at:performance.now(),x:e.clientX,y:e.clientY};
+  if(e.cancelable)e.preventDefault();t.button.click();
+},true);
+document.addEventListener('click',e=>{
+  const t=mobileToolbarClick;if(!t||!e.isTrusted||performance.now()-t.at>600||Math.hypot(e.clientX-t.x,e.clientY-t.y)>18)return;
+  e.preventDefault();e.stopImmediatePropagation();mobileToolbarClick=null;
+},true);
 
 /* на телефоне вместо всех типов — одна кнопка «Добавить» */
 const mqAdd = matchMedia('(max-width: 700px)');
