@@ -1198,6 +1198,8 @@ body { background:var(--steel-shell); }
 /* Reserve pinch gestures for the plan/3D controls, even when JS is busy.
    Panel scrolling stays native; touch-action:none on canvases stays in force. */
 html,body { touch-action:pan-x pan-y; overscroll-behavior:none; }
+/* Use the application's own pressed states instead of the browser's blue tap overlay. */
+html { -webkit-tap-highlight-color:transparent; }
 body[data-view="plan"] { background:var(--canvas); }
 #planView .stagewrap { inset:0; border:0; border-radius:0; background:var(--canvas); box-shadow:none; }
 .top { height:74px; gap:12px; padding:12px 22px; background:var(--steel-shell); border-bottom:1px solid var(--hair); }
@@ -1269,6 +1271,8 @@ body[data-view="plan"] { background:var(--canvas); }
 .inspector .seg button { border-radius:999px; height:calc(var(--ins-control) - 10px); }
 .inspector .tiltv { background:var(--steel-input); border:1px solid var(--hair2); border-radius:12px; }
 .inspector button.stp { border-radius:50%; width:var(--ins-control); height:var(--ins-control); box-shadow:inset 0 1px 1px var(--steel-rim); }
+.inspector :is(button.stp,input[type="number"][readonly]) { -webkit-tap-highlight-color:transparent; }
+.inspector button.stp:active { background:var(--active); }
 .inspector .light-toggle,.inspector .ins-x { border-radius:50%; }
 .inspector .del { height:var(--ins-control); min-height:var(--ins-control); }
 .inspector .tilt-q button { border-radius:999px; height:var(--ins-control); }
@@ -1318,6 +1322,7 @@ body:is([data-view="3d"],[data-view="cams"]) .ctrlcard { --fg:#f0f5ff; --muted:#
 }
 @media(max-width:700px) {
   :root { --workspace-gutter:8px; }
+  body[data-view="3d"] #v3wrap { inset:0; border-radius:0; border:0; }
   .top { height:auto; padding:6px 8px 8px; gap:5px; border-bottom:0; }
   body.native-android .top { padding-top:max(28px,env(safe-area-inset-top,0px)); }
   .top .tabs { padding:3px; gap:1px; }
@@ -1371,11 +1376,11 @@ body:is([data-view="3d"],[data-view="cams"]) .ctrlcard { --fg:#f0f5ff; --muted:#
 
 /* One capsule style for every property segment, including rug texture. */
 .inspector .seg {
-  padding:4px; gap:3px; border-radius:999px;
-  background:var(--steel-well); border:1px solid var(--hair); box-shadow:inset 0 1px 4px #0001;
+  padding:0; gap:3px; border-radius:999px;
+  background:var(--steel-well); border:0; box-shadow:inset 0 1px 4px #0001;
 }
 .inspector .seg button {
-  flex:1 1 0; min-width:0; height:24px; padding:0 10px;
+  flex:1 1 0; min-width:0; height:var(--ins-control); padding:0 10px;
   display:flex; align-items:center; justify-content:center;
   border-radius:999px; line-height:1.2; font-weight:400;
 }
@@ -1385,9 +1390,6 @@ body:is([data-view="3d"],[data-view="cams"]) .ctrlcard { --fg:#f0f5ff; --muted:#
 }
 .inspector .fld .v .seg[aria-label="Текстура ковра"] { width:168px; }
 .inspector .gobo-switch button { padding-inline:5px; }
-@media(max-width:700px) {
-  .inspector .seg button { height:32px; }
-}
 
 /* A single quiet scrollbar treatment for property panes, menus and galleries. */
 :root { --scroll-thumb:color-mix(in srgb,var(--muted) 45%,transparent); }
@@ -1396,7 +1398,25 @@ body:is([data-view="3d"],[data-view="cams"]) .ctrlcard { --fg:#f0f5ff; --muted:#
 *::-webkit-scrollbar-track,*::-webkit-scrollbar-corner { background:transparent; }
 *::-webkit-scrollbar-thumb { background:var(--scroll-thumb); border:0; border-radius:999px; }
 *::-webkit-scrollbar-thumb:hover { background:var(--muted); }
-*::-webkit-scrollbar-button { display:none; width:0; height:0; }
+*::-webkit-scrollbar-button { display:none!important; width:0; height:0; }
+
+/* Leave room for control shadows and keep the scrollbar outside the controls. */
+.inspector > .ins-body {
+  overflow-x:hidden; overflow-y:auto; scrollbar-gutter:stable;
+  margin-inline:-6px; padding:4px 8px 8px 6px;
+}
+@supports selector(::-webkit-scrollbar) {
+  .inspector > .ins-body {
+    scrollbar-width:auto!important; scrollbar-color:auto!important;
+  }
+  .inspector > .ins-body::-webkit-scrollbar { width:4px; }
+}
+@media(max-width:700px) {
+  /* Android/iOS can paint an overlay scrollbar without reserving a gutter. */
+  .inspector > .ins-body { padding-right:16px; }
+  #menus .menu { padding-right:16px; scrollbar-gutter:stable; }
+  .camview .camlist { padding-bottom:14px; }
+}
 
 /* Exposure occupies its own row below the camera image. */
 body[data-view="cams"] #camView .framebox { min-height:0; }
@@ -1408,6 +1428,20 @@ body[data-view="cams"] .ctrlcard {
 .plist .pinfo { flex:1 1 180px; min-width:0; }
 .plist .pinfo b { overflow-wrap:anywhere; }
 .project-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-left:auto; }
+.plist .prow .btn {
+  box-sizing:border-box; height:var(--toolbar-control-size); min-height:var(--toolbar-control-size);
+  padding:0 14px; border-radius:999px;
+}
+.plist .prow .btn.ghost {
+  background:var(--steel-tile); color:var(--fg); border:1px solid var(--hair2);
+  box-shadow:inset 0 1px 1px var(--steel-rim);
+}
+@media(hover:hover) {
+  .plist .prow .btn.ghost:hover {
+    background:var(--steel-lens); color:var(--steel-lens-fg); border-color:var(--steel-edge);
+    box-shadow:0 2px 6px var(--steel-shadow),inset 0 1px 1px var(--steel-rim); filter:none;
+  }
+}
 .mobile-view-tools { display:none; }
 /* Text and activity animate on the compositor, independently of scene JS. */
 .view-load-sub { --phrase-height:34px; position:relative; height:var(--phrase-height); overflow:hidden; }
@@ -1476,6 +1510,48 @@ body:is([data-view="3d"],[data-view="cams"]) .ctrlcard :is(.exposure-control,.ex
 }
 .catalog-group { font-size:var(--type-small); font-weight:var(--type-medium); line-height:1.4; letter-spacing:0; }
 .inspector .sld-v,.inspector output,.exposure-readout { font-variant-numeric:tabular-nums; }
+
+/* Layer toggles have an unmistakable ON state, also without hover. */
+:root[data-theme="light"] { --toggle-on:#43586e; --toggle-on-fg:#fff; --toggle-off:#e7edf2; --toggle-off-fg:#637483; }
+:root[data-theme="dark"] { --toggle-on:#e2ebf1; --toggle-on-fg:#263642; --toggle-off:#202a33; --toggle-off-fg:#9eafbc; }
+.ctrlcard :is(#lyGrid,#lyCones,#lyLight),.mobile-view-tools #mobileLight {
+  position:relative; background:var(--toggle-off); color:var(--toggle-off-fg);
+  border:1px solid var(--hair); box-shadow:none;
+}
+.ctrlcard :is(#lyGrid,#lyCones,#lyLight)[aria-pressed="true"],.mobile-view-tools #mobileLight[aria-pressed="true"] {
+  background:var(--toggle-on); color:var(--toggle-on-fg); border-color:var(--toggle-on);
+  box-shadow:0 2px 6px var(--steel-shadow);
+}
+.ctrlcard :is(#helpBtn,#zFit) { background:transparent; color:var(--fg); border-color:transparent; box-shadow:none; }
+@media(hover:hover) {
+  .ctrlcard :is(#helpBtn,#zFit):hover { background:var(--active); border-color:var(--hair2); }
+}
+
+/* Header and plan actions use the project-name field's control height. */
+:root { --toolbar-control-size:40px; }
+.top .pfield,.top #exportBtn,.top .tab {
+  box-sizing:border-box; height:var(--toolbar-control-size); min-height:var(--toolbar-control-size);
+}
+.top .tabs {
+  box-sizing:border-box; height:var(--toolbar-control-size); padding:0; border:0;
+  align-items:center;
+}
+.top :is(.iconbtn,.mbtn,#themeBtn),.ctrlcard .rtool.plan-only {
+  box-sizing:border-box; width:var(--toolbar-control-size); height:var(--toolbar-control-size);
+  min-height:var(--toolbar-control-size); padding:0; flex-shrink:0;
+}
+@media(max-width:700px) { :root { --toolbar-control-size:38px; } }
+
+/* Project menu is an icon-only button in both toolbar positions. */
+:is(.top,.tools) #menuBtn {
+  display:grid; place-items:center; box-sizing:border-box; padding:0;
+  gap:0; border-radius:50%;
+}
+:is(.top,.tools) #menuBtn svg { display:block; margin:0; flex:none; }
+:is(.top,.tools) #menuBtn[aria-expanded="true"] {
+  background:var(--steel-lens); color:var(--steel-lens-fg);
+  box-shadow:0 2px 6px var(--steel-shadow),inset 0 1px 1px var(--steel-rim);
+}
 </style>
 </head>
 <body>
@@ -5601,13 +5677,27 @@ const isStage = o => o?.type==='prop'&&o.kind==='stage';
 const STAGE_HEADROOM=1.8;
 const stageMaxHeight=(project=S.project)=>Math.max(.05,Math.floor((Math.max(2.3,project?.wh||3)-STAGE_HEADROOM+1e-9)*20)/20);
 const propSize5 = (v) => Math.round((Number(v) + 1e-9) * 20) / 20;
+// Practical adult-size furniture dimensions in metres: width, depth, overall height.
+// Seat and worktop heights are deliberately narrower than cabinet dimensions.
+const FURN_SIZE_LIMITS = {
+  chair:    {w:[.4,.65], d:[.4,.7], h:[.75,1.1]},
+  armchair: {w:[.65,1.25], d:[.65,1.2], h:[.75,1.2]},
+  sofa:     {w:[1.2,3.8], d:[.7,1.2], h:[.75,1.15]},
+  stool:    {w:[.3,.55], d:[.3,.55], h:[.55,.85]},
+  tround:   {w:[.6,2], d:[.6,2], h:[.65,.85]},
+  trect:    {w:[.7,3.5], d:[.5,1.4], h:[.65,.85]},
+  tcoffee:  {w:[.45,1.6], d:[.35,1], h:[.25,.6]},
+  bed:      {w:[.8,2.2], d:[1.8,2.3], h:[.65,1.4]},
+  shelf:    {w:[.6,2], d:[.3,.65]},
+  cabinet:  {w:[.35,2.4], d:[.3,.65], h:[.35,1.1]},
+  wardrobe: {w:[.5,3], d:[.4,.75], h:[1.5,2.7]}
+};
 function propSizeLimits(o, k, project=S.project) {
   if(o.kind==='christmas_tree'&&k==='h')return [1,3];
   if(isFlagPanel(o))return [.1,k==='h'?5:20];
   if(isStage(o)&&k==='h')return [.05,stageMaxHeight(project)];
   if (o.kind === 'curtain' && k === 'w') return o.single === true ? [1, 3] : [2, 6];
-  if (o.kind === 'shelf' && k === 'w') return [.6, 2];
-  if (o.kind === 'shelf' && k === 'd') return [.3, 1];
+  if (FURN_SIZE_LIMITS[o.kind]?.[k]) return FURN_SIZE_LIMITS[o.kind][k];
   if (o.kind === 'plant' && k === 'h') return [.2, 2];
   return [.05, k === 'h' ? 5 : 20];
 }
@@ -12518,6 +12608,9 @@ function meterExposure(entry, source, cam, sourceW, sourceH) {
   if (entry.pending) return entry.pending;
   if (entry.measured || performance.now() < entry.due || sceneAssetsPending()||planPreviewMotion()) return null;
   const current = exposureValue(entry);
+  const mobile3d=S.view==='3d'&&v3Mobile();
+  const busy=()=>planPreviewMotion()||T3.compileBusy||T3.pendingBuild||V3.motionUntil>performance.now()||(mobile3d&&(!!V3.drag||performance.now()-lastAct<250));
+  const probeDelay=mobile3d?85:24;
   const estimate = viewExposure(T3.r, T3.scene, true);
   const valid = () => exposureState === entry && S.pid === entry.project && exposureLightKey() === entry.token;
   const samples = [];
@@ -12526,12 +12619,12 @@ function meterExposure(entry, source, cam, sourceW, sourceH) {
     do {
       await new Promise(resolve=>setTimeout(resolve,50));
       if(!valid()||!T3.lit)return false;
-    }while(planPreviewMotion()||T3.pendingBuild||T3.compileBusy||!t3compile(T3.r,T3.scene,cam));
+    }while(busy()||!t3compile(T3.r,T3.scene,cam));
     const views=sceneExposureViews();
     for(const v of views){
       // Один общий замер на изменение света: не зависит от ракурса или списка камер.
-      await new Promise(resolve=>setTimeout(resolve,24));
-      while(valid()&&(planPreviewMotion()||T3.compileBusy||T3.pendingBuild||V3.motionUntil>performance.now()))await new Promise(resolve=>setTimeout(resolve,80));
+      await new Promise(resolve=>setTimeout(resolve,probeDelay));
+      while(valid()&&busy())await new Promise(resolve=>setTimeout(resolve,80));
       if(!valid()||!T3.lit)return false;
       const result=probeExposureScene(v.pc,v.width,v.height,estimate,probe,v);
       if(result)samples.push({view:v,stats:result.stats});
@@ -12546,8 +12639,8 @@ function meterExposure(entry, source, cam, sourceW, sourceH) {
       // set details and every face, including those not re-rendered this pass.
       for(const row of candidates){
         const v=row.view;
-        await new Promise(resolve=>setTimeout(resolve,24));
-        while(valid()&&(planPreviewMotion()||T3.compileBusy||T3.pendingBuild||V3.motionUntil>performance.now()))await new Promise(resolve=>setTimeout(resolve,80));
+        await new Promise(resolve=>setTimeout(resolve,probeDelay));
+        while(valid()&&busy())await new Promise(resolve=>setTimeout(resolve,80));
         if(!valid()||!T3.lit)return false;
         const result=probeExposureScene(v.pc,v.width,v.height,estimate,next,v);
         if(result)row.stats=result.stats;
@@ -12567,8 +12660,9 @@ function meterExposure(entry, source, cam, sourceW, sourceH) {
     if (!changed) return false;
     entry.from = exposureValue(entry);
     entry.target = next;
-    entry.start = performance.now();
-    scheduleExposureRedraw(0);
+    // On mobile avoid a series of full PBR redraws just to animate exposure.
+    entry.start = mobile3d?0:performance.now();
+    if(mobile3d)repaintExposure(true);else scheduleExposureRedraw(0);
     return true;
     })().catch(error => { console.warn('Exposure meter',error); return false; })
     .finally(() => { entry.pending = null;if(exposureState===entry&&entry.measured&&S.view==='3d')V3.dirty=true;if(exposureMaskResources){exposureMaskResources.scene.clear();exposureMaskResources.scene.add(exposureMaskResources.quad);exposureMaskResources.ver=null;exposureMaskResources.source=null;} });
@@ -13052,6 +13146,8 @@ function viewLoadCancel() {
 const V3 = { r: null, az: 0.9, el: 0.62, dist: 10, tgt: null, dirty: true, raf: 0, lit: true, drag: null, fullFrame: false, fastStart: false, fastHoldUntil: 0, motionUntil: 0, needsClear: true, shadowPreviewPairs: 2 };
 const V3_MOTION_IDLE = 100, V3_NEAR_SCALE = 0.8, V3_MOTION_PIXELS=320000;
 const V3_ACCUM_FRAMES=8;
+const V3_MOBILE_PIXELS=600000;
+const v3Mobile=()=>matchMedia('(max-width:700px), (pointer:coarse)').matches;
 // While navigating, shade each pixel once and smooth edges in a short pass.
 // A stationary/exported frame retains the original hardware antialiasing.
 const V3_OUTPUT={target:null};
@@ -13101,6 +13197,8 @@ function v3AccumContinue(ticket){
 V3_ACCUM_TASK.port1.onmessage=e=>{if(V3_ACCUM.task===-1)v3AccumContinue(e.data);};
 function v3AccumSchedule(delay=0){
   if(V3_ACCUM.task)return;
+  // Leave the browser a paint/input opportunity between expensive GPU passes.
+  if(v3Mobile())delay=Math.max(delay,32);
   const ticket=++V3_ACCUM.ticket;
   if(delay>0)V3_ACCUM.task=setTimeout(()=>v3AccumContinue(ticket),delay);
   else {V3_ACCUM.task=-1;V3_ACCUM_TASK.port2.postMessage(ticket);}
@@ -13215,8 +13313,30 @@ function v3AccumReset(release=false){
   const a=V3_ACCUM;SHADOW_PHASE.value=0;WOCC_U.sbShadowCached.value=0;a.key='';a.count=0;a.elapsed=0;
   WOCC_U.sbShadowHistory.value=null;
   if(a.fence){V3.r.getContext().deleteSync(a.fence);a.fence=null;}
-  if(release)releaseShadowHistory(a);
+  if(release){releaseShadowHistory(a);v3CancelFirstFrame();}
   if(release&&V3_OUTPUT.target){V3_OUTPUT.target.dispose();V3_OUTPUT.target=null;V3_OUTPUT.material.uniforms.image.value=null;}
+}
+function v3CancelFirstFrame(){
+  const pending=V3.firstFrame;
+  if(!pending)return;
+  V3.firstFrame=null;clearTimeout(pending.timer);pending.gl.deleteSync(pending.fence);
+}
+function v3WaitFirstFrame(r,exposure,cam){
+  const gl=r.getContext();
+  if(!gl.fenceSync)return false;
+  const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+  if(!fence)return false;
+  gl.flush();
+  const pending={gl,fence,timer:0,gen:VIEW_LOAD.gen};V3.firstFrame=pending;
+  const poll=()=>{
+    if(V3.firstFrame!==pending)return;
+    if(S.view!=='3d'||VIEW_LOAD.gen!==pending.gen){v3CancelFirstFrame();return;}
+    if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){pending.timer=setTimeout(poll,32);return;}
+    v3CancelFirstFrame();viewLoadFinish('3d');
+    if(exposure)meterExposure(exposure,r.domElement,cam,r.domElement.width,r.domElement.height);
+    scheduleShadowRefinement();
+  };
+  pending.timer=setTimeout(poll,32);return true;
 }
 function v3AccumBefore(r,exposure,moving,quiet){
   if(quiet)return 0;
@@ -13230,6 +13350,7 @@ function v3AccumBefore(r,exposure,moving,quiet){
     source.width,source.height,V3.az,V3.el,V3.dist,t.x,t.y,t.z].join('|');
   if(V3_ACCUM.key!==key){v3AccumReset();V3_ACCUM.key=key;V3_ACCUM.started=performance.now();}
   if(V3_ACCUM.count===V3_ACCUM_FRAMES)return 2;
+  if(v3Mobile())V3_ACCUM.idleUntil=Math.max(V3_ACCUM.idleUntil,lastAct+250);
   if(performance.now()<V3_ACCUM.idleUntil){V3.dirty=true;v3AccumSchedule(Math.ceil(V3_ACCUM.idleUntil-performance.now()));return 3;}
   // Never queue accumulated full-resolution renders ahead of new input. Poll one GPU
   // fence with a zero timeout; pointer/keyboard handlers can cancel at once.
@@ -13395,7 +13516,7 @@ function start3d() {
     V3.r.setRenderTarget(null); V3.r.setScissorTest(false); V3.r.clear(true, true, true);
     V3.needsClear = false;
   }
-  V3.fastStart = !V3.fullFrame; V3.dirty = true; cancelAnimationFrame(V3.raf);
+  V3.fastStart = !V3.fullFrame&&!v3Mobile(); V3.dirty = true; cancelAnimationFrame(V3.raf);
   v3CameraSettled();
   const tick = () => {
     if (S.view !== '3d') return;
@@ -13531,6 +13652,7 @@ function draw3Fast(r, sc, cam) {
   }
 }
 function draw3(quiet) {
+  if(!quiet&&V3.firstFrame)return true;
   if(!quiet)v3AccumCancelTask();
   // полную сборку (стены, режим света, качество, догрузка моделей) показываем через плашку; точечная правка прибора её не требует
   if (!VIEW_LOAD.active && !quiet) {
@@ -13545,7 +13667,9 @@ function draw3(quiet) {
   viewLoadProgress(32); const sc = t3build(V3.lit); if (T3.pendingBuild) return false;
   if(V3.gpuSceneVer!==T3.ver){V3.gpuSceneVer=T3.ver;V3.gpuScale=1;V3.gpuSlow=V3.gpuFast=0;V3.gpuFrame=0;}
   v3GpuPoll(r,interactive);
-  const ratio=moving?v3MotionRatio(W,H,near,V3.lit,dpr):Math.min(T3.quality==='high'?2:1,dpr);
+  const nativeRatio=Math.min(T3.quality==='high'?2:1,dpr);
+  const mobileRatio=v3Mobile()&&!quiet&&!V3.exporting?Math.min(nativeRatio,Math.sqrt(V3_MOBILE_PIXELS/(W*H))):nativeRatio;
+  const ratio=moving?Math.min(mobileRatio,v3MotionRatio(W,H,near,V3.lit,dpr)):mobileRatio;
   if (T3.helpers) T3.helpers.visible = false;
   const cam=V3.camera||(V3.camera=new THREE.PerspectiveCamera(45,W/H,.05,200));
   if(cam.aspect!==W/H){cam.aspect=W/H;cam.updateProjectionMatrix();}const t=V3.tgt;
@@ -13583,6 +13707,9 @@ function draw3(quiet) {
     }
   }finally{v3GpuEnd(r,timing);WOCC_MOTION.value=0;ORBIT_DRAFT.value=0;SHADOW_PHASE.value=0;}
   V3.fullFrame = true;
+  // The driver can still be working after render() returns. Only dismiss
+  // preparation once that first mobile frame has actually finished on the GPU.
+  if(!quiet&&v3Mobile()&&VIEW_LOAD.active&&VIEW_LOAD.progress<100&&v3WaitFirstFrame(r,exposure,cam))return true;
   if (exposure && !moving && (accumulate===0||V3_ACCUM.count===V3_ACCUM_FRAMES)) meterExposure(exposure, r.domElement, cam, r.domElement.width, r.domElement.height);
   if (!quiet) {viewLoadFinish('3d');scheduleShadowRefinement();}
   if (quiet) {   // высокий LOD загружаем в GPU заранее; крошечный scissor не тратит время на лишние пиксели
@@ -13746,7 +13873,11 @@ function colorBlock(o) {
 function lightSwatch(o) { if (!window.THREE) return '#fff'; const c = lightColor(o).clone().convertLinearToSRGB(); const m = Math.max(c.r, c.g, c.b, 1e-3); return '#' + new THREE.Color(c.r / m, c.g / m, c.b / m).getHexString(); }
 function field(label, inner) {
   const content = inner.replace(/^(<input type="number"[^>]*>)\s*([^<]*)$/, '$1<span class="field-unit">$2</span>');
-  return `<label class="fld"><span>${label}</span><span class="v">${content}</span></label>`;
+  // A row contains independent controls; wrapping it in a label also activates
+  // the first step button when the row or its value is clicked.
+  const controlId = content.match(/<(?:input|select)\b[^>]*\bid="([^"]+)"/)?.[1];
+  const named = controlId ? content.replace(`id="${controlId}"`, `id="${controlId}" aria-labelledby="${controlId}FieldLabel"`) : content;
+  return `<div class="fld"><span${controlId ? ` id="${controlId}FieldLabel"` : ''}>${label}</span><span class="v">${named}</span></div>`;
 }
 const INS_CHROME = () => `<button class="sheet-grip" data-act="inscompact" aria-label="${S.insCompact ? 'Развернуть свойства' : 'Свернуть свойства'}" aria-expanded="${!S.insCompact}"></button><button class="ins-x" type="button" data-act="insclose" aria-label="Закрыть свойства" title="Закрыть свойства"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>`;
 const INS_DELETE = `<button class="del" data-act="del" title="Можно отменить через Ctrl+Z">Удалить</button>`;
@@ -14810,8 +14941,6 @@ plan.addEventListener('pointermove', (e) => {
     let nw = drag.sx ? drag.sx * lx : O.w, nd = drag.sy ? drag.sy * ly : O.d;
     if (!e.shiftKey) { if (drag.sx) nw = snap(nw); if (drag.sy) nd = snap(nd); }
     nw = Math.max(0.05, nw); nd = Math.max(0.03, nd);
-    if (o.kind === 'curtain') nw = Math.max(o.single === true ? 1 : 2, Math.min(o.single === true ? 3 : 6, nw));
-    if (o.kind === 'shelf') { nw = Math.max(0.6, Math.min(2, nw)); nd = Math.max(0.3, Math.min(1, nd)); }
     if (o.type === 'prop') { const dims=propDims(o); if(drag.sx&&dims.includes('w'))nw=propSize(o,'w',nw); if(drag.sy&&dims.includes('d'))nd=propSize(o,'d',nd); }
     if(o.kind==='picture'&&drag.sx&&pictureImageData(o)){pictureResizeFrame(o,'w',nw);nw=o.w;}
     const [c0, c1] = R(drag.sx * nw / 2, drag.sy * nd / 2); o.w = nw; o.d = nd; o.x = Fx + c0; o.y = Fy + c1;
@@ -15144,7 +15273,16 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'KeyB') $('drawBtn').click(); else if (k === 'r' || e.code === 'KeyR') $('rulerBtn').click();
   else if ((k === 'q' || k === 'e') && S.sel) { const o = byId(S.sel); if (o && o.rot !== undefined && !isStage(o)) { checkpoint(); o.rot = ((o.rot + (k === 'e' ? 15 : -15)) % 360 + 360) % 360; renderAll(true); save(); } }
 });
-document.addEventListener('pointerdown', (e) => { if (S.pop && !e.target.closest('.tools, #menus, .top')) { S.pop = null; renderMenus(); } }, true);
+document.addEventListener('pointerdown', (e) => {
+  const mobile = matchMedia('(max-width: 700px)').matches;
+  if (mobile && S.view === 'plan' && e.button === 0 && plan.contains(e.target) &&
+      (S.pop || !$('inspector').hidden)) {
+    // Dismiss the sheet before the plan ever receives this pointer.
+    e.preventDefault(); e.stopImmediatePropagation();
+    S.pop = null; setSel([]); renderAll(true); return;
+  }
+  if (S.pop && !e.target.closest('.tools, #menus, .top')) { S.pop = null; renderMenus(); }
+}, true);
 
 
 // ---------- компоновка v2: рельс типов, зум, строка состояния ----------
