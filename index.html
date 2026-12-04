@@ -1200,6 +1200,10 @@ body { background:var(--steel-shell); }
 html,body { touch-action:pan-x pan-y; overscroll-behavior:none; }
 /* Use the application's own pressed states instead of the browser's blue tap overlay. */
 html { -webkit-tap-highlight-color:transparent; }
+.v3-load-error { position:absolute; z-index:12; left:50%; top:50%; transform:translate(-50%,-50%); width:min(340px,calc(100% - 32px)); box-sizing:border-box; padding:16px; border:1px solid var(--steel-edge); border-radius:var(--r-card); background:var(--steel-panel); color:var(--fg); box-shadow:var(--card-shadow); }
+.v3-load-error strong { font-size:var(--type-title); }
+.v3-load-error p { color:var(--muted); margin:8px 0 14px; }
+.v3-load-error .btn { margin:3px; }
 body[data-view="plan"] { background:var(--canvas); }
 #planView .stagewrap { inset:0; border:0; border-radius:0; background:var(--canvas); box-shadow:none; }
 .top { height:74px; gap:12px; padding:12px 22px; background:var(--steel-shell); border-bottom:1px solid var(--hair); }
@@ -1222,7 +1226,7 @@ body[data-view="plan"] { background:var(--canvas); }
   background:var(--steel-panel); border:1px solid var(--steel-edge); border-radius:var(--r-card); box-shadow:var(--card-shadow); backdrop-filter:none;
 }
 .tools .rtool { border-radius:999px; color:var(--fg); }
-.tools .rtool:hover,#menus .tile:hover { background:var(--steel-lens); color:var(--steel-lens-fg); border-color:var(--steel-edge); box-shadow:0 3px 9px var(--steel-shadow); }
+.tools .rtool:hover { background:var(--steel-lens); color:var(--steel-lens-fg); border-color:var(--steel-edge); box-shadow:0 3px 9px var(--steel-shadow); }
 .tools .rsep { background:var(--hair); }
 .btn,.menu .mi,.lchip,.inspector .del,.pill,.chipb { border-radius:999px; }
 :is(.iconbtn,.mbtn,.ins-x,.light-toggle,.stp,.sub-back,.menu-x,.pip-x,.dlg-close,.ibtn,.camadd,.view-home-icon,.exposure-control button) { border-radius:50%; }
@@ -1282,9 +1286,11 @@ body[data-view="plan"] { background:var(--canvas); }
 #menus .menu { padding:14px; }
 #menus .menu :is(.sub-head,.mlabel) { font-size:var(--type-title); }
 #menus .menu .mi { min-height:40px; padding:8px 12px; }
-#menus .tile { display:flex; justify-content:center; min-height:76px; padding:8px 4px; gap:6px; border-radius:18px; border:1px solid var(--steel-edge); background:var(--steel-tile); line-height:1.25; }
+#menus .tile { display:flex; justify-content:flex-start; min-height:76px; padding:8px 4px; gap:6px; border-radius:16px; border:1px solid transparent; background:transparent; color:var(--fg); box-shadow:none; line-height:1.25; transition:background .16s ease,color .16s ease; }
 #menus .tile svg { width:30px; height:30px; flex:none; }
-#menus .tile.sq { min-height:48px; min-width:48px; }
+#menus .tile.sq { min-height:48px; min-width:48px; justify-content:center; }
+@media(hover:hover) { #menus .tile:hover { background:var(--active); color:var(--fg); } }
+#menus .tile:active { background:var(--active); color:var(--fg); }
 .catalog-group { color:var(--muted); padding:10px 4px 6px; }
 .ctrlcard .rtool { border-radius:50%; background:var(--steel-tile); color:var(--fg); border:1px solid var(--steel-edge); box-shadow:inset 0 1px 1px var(--steel-rim); }
 .ctrlcard .rtool[aria-pressed="true"] { background:var(--steel-lens); color:var(--steel-lens-fg); border-color:var(--steel-input-border); }
@@ -1302,24 +1308,36 @@ body:is([data-view="3d"],[data-view="cams"]) .ctrlcard { --fg:#f0f5ff; --muted:#
 .view-load-track { margin-top:12px; }
 .view-load-fill { background:var(--brand); }
 @media(min-width:701px) {
-  .tools { left:18px; top:15px; width:124px; box-sizing:border-box; padding:6px; gap:3px; max-height:calc(100% - 30px); overflow:auto; scrollbar-width:none; }
-  .tools .rtool { width:110px; height:46px; display:flex; align-items:center; justify-content:flex-start; padding:0 8px; gap:7px; }
-  .tools .rtool svg { width:23px; height:23px; flex:none; }
-  .tools .rtool[data-tool-label]::after { content:attr(data-tool-label); font-size:var(--type-small); font-weight:var(--type-medium); line-height:1.4; white-space:nowrap; }
-  .tools .rsep { width:84px; margin-block:6px; }
+  .tools { left:18px; top:15px; width:calc(var(--toolbar-control-size) + 14px); box-sizing:border-box; padding:6px; gap:8px; max-height:calc(100% - 30px); overflow:auto; scrollbar-width:none!important; }
+  .tools::-webkit-scrollbar { display:none!important; width:0; height:0; }
+  .tools .rtool[data-tool-label] { width:var(--toolbar-control-size); height:var(--toolbar-control-size); display:grid; place-items:center; padding:0; gap:0; flex:0 0 var(--toolbar-control-size); border:0; border-radius:50%; color:var(--muted); background:transparent; box-shadow:none; transition:background .16s ease,color .16s ease,box-shadow .16s ease; }
+  .tools .rtool[data-tool-label] svg { width:24px; height:24px; display:block; }
+  .tools .rtool[data-tool-label]:is([aria-expanded="true"],[aria-pressed="true"]) { background:var(--steel-lens); color:var(--steel-lens-fg); box-shadow:inset 0 1px 1px var(--steel-rim); }
+  .tools .rsep { width:30px; margin-block:4px; }
   .inspector { top:15px; right:22px; max-height:calc(100% - 30px); }
   .camview { padding:16px 12px 12px; gap:16px; }
   #v3wrap { inset:0 12px 12px; }
   #menus .menu.grid6 { max-height:min(76dvh,640px); }
 }
 @media(min-width:701px) and (max-width:1000px), (min-width:701px) and (max-height:620px) {
-  .tools { width:62px; padding:6px; }
-  .tools .rtool { width:46px; height:42px; justify-content:center; padding:0; }
-  .tools .rtool[data-tool-label]::after { display:none; }
+  .tools { padding:6px; }
   .tools .rsep { width:30px; margin-block:3px; }
   .top { gap:5px; padding-inline:12px; }
   .top .tab { padding-inline:10px; }
 }
+:root[data-theme="light"] { --tab-well-solid:#e4e9ee; }
+:root[data-theme="dark"] { --tab-well-solid:#181f26; }
+:root { --tab-hover-bg:color-mix(in srgb,var(--fg) 11%,var(--tab-well-solid)); }
+@media(hover:hover) { .top .tab:hover:not([aria-selected="true"]) { background:var(--tab-hover-bg); } }
+.rail-tooltip { position:fixed; z-index:90; left:0; top:0; pointer-events:none; opacity:0; visibility:hidden; transform:translate(0,-50%); transition:opacity .14s ease,visibility 0s linear .14s; white-space:nowrap; border-radius:999px; padding:6px 10px; background:var(--tab-hover-bg); color:var(--fg); border:0; box-shadow:0 2px 6px var(--steel-shadow); font:var(--type-regular) var(--type-body)/1.4 var(--font-ui); }
+.rail-tooltip.visible { opacity:1; visibility:visible; transform:translate(0,-50%); transition-delay:0s; }
+.rail-tooltip[data-side="above"] { transform:translate(-50%,-100%); }
+.rail-tooltip[data-side="above"].visible { transform:translate(-50%,-100%); }
+@media(min-width:701px) and (hover:hover) {
+  .tools .rtool[data-tool-label]:not(:disabled):hover { background:var(--active); color:var(--fg); box-shadow:none; }
+  .tools .rtool[data-tool-label]:is([aria-expanded="true"],[aria-pressed="true"]):hover { background:var(--steel-lens); color:var(--steel-lens-fg); box-shadow:inset 0 1px 1px var(--steel-rim); }
+}
+@media(max-width:700px) { .rail-tooltip { display:none; } }
 @media(max-width:700px) {
   :root { --workspace-gutter:8px; }
   body[data-view="3d"] #v3wrap { inset:0; border-radius:0; border:0; }
@@ -1376,7 +1394,7 @@ body:is([data-view="3d"],[data-view="cams"]) .ctrlcard { --fg:#f0f5ff; --muted:#
 
 /* One capsule style for every property segment, including rug texture. */
 .inspector .seg {
-  padding:0; gap:3px; border-radius:999px;
+  margin-block:4px; padding:0; gap:3px; border-radius:999px;
   background:var(--steel-well); border:0; box-shadow:inset 0 1px 4px #0001;
 }
 .inspector .seg button {
@@ -1541,6 +1559,20 @@ body:is([data-view="3d"],[data-view="cams"]) .ctrlcard :is(.exposure-control,.ex
   min-height:var(--toolbar-control-size); padding:0; flex-shrink:0;
 }
 @media(max-width:700px) { :root { --toolbar-control-size:38px; } }
+
+/* The plan's view controls are a horizontal counterpart to the left rail. */
+body[data-view="plan"] .ctrlcard { padding:6px; gap:4px; border-radius:999px; }
+body[data-view="plan"] .ctrlcard .rtool.plan-only {
+  border:0; border-radius:50%; background:transparent; color:var(--muted); box-shadow:none;
+  place-items:center; transition:background .16s ease,color .16s ease,box-shadow .16s ease;
+}
+body[data-view="plan"] .ctrlcard .rtool.plan-only svg { width:24px; height:24px; }
+body[data-view="plan"] .ctrlcard .rtool.plan-only[aria-pressed="true"] {
+  background:var(--toggle-on); color:var(--toggle-on-fg); box-shadow:none;
+}
+@media(hover:hover) {
+  body[data-view="plan"] .ctrlcard .rtool.plan-only:not([aria-pressed="true"]):hover { background:var(--active); color:var(--fg); }
+}
 
 /* Project menu is an icon-only button in both toolbar positions. */
 :is(.top,.tools) #menuBtn {
@@ -6255,7 +6287,11 @@ function supportTop(o) {
 }
 function anchorOf(o) { return o.x1 !== undefined ? [(o.x1 + o.x2) / 2, (o.y1 + o.y2) / 2] : o.type === 'stroke' ? o.pts[0] : [o.x, o.y]; }
 // замкнутые помещения: грани планарного графа сегментов (ограниченные грани имеют положительную площадь)
+const ROOM_FACE_CACHE=new Map();
 function roomFaces(segs) {
+  // Only wall/opening coordinates matter; the viewport, props and selection do not.
+  const cacheKey=JSON.stringify(segs.map(s=>[s.x1,s.y1,s.x2,s.y2]));
+  if(ROOM_FACE_CACHE.has(cacheKey))return ROOM_FACE_CACHE.get(cacheKey);
   const K = (x, y) => Math.round(x * 100) + ',' + Math.round(y * 100);
   const pts = []; segs.forEach(s => { pts.push([s.x1, s.y1], [s.x2, s.y2]); });
   const node = {}, edges = {};
@@ -6275,17 +6311,52 @@ function roomFaces(segs) {
     let ar = 0; for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length]; ar += p.x * q.y - q.x * p.y; }
     faces.push({ poly, area: ar / 2 });
   }));
+  ROOM_FACE_CACHE.set(cacheKey,faces);
+  if(ROOM_FACE_CACHE.size>8)ROOM_FACE_CACHE.delete(ROOM_FACE_CACHE.keys().next().value);
   return faces;
 }
 const LBLPOS = {};   // фактический сдвиг подписи, выбранный раскладкой (для перетаскивания)
 // перерисовка схемы не чаще раза за кадр экрана — для частых событий (движение мыши, перетаскивание, жесты)
-let planRAF = 0;
-function renderPlanSoon() { if (planRAF) return; planRAF = requestAnimationFrame(() => { planRAF = 0; renderPlan(); }); }
+let planRAF=0,planPanOnly=false,planPanSettle=0,planPaint=null;
+function renderPlanSoon() {
+  clearTimeout(planPanSettle);planPanOnly=false;
+  if(planRAF)return;
+  planRAF=requestAnimationFrame(()=>{planRAF=0;planPanOnly?renderPlanViewport():renderPlan();});
+}
+function renderPlanViewportSoon(){
+  if(planRAF===0){planPanOnly=true;planRAF=requestAnimationFrame(()=>{planRAF=0;planPanOnly?renderPlanViewport():renderPlan();});}
+}
+function renderPlanViewport(){
+  const p=planPaint;
+  if(planRAF&&!planPanOnly)return renderPlan();
+  if(!p||p.project!==S.project||p.rev!==S.rev||!p.world.isConnected)return renderPlan();
+  // Zoom retains its existing accurate layout; only a translation reuses all nodes.
+  if(p.s!==S.vp.s)return renderPlan(null,true);
+  const {s,ox,oy}=S.vp;
+  p.world.setAttribute('transform',`matrix(${s} 0 0 ${s} ${ox} ${oy})`);
+  p.screen.setAttribute('transform',`translate(${ox-p.ox} ${oy-p.oy})`);
+  if(p.grid){p.grid.setAttribute('x',ox);p.grid.setAttribute('y',oy);}
+  // Labels at the viewport edge may choose a new side after navigation settles.
+  clearTimeout(planPanSettle);
+  if(ox!==p.ox||oy!==p.oy)planPanSettle=setTimeout(()=>{
+    if(S.view==='plan'&&planPaint===p&&!planRAF&&p.rev===S.rev)renderPlan(null,true);
+  },180);
+}
 const COARSE = matchMedia('(pointer: coarse)').matches;   // палец вместо мыши
 function boomIconRadius(o) { return Math.max(.0875, Math.min(.21875, lightSize(o.kind,o)*.25)); }
-function renderPlan(layout=null) {
+const PLAN_TOUCH_ZONES=new WeakMap();
+function planTouchZone(o,s){
+  if(o.x===undefined||o.type==='note'||o.type==='stroke')return '';
+  const key=[o.id,o.type,o.x,o.y,o.w,o.d,s].join('|'),old=PLAN_TOUCH_ZONES.get(o);
+  if(old?.key===key)return old.value;
+  const value=o.type==='prop'&&Math.max(o.w,o.d)*s>=44?'':`<circle cx="${o.x}" cy="${o.y}" r="${22/s}" fill="transparent" data-id="${esc(o.id)}"/>`;
+  PLAN_TOUCH_ZONES.set(o,{key,value});return value;
+}
+function renderPlan(layout=null,viewOnly=false) {
   if (planRAF) { cancelAnimationFrame(planRAF); planRAF = 0; }
-  S.rev = (S.rev || 0) + 1;
+  clearTimeout(planPanSettle);planPanOnly=false;
+  if(!viewOnly)S.rev = (S.rev || 0) + 1;
+  planPaint=null;
   const exporting=!!layout?.exporting,r=exporting?layout:plan.getBoundingClientRect();
   plan.setAttribute('viewBox', `0 0 ${r.width} ${r.height}`);
   const s = S.vp.s;
@@ -6505,27 +6576,19 @@ function renderPlan(layout=null) {
       }
     }
   }
-  plan.innerHTML = bg + `<g transform="${t}">${geo}${top}</g>` + scr;
+  const touch=COARSE&&!exporting?`<g data-plan-hit>${list.filter(o=>o.type!=='floor').map(o=>planTouchZone(o,s)).join('')}</g>`:'';
+  plan.innerHTML = bg + `<g data-plan-world transform="${t}">${geo}${top}${touch}</g><g data-plan-screen>${scr}</g>`;
   if(exporting)return;
-  // сенсорный экран: у мелких значков (свет, камеры, герои, мелкий реквизит) — невидимая зона касания не меньше ~44 px
-  // зоны лежат отдельным верхним слоем, чтобы героя на стуле или прибор у стола можно было взять, даже если рядом крупный предмет
-  const hitL = COARSE ? document.createElementNS('http://www.w3.org/2000/svg', 'g') : null;
-  if (COARSE) { const wg = plan.querySelector(':scope > g[transform]'); if (wg) wg.appendChild(hitL); }
-  if (COARSE) plan.querySelectorAll('g[data-id]').forEach(gr => {
-    const o = byId(gr.dataset.id); if (!o || o.x === undefined || o.type === 'note' || o.type === 'stroke') return;
-    if (o.type === 'prop' && Math.max(o.w, o.d) * s >= 44) return;   // крупную мебель и так легко взять
-    const need = 22 / s, c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    c.setAttribute('cx', o.x); c.setAttribute('cy', o.y); c.setAttribute('r', need); c.setAttribute('fill', 'transparent'); c.setAttribute('data-id', o.id);
-    if (hitL) hitL.appendChild(c);
-  });
-  // сенсорный экран: у каждой ручки (точки стены, направления, размера) — невидимая зона касания радиусом ~22 px поверх неё
-  const touchHandles=COARSE?[...plan.querySelectorAll('[data-handle]')].map(h=>({h,bb:h.getBBox(),cursor:getComputedStyle(h).cursor})):[];
-  touchHandles.forEach(({h,bb,cursor}) => {
+  // Handle geometry is known; avoid synchronous SVG layout/style queries on touch devices.
+  const touchHandles=COARSE?[...plan.querySelectorAll('[data-handle]')]:[];
+  touchHandles.forEach(h => {
+    const circle=h.localName==='circle',cx=circle?+h.getAttribute('cx'):+h.getAttribute('x')+ +h.getAttribute('width')/2,cy=circle?+h.getAttribute('cy'):+h.getAttribute('y')+ +h.getAttribute('height')/2;
     const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    c.setAttribute('cx', bb.x + bb.width / 2); c.setAttribute('cy', bb.y + bb.height / 2); c.setAttribute('r', 22); c.setAttribute('fill', 'transparent');
+    c.setAttribute('cx',cx); c.setAttribute('cy',cy); c.setAttribute('r', 22); c.setAttribute('fill', 'transparent');
     for (const at of h.attributes) if (at.name.startsWith('data-')) c.setAttribute(at.name, at.value);
-    c.setAttribute('class', 'handle'); c.style.cursor = cursor; h.after(c);
+    c.setAttribute('class', 'handle'); if(h.style.cursor)c.style.cursor=h.style.cursor; h.after(c);
   });
+  planPaint={project:S.project,rev:S.rev,s,ox:S.vp.ox,oy:S.vp.oy,world:plan.querySelector('[data-plan-world]'),screen:plan.querySelector('[data-plan-screen]'),grid:plan.querySelector('#gp')};
   { const wh = $('wallHint'); if (wh) {
       wh.hidden = !S.wallDraw || !matchMedia('(pointer: coarse)').matches;   /* мышь — без нижней панели, там Esc и двойной клик */
       if (S.wallDraw) { const W = S.wallDraw, n = W.pts.length, tx = $('whText'), coarse = matchMedia('(pointer: coarse)').matches;
@@ -6543,7 +6606,7 @@ function renderPlan(layout=null) {
         wh.classList.toggle('bare', !part); }
     } }
   $('planEmpty').hidden = objs().length > 0 || !!S.wallDraw || !!S.placing;
-  positionPreview(); renderPip();
+  if(!viewOnly){positionPreview(); renderPip();}
 }
 // дверь: куда открывается (внутрь/наружу помещения) и с какой стороны петли (если смотреть изнутри)
 function inPoly(x, y, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; }
@@ -6744,8 +6807,10 @@ function sizeCanvas(cv, w, h, cap) {
 }
 
 // ---------- Three.js engine ----------
+const t3TouchTablet=()=>matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)>=600;
+const t3TabletQuality=()=>store.get('setboard-tablet-q')==='high'?'high':'fast';
 const T3 = { r: null, scene: null, key: '', byId: {}, helpers: null, tex: {}, failed: false, pend: 0, center: null,
-  quality: store.get('setboard-q') === 'fast' ? 'fast' : 'high' };
+  quality: t3TouchTablet()?t3TabletQuality():(store.get('setboard-q') === 'fast' ? 'fast' : 'high') };
 const MAT = {};
 let modelRefreshTimer = 0;
 function modelsChanged() {
@@ -12504,7 +12569,17 @@ function ldrFrameCanvas({pixels,width,height}){
   ctx.putImageData(img,0,0);return cv;
 }
 let exposureMaskResources;
-function exposureMaskPass(r,pc,target,width,height){
+function exposureReadPixels(r,target,width,height,pixels,asyncRead){
+  if(asyncRead&&r.readRenderTargetPixelsAsync){
+    // Three issues a PBO read and returns immediately. Unbind the pack buffer
+    // while waiting so the shared renderer can still service interactive draws.
+    const result=r.readRenderTargetPixelsAsync(target,0,0,width,height,pixels);
+    r.getContext().bindBuffer(r.getContext().PIXEL_PACK_BUFFER,null);
+    return result;
+  }
+  r.readRenderTargetPixels(target,0,0,width,height,pixels);return null;
+}
+function exposureMaskPass(r,pc,target,width,height,asyncRead=false){
   if(!exposureMaskResources){
     const depthUniforms={sceneDepth:{value:null},nearPlane:{value:.05},farPlane:{value:100}};
     const depthMaterial=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,uniforms:depthUniforms,
@@ -12536,14 +12611,17 @@ function exposureMaskPass(r,pc,target,width,height){
   m.fixtureMaterial.uniforms.sceneDepth.value=target.depthTexture;m.fixtureMaterial.uniforms.resolution.value.set(width,height);
   if(m.target.width!==width||m.target.height!==height)m.target.setSize(width,height);
   const shadow=r.shadowMap.enabled;try{r.shadowMap.enabled=false;r.setRenderTarget(m.target);r.render(m.scene,pc);}finally{r.shadowMap.enabled=shadow;}
-  const pixels=new Uint8Array(width*height*4);r.readRenderTargetPixels(m.target,0,0,width,height,pixels);
-  const mask=new Uint8Array(width*height),depths=new Float32Array(width*height);
-  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-    const i=4*((height-1-y)*width+x),p=y*width+x;mask[p]=pixels[i+2]>127?1:0;depths[p]=(pixels[i]*256+pixels[i+1])*pc.far/65535;
-  }
-  return {mask,depths};
+  const pixels=new Uint8Array(width*height*4),read=exposureReadPixels(r,m.target,width,height,pixels,asyncRead);
+  const decode=()=>{
+    const mask=new Uint8Array(width*height),depths=new Float32Array(width*height);
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+      const i=4*((height-1-y)*width+x),p=y*width+x;mask[p]=pixels[i+2]>127?1:0;depths[p]=(pixels[i]*256+pixels[i+1])*pc.far/65535;
+    }
+    return {mask,depths};
+  };
+  return read?read.then(decode):decode();
 }
-function probeExposureScene(pc,width,height,estimate,probe,{overview=false,heroId=null,ownId=null}={}) {
+function probeExposureScene(pc,width,height,estimate,probe,{overview=false,heroId=null,ownId=null,asyncRead=false}={}) {
   const r=T3.r,sc=T3.scene;
   if(!r)return null;
   if(!exposureProbeTarget){exposureProbeTarget=makeLdrTarget(width,height);exposureProbeTarget.depthTexture=new THREE.DepthTexture(width,height,THREE.UnsignedInt248Type);exposureProbeTarget.depthTexture.format=THREE.DepthStencilFormat;}
@@ -12558,13 +12636,16 @@ function probeExposureScene(pc,width,height,estimate,probe,{overview=false,heroI
     setCuts(overview?pc.position:null);(T3.corr||[]).forEach(o=>o.visible=!overview);(T3.ceil||[]).forEach(o=>o.visible=!overview);
     cl=cullLights(sc,pc);shadowSync(r,cl.off);
     r.toneMappingExposure=probe;r.setRenderTarget(target);r.render(sc,pc);
-    const pixels=new Uint8Array(width*height*4);r.readRenderTargetPixels(target,0,0,width,height,pixels);
+    const pixels=new Uint8Array(width*height*4),read=exposureReadPixels(r,target,width,height,pixels,asyncRead);
     const frame={pixels,width,height};
-    const {mask,depths}=exposureMaskPass(r,pc,target,width,height);
     const faces=overview?[]:exposureFaces(pc,width,height,!!heroId).filter(f=>!heroId||f.id===heroId);
-    const stats=measureExposureStats(ldrFrameCanvas(frame),faces,probe,estimate,mask,depths);
-    if(heroId&&Number.isFinite(stats.face)){stats.highlight=Infinity;stats.fallback=Infinity;}
-    return {stats,frame,mask,depths};
+    const maskResult=exposureMaskPass(r,pc,target,width,height,asyncRead);
+    const measure=({mask,depths})=>{
+      const stats=measureExposureStats(ldrFrameCanvas(frame),faces,probe,estimate,mask,depths);
+      if(heroId&&Number.isFinite(stats.face)){stats.highlight=Infinity;stats.fallback=Infinity;}
+      return {stats,frame,mask,depths};
+    };
+    return read?Promise.all([read,maskResult]).then(([,mask])=>measure(mask)):measure(maskResult);
   }finally{
     cl?.restore();visible.forEach(([o,v])=>o.visible=v);
     cuts.forEach(([c,m,orig,stub])=>{c.mesh.material=m;c.mesh.userData.orig=orig;if(c.stub)c.stub.visible=stub;});
@@ -12612,7 +12693,7 @@ function meterExposure(entry, source, cam, sourceW, sourceH) {
   const busy=()=>planPreviewMotion()||T3.compileBusy||T3.pendingBuild||V3.motionUntil>performance.now()||(mobile3d&&(!!V3.drag||performance.now()-lastAct<250));
   const probeDelay=mobile3d?85:24;
   const estimate = viewExposure(T3.r, T3.scene, true);
-  const valid = () => exposureState === entry && S.pid === entry.project && exposureLightKey() === entry.token;
+  const valid = () => exposureState === entry && S.pid === entry.project && exposureLightKey() === entry.token&&(!mobile3d||S.view==='3d');
   const samples = [];
   entry.pending = (async () => {
     const probe=Math.min(.18,Math.max(.06,estimate));
@@ -12626,7 +12707,7 @@ function meterExposure(entry, source, cam, sourceW, sourceH) {
       await new Promise(resolve=>setTimeout(resolve,probeDelay));
       while(valid()&&busy())await new Promise(resolve=>setTimeout(resolve,80));
       if(!valid()||!T3.lit)return false;
-      const result=probeExposureScene(v.pc,v.width,v.height,estimate,probe,v);
+      const result=await probeExposureScene(v.pc,v.width,v.height,estimate,probe,{...v,asyncRead:mobile3d});
       if(result)samples.push({view:v,stats:result.stats});
     }
     if (!valid() || !samples.length) return false;
@@ -12642,7 +12723,7 @@ function meterExposure(entry, source, cam, sourceW, sourceH) {
         await new Promise(resolve=>setTimeout(resolve,probeDelay));
         while(valid()&&busy())await new Promise(resolve=>setTimeout(resolve,80));
         if(!valid()||!T3.lit)return false;
-        const result=probeExposureScene(v.pc,v.width,v.height,estimate,next,v);
+        const result=await probeExposureScene(v.pc,v.width,v.height,estimate,next,{...v,asyncRead:mobile3d});
         if(result)row.stats=result.stats;
       }
       const verified=exposureTarget(samples.map(row=>row.stats));
@@ -12651,6 +12732,7 @@ function meterExposure(entry, source, cam, sourceW, sourceH) {
       if(converged)break;
       candidates=samples.filter(row=>exposureTarget([row.stats])<=next*1.18);
     }
+    if(!valid())return false;
     T3.exposureThumbnails=null;
     entry.measured = true;
     const changed = Math.abs(Math.log2(next / current)) >= 0.03;
@@ -13101,7 +13183,7 @@ function scheduleShadowRefinement(){
 }
 function viewLoadStart(view) {
   const el = $('viewLoading'); if (!el) return;
-  clearTimeout(VIEW_LOAD.hideT); VIEW_LOAD.active = true; VIEW_LOAD.preview = false; VIEW_LOAD.view = view; VIEW_LOAD.gen++; VIEW_LOAD.progress = 0;
+  clearTimeout(VIEW_LOAD.hideT); VIEW_LOAD.active = true; VIEW_LOAD.preview = false; VIEW_LOAD.view = view; VIEW_LOAD.gen++; VIEW_LOAD.progress = 0; VIEW_LOAD.startedAt=performance.now();
   clearInterval(VIEW_LOAD.phraseT);
   viewLoadPhrase();
   viewLoadPhraseReel();
@@ -13310,7 +13392,8 @@ function bindShadowHistory(a,x=0,y=0){
 }
 function v3AccumReset(release=false){
   v3AccumCancelTask();
-  const a=V3_ACCUM;SHADOW_PHASE.value=0;WOCC_U.sbShadowCached.value=0;a.key='';a.count=0;a.elapsed=0;
+  const a=V3_ACCUM;SHADOW_PHASE.value=0;WOCC_U.sbShadowCached.value=0;a.key='';a.count=0;a.elapsed=0;a.mobilePass=null;
+  if(v3Mobile())V3.shadowPreviewPairs=2;
   WOCC_U.sbShadowHistory.value=null;
   if(a.fence){V3.r.getContext().deleteSync(a.fence);a.fence=null;}
   if(release){releaseShadowHistory(a);v3CancelFirstFrame();}
@@ -13327,11 +13410,16 @@ function v3WaitFirstFrame(r,exposure,cam){
   const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
   if(!fence)return false;
   gl.flush();
-  const pending={gl,fence,timer:0,gen:VIEW_LOAD.gen};V3.firstFrame=pending;
+  const pending={gl,fence,timer:0,gen:VIEW_LOAD.gen,started:performance.now()};V3.firstFrame=pending;
   const poll=()=>{
     if(V3.firstFrame!==pending)return;
     if(S.view!=='3d'||VIEW_LOAD.gen!==pending.gen){v3CancelFirstFrame();return;}
-    if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){pending.timer=setTimeout(poll,32);return;}
+    const status=gl.clientWaitSync(fence,0,0);
+    if(status===gl.TIMEOUT_EXPIRED){
+      if(performance.now()-pending.started>12000){v3FailLoad('Графический процессор не завершил первый кадр.');return;}
+      pending.timer=setTimeout(poll,32);return;
+    }
+    if(status===gl.WAIT_FAILED){v3FailLoad('Графический процессор сбросил подготовку кадра.');return;}
     v3CancelFirstFrame();viewLoadFinish('3d');
     if(exposure)meterExposure(exposure,r.domElement,cam,r.domElement.width,r.domElement.height);
     scheduleShadowRefinement();
@@ -13349,9 +13437,10 @@ function v3AccumBefore(r,exposure,moving,quiet){
   const key=[S.pid,S.rev,T3.ver,T3.occVer,T3.exposureTextureRev,
     source.width,source.height,V3.az,V3.el,V3.dist,t.x,t.y,t.z].join('|');
   if(V3_ACCUM.key!==key){v3AccumReset();V3_ACCUM.key=key;V3_ACCUM.started=performance.now();}
-  if(V3_ACCUM.count===V3_ACCUM_FRAMES)return 2;
-  if(v3Mobile())V3_ACCUM.idleUntil=Math.max(V3_ACCUM.idleUntil,lastAct+250);
-  if(performance.now()<V3_ACCUM.idleUntil){V3.dirty=true;v3AccumSchedule(Math.ceil(V3_ACCUM.idleUntil-performance.now()));return 3;}
+  if(V3_ACCUM.count<V3_ACCUM_FRAMES){
+    if(v3Mobile())V3_ACCUM.idleUntil=Math.max(V3_ACCUM.idleUntil,lastAct+400);
+    if(performance.now()<V3_ACCUM.idleUntil){V3.dirty=true;v3AccumSchedule(Math.ceil(V3_ACCUM.idleUntil-performance.now()));return 3;}
+  }
   // Never queue accumulated full-resolution renders ahead of new input. Poll one GPU
   // fence with a zero timeout; pointer/keyboard handlers can cancel at once.
   if(V3_ACCUM.fence){
@@ -13359,6 +13448,7 @@ function v3AccumBefore(r,exposure,moving,quiet){
     if(status===gl.TIMEOUT_EXPIRED){V3.dirty=true;v3AccumSchedule(1);return 3;}
     gl.deleteSync(V3_ACCUM.fence);V3_ACCUM.fence=null;
   }
+  if(V3_ACCUM.count===V3_ACCUM_FRAMES)return 2;
   SHADOW_PHASE.value=V3_ACCUM.count*2.39996323;
   return 1;
 }
@@ -13369,15 +13459,13 @@ function v3AccumPresent(r,sc,cam){
   try{r.setRenderTarget(null);r.setScissorTest(false);r.setViewport(0,0,r.domElement.width/r.getPixelRatio(),r.domElement.height/r.getPixelRatio());v3RenderFrame(r,sc,cam);}
   finally{WOCC_U.sbShadowCached.value=0;}
 }
-function shadowHistoryStep(r,sc,cam,a,w,h){
-  SHADOW_PHASE.value=a.count*2.39996323;
-  if(!a.count){shadowHistoryResources(r,sc,a,w,h);captureShadowReceivers(r,sc,cam,a);}
+function shadowHistoryUniforms(a,cam){
   const u=a.filter.uniforms;u.receiverPosition.value=a.source.texture;u.previousShadows.value=a.history[(a.count+1)%2].texture;u.weight.value=1/(a.count+1);u.receiverEye.value.copy(cam.position);
-  r.setScissorTest(false);
-  for(let layer=0;layer<a.layers;layer++){
+  return u;
+}
+function shadowHistoryLayer(a,u,layer){
     u.layer.value=layer;
     u.depthOnly.value=layer===a.layers-1?1:0;
-    if(u.depthOnly.value&&a.count>1)continue;
     for(let i=0;i<4;i++){
       const index=layer*4+i,l=a.lights[index],sh=l?.shadow;
       u['settings'+i].value.set(sh?.intensity??1,sh?.bias||0,sh?.normalBias||0,sh?.map?1:0);
@@ -13386,13 +13474,49 @@ function shadowHistoryStep(r,sc,cam,a,w,h){
       u['shadow'+i].value=sh.map.texture;u['projection'+i].value.copy(sh.matrix);u['mapSize'+i].value.copy(sh.mapSize);
       u['parameters'+i].value.fromArray(PCSS_SPOTS,index*4);
     }
+}
+function shadowHistoryStep(r,sc,cam,a,w,h){
+  SHADOW_PHASE.value=a.count*2.39996323;
+  if(!a.count){shadowHistoryResources(r,sc,a,w,h);captureShadowReceivers(r,sc,cam,a);}
+  const u=shadowHistoryUniforms(a,cam);
+  r.setScissorTest(false);
+  for(let layer=0;layer<a.layers;layer++){
+    if(layer===a.layers-1&&a.count>1)continue;
+    shadowHistoryLayer(a,u,layer);
     r.setRenderTarget(a.history[a.count%2],layer);r.render(a.scene,a.camera);
   }
   r.setRenderTarget(null);a.count++;a.elapsed=performance.now()-a.started;
   const gl=r.getContext();if(a.count<V3_ACCUM_FRAMES&&gl.fenceSync){a.fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();}
 }
+// Mobile GPUs must not receive multiple full-screen PCSS layers in one burst.
+// Keep all eight samples, but submit one bounded strip and wait for its fence.
+function v3MobileHistoryStep(r,sc,cam,a,w,h){
+  const fence=()=>{const gl=r.getContext();if(gl.fenceSync){a.fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();}};
+  if(!a.mobilePass){
+    shadowHistoryResources(r,sc,a,w,h);captureShadowReceivers(r,sc,cam,a);
+    a.mobilePass={layer:0,y:0};fence();return;
+  }
+  const p=a.mobilePass,target=a.history[a.count%2],u=shadowHistoryUniforms(a,cam);
+  SHADOW_PHASE.value=a.count*2.39996323;
+  shadowHistoryLayer(a,u,p.layer);
+  const height=Math.min(h-p.y,Math.max(1,Math.floor(160000/w)));
+  const old=target.scissor.clone(),test=target.scissorTest;
+  try{
+    target.scissor.set(0,p.y,w,height);target.scissorTest=true;
+    r.setRenderTarget(target,p.layer);r.render(a.scene,a.camera);
+  }finally{target.scissor.copy(old);target.scissorTest=test;r.setRenderTarget(null);r.setScissorTest(false);}
+  p.y+=height;
+  if(p.y>=h){p.y=0;p.layer++;}
+  if(p.layer>=a.layers-(a.count>1?1:0)){p.layer=0;a.count++;a.elapsed=performance.now()-a.started;}
+  fence();
+}
 function v3AccumAfter(r,sc,cam){
-  const a=V3_ACCUM;shadowHistoryStep(r,sc,cam,a,r.domElement.width,r.domElement.height);
+  const a=V3_ACCUM;
+  if(v3Mobile()&&!V3.exporting){
+    v3MobileHistoryStep(r,sc,cam,a,r.domElement.width,r.domElement.height);
+    V3.dirty=true;if(!V3.exporting)v3AccumSchedule();return;
+  }
+  shadowHistoryStep(r,sc,cam,a,r.domElement.width,r.domElement.height);
   // Keep the immediate preview untouched until every shadow sample is ready.
   if(a.count===V3_ACCUM_FRAMES)v3AccumPresent(r,sc,cam);
   if(a.count<V3_ACCUM_FRAMES){V3.dirty=true;if(!V3.exporting)v3AccumSchedule();}
@@ -13509,7 +13633,8 @@ function v3HomeView() {
 }
 
 function start3d() {
-  if (!ensureV3()) { start3d0(); viewLoadCancel(); return; }
+  if(V3.loadFailed)return;
+  if (!ensureV3()) { if(v3Mobile())v3FailLoad('Браузер не смог запустить WebGL.');else{start3d0();viewLoadCancel();}return; }
   if(!V3.fullFrame&&S.view==='3d')v3HomeView();
   // WebGL-холст общий: до первого кадра нового вида очищаем его, чтобы не мелькал кадр прошлой вкладки
   if (V3.needsClear) {
@@ -13519,17 +13644,32 @@ function start3d() {
   V3.fastStart = !V3.fullFrame&&!v3Mobile(); V3.dirty = true; cancelAnimationFrame(V3.raf);
   v3CameraSettled();
   const tick = () => {
-    if (S.view !== '3d') return;
+    if (S.view !== '3d'||V3.loadFailed) return;
     const now = performance.now();
+    if(v3Mobile()&&VIEW_LOAD.active&&VIEW_LOAD.view==='3d'&&VIEW_LOAD.progress<100&&now-VIEW_LOAD.startedAt>45000){
+      v3FailLoad(T3.compileBusy?'Графический драйвер не завершил подготовку материалов.':T3.pendingBuild?'Не удалось завершить сборку сцены.':'Не удалось завершить подготовку 3D.');return;
+    }
     v3MoveKeys(now);
     if (now >= V3.motionUntil&&!V3.drag&&!v3Keys.size) v3CameraSettled();
     if (!V3.exporting && V3.dirty && !V3_ACCUM.task && now >= V3.fastHoldUntil) {
-      try { draw3(); } catch (e) { console.error(e); }
+      try { draw3(); } catch (e) { console.error(e);if(v3Mobile()&&VIEW_LOAD.active)v3FailLoad('Графический движок не смог отрисовать сцену.'); }
     }
     V3.raf = requestAnimationFrame(tick);
   };
   // тяжёлый кадр — после того как вкладка уже отрисовалась (двойной rAF), чтобы переключение было мгновенным
   V3.raf = requestAnimationFrame(() => { V3.raf = requestAnimationFrame(tick); });
+}
+function v3FailLoad(message){
+  if(S.view!=='3d')return;
+  V3.loadFailed=true;V3.dirty=false;v3AccumCancelTask();v3CancelFirstFrame();viewLoadCancel();
+  console.warn('3D preparation:',message);
+  $('v3LoadError')?.remove();
+  const box=document.createElement('div');box.id='v3LoadError';box.className='v3-load-error';
+  const title=document.createElement('strong');title.textContent='Не удалось открыть 3D';
+  const detail=document.createElement('p');detail.textContent=message;
+  const back=document.createElement('button');back.className='btn';back.textContent='К схеме';back.onclick=()=>setView('plan');
+  const retry=document.createElement('button');retry.className='btn primary';retry.textContent='Перезагрузить страницу';retry.onclick=()=>{if(t3TouchTablet())store.set('setboard-tablet-q','fast');location.reload();};
+  box.append(title,detail,back,retry);$('v3wrap').append(box);
 }
 function start3d0() {
   const wrap = $('v3wrap');
@@ -13544,6 +13684,7 @@ function ensureV3() {
     if (!t3init()) return false;   /* один WebGL-контекст на 3D, камеры и PIP: не компилируем шейдеры повторно */
     V3.r = T3.r;
     const cv = V3.r.domElement; cv.className = 'v3cv'; cv.setAttribute('aria-label', '3D-вид площадки'); wrap.appendChild(cv);
+    cv.addEventListener('webglcontextlost',()=>{if(v3Mobile()&&S.view==='3d')v3FailLoad('Браузер потерял графический контекст.');});
     cv.addEventListener('contextmenu', (e) => e.preventDefault());
     // сенсорный экран: один палец — вращение, два пальца — щипок (масштаб) и сдвиг
     const T = new Map(); let pinch = null;
@@ -13685,7 +13826,11 @@ function draw3(quiet) {
     setTimeout(() => { V3.dirty = true; }, 400);
     return true;
   }
-  if(!V3.fullFrame&&sceneAssetsPending())return false;
+  // A slow/missing model must not hold an entire tablet scene indefinitely.
+  if(!V3.fullFrame&&sceneAssetsPending()&&(!v3Mobile()||performance.now()-(VIEW_LOAD.startedAt||0)<12000)){
+    if(v3Mobile()){V3.dirty=true;V3.fastHoldUntil=performance.now()+200;}
+    return false;
+  }
   const prepared=t3compile(r,sc,cam);
   if (!prepared) { if (!quiet && !VIEW_LOAD.active) viewLoadStart('3d'); return false; }
   t3size(r, W, H, ratio); r.setScissorTest(false); r.setViewport(0, 0, W, H);
@@ -13821,7 +13966,7 @@ function capBlock(o) {
 }
 // блок цвета прибора: CCT / HSI и яркость — ползунок + поле с числом
 function slider(id, label, min, max, step, val, unit, track) {
-  if (/^(Наклон|Высота|Яркость|Температура)/.test(label)) {
+  if (id==='inSkyPower'||/^(Наклон|Высота|Яркость|Температура)/.test(label)) {
     return `<div class="sld"><div class="sld-h"><span id="${id}Label">${label}</span><span class="sld-v"><output id="${id}N" for="${id}">${val}</output>${unit}</span></div><input type="range" id="${id}" aria-labelledby="${id}Label" data-pair="${id}N" min="${min}" max="${max}" step="${step}" value="${val}" ${track ? `style="--trk:${track}"` : ''}></div>`;
   }
   return `<div class="sld"><div class="sld-h"><span id="${id}Label">${label}</span><span class="sld-v"><input type="number" class="nostp" id="${id}N" aria-labelledby="${id}Label" data-pair="${id}" min="${min}" max="${max}" step="${step}" value="${val}">${unit}</span></div>`
@@ -14349,6 +14494,7 @@ function renderMenus() {
   if (!S.pop) S.rail = false;
   $('menuBtn').setAttribute('aria-expanded', !!(S.pop && S.pop.startsWith('menu')));
   $('addBtn').setAttribute('aria-expanded', !!(S.pop && S.pop.startsWith('add')));
+  for(const [id,key] of [['rtCam','add-cam'],['rtLight','add-light'],['rtProp','add-prop'],['rtPrac','add-prac'],['rtHero','add-hero'],['rtRoom','add-room']])$(id).setAttribute('aria-expanded',!!(S.rail&&S.pop===key));
   document.body.classList.toggle('pop-open', !!S.pop);
   if (S.pop) h += '<button class="menu-scrim" data-close-menu aria-label="Закрыть меню"></button>';
   if (S.pop === 'menu' || S.pop === 'menu-exp') {
@@ -14401,7 +14547,7 @@ function renderMenus() {
         ${it('add-light', 'Свет', ci('light'))}
         ${it('add-prop', 'Реквизит', ci('prop'))}
         ${it('add-prac', 'Практикал', ci('prac'))}
-        ${it('add-room', 'Комната', ci('room'))}
+        ${it('add-room', 'Объекты комнаты', ci('room'))}
         <button class="mi" role="menuitem" data-add="note">${ci('note')}Заметка</button>
         <button class="mi" role="menuitem" data-add="pip">${ci('pip')}Кадр</button>`;
       if (track) h += trackBox('sub ' + track.cls, `top:${track.top}px`);
@@ -14511,7 +14657,8 @@ function revealSel(n) {
   if (x < L || y < T || y > B) return;
   const sheet = ir.left - pr.left < 60;   // на телефоне панель — снизу: двигаем схему вверх
   const dx = sheet ? 0 : L - 8 - x, dy = sheet ? (T - 10) - y : 0, ox0 = S.vp.ox, oy0 = S.vp.oy, t0 = performance.now();
-  const step = (now) => { const k = Math.min(1, (now - t0) / 220), e = 1 - Math.pow(1 - k, 3); S.vp.ox = ox0 + dx * e; S.vp.oy = oy0 + dy * e; renderPlan(); if (k < 1) requestAnimationFrame(step); };
+  const project=S.project;
+  const step = (now) => { if(S.view!=='plan'||S.project!==project||S.sel!==o.id)return;const k = Math.min(1, (now - t0) / 220), e = 1 - Math.pow(1 - k, 3); S.vp.ox = ox0 + dx * e; S.vp.oy = oy0 + dy * e; renderPlanViewport(); if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
 // герой, поставленный на стул/кресло/диван, садится на него лицом вперёд; иначе — стоит
@@ -14562,7 +14709,7 @@ function menuAction(a) {
   if (a === 'open') $('fileIn').click();
   if (a === 'savefile') saveProjectFile();
   if (a === 'export') exportCams();
-  if (a === 'quality') { T3.quality = T3.quality === 'high' ? 'fast' : 'high'; store.set('setboard-q', T3.quality); T3.key = ''; V3.dirty = true; renderAll(true); toast(T3.quality === 'high' ? 'Качество 3D: высокое' : 'Качество 3D: быстрое'); }
+  if (a === 'quality') { T3.quality = T3.quality === 'high' ? 'fast' : 'high'; store.set(t3TouchTablet()?'setboard-tablet-q':'setboard-q', T3.quality); T3.key = ''; V3.dirty = true; V3.loadFailed=false;$('v3LoadError')?.remove();renderAll(true); toast(T3.quality === 'high' ? 'Качество 3D: высокое' : 'Качество 3D: быстрое'); }
   if (a === 'clearDraw') { checkpoint(); S.project.objects = objs().filter(o => o.type !== 'stroke'); if (S.sel && !byId(S.sel)) S.sel = null; renderAll(true); save(); toast('Рисунки удалены'); }
 }
 // ---------- файл проекта Setboard (.setb) ----------
@@ -14646,7 +14793,7 @@ plan.addEventListener('pointermove',e=>{
   e.preventDefault();e.stopImmediatePropagation();
   const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
   drag.moved=drag.moved||Math.abs(dx)+Math.abs(dy)>3;
-  S.vp.ox=drag.ox+dx;S.vp.oy=drag.oy+dy;plan.classList.add('panning');renderPlanSoon();
+  S.vp.ox=drag.ox+dx;S.vp.oy=drag.oy+dy;plan.classList.add('panning');renderPlanViewportSoon();
 },true);
 for(const event of ['pointerup','pointercancel'])plan.addEventListener(event,e=>{
   if(!drag?.middle||drag.pointerId!==e.pointerId)return;
@@ -14663,7 +14810,7 @@ function planPanTick(now){
   const dt=planPanTime?Math.min(.05,(now-planPanTime)/1000):1/60;planPanTime=now;
   let dx=Number(planPanKeys.has('KeyD'))-Number(planPanKeys.has('KeyA')),dy=Number(planPanKeys.has('KeyS'))-Number(planPanKeys.has('KeyW'));
   const length=Math.hypot(dx,dy),speed=(planPanFast?800:400)*dt;
-  if(length){S.vp.ox-=dx/length*speed;S.vp.oy-=dy/length*speed;renderPlanSoon();}
+  if(length){S.vp.ox-=dx/length*speed;S.vp.oy-=dy/length*speed;renderPlanViewportSoon();}
   planPanRAF=requestAnimationFrame(planPanTick);
 }
 function planHandleKeyDown(e){
@@ -14704,7 +14851,7 @@ if (TOUCH.size === 2) { e.stopImmediatePropagation(); if (drag && drag.ck && dra
 }, true);
 plan.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'touch' || !TOUCH.has(e.pointerId)) return; const r = plan.getBoundingClientRect(); TOUCH.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top });
-  if (GEST && TOUCH.size === 2) { e.stopImmediatePropagation(); const c = tc(), g = GEST; const s = Math.max(S.vp.minScale || 20, Math.min(400, g.s0 * c.d / g.c.d)); const wx = (g.c.x - g.ox) / g.s0, wy = (g.c.y - g.oy) / g.s0; S.vp.s = s; S.vp.ox = c.x - wx * s; S.vp.oy = c.y - wy * s; renderPlanSoon(); }
+  if (GEST && TOUCH.size === 2) { e.stopImmediatePropagation(); const c = tc(), g = GEST; const s = Math.max(S.vp.minScale || 20, Math.min(400, g.s0 * c.d / g.c.d)); const wx = (g.c.x - g.ox) / g.s0, wy = (g.c.y - g.oy) / g.s0; S.vp.s = s; S.vp.ox = c.x - wx * s; S.vp.oy = c.y - wy * s; renderPlanViewportSoon(); }
 }, true);
 const touchEnd = (e) => { if (e.pointerType !== 'touch') return; TOUCH.delete(e.pointerId); if (!TOUCH.size) document.body.classList.remove('ptouch'); if (GEST) { e.stopImmediatePropagation(); if (TOUCH.size < 2) GEST = TOUCH.size ? GEST : null; } };
 plan.addEventListener('pointerup', touchEnd, true); plan.addEventListener('pointercancel', touchEnd, true);
@@ -14740,7 +14887,7 @@ plan.addEventListener('pointerdown', (e) => { if (!S.ruler || e.button) return; 
 plan.addEventListener('pointermove', (e) => { if (!S.ruler) return; e.stopImmediatePropagation();
   if (RP && RP.id === e.pointerId) { if (TOUCH.size > 1) { RP = null; return; } const dx = e.clientX - RP.sx, dy = e.clientY - RP.sy;
     if (!RP.moved && Math.abs(dx) + Math.abs(dy) > 6) RP.moved = true;
-    if (RP.moved) { S.vp.ox = RP.ox + dx; S.vp.oy = RP.oy + dy; plan.classList.add('panning'); renderPlanSoon(); } return; }
+    if (RP.moved) { S.vp.ox = RP.ox + dx; S.vp.oy = RP.oy + dy; plan.classList.add('panning'); renderPlanViewportSoon(); } return; }
   if (!RP && e.pointerType === 'mouse' && S.ruler.a && !S.ruler.done) { const pp = ptr(e); S.ruler.b = rulerSnap(S2W(pp[0], pp[1]), e.shiftKey); renderPlanSoon(); }   // мышь: конец тянется за курсором до второго клика
 }, true);
 plan.addEventListener('pointerup', (e) => { if (!S.ruler) return; const r = RP; RP = null; plan.classList.remove('panning'); if (!r || r.id !== e.pointerId) return; e.stopImmediatePropagation(); if (r.moved) return;
@@ -14811,7 +14958,7 @@ plan.addEventListener('pointermove', (e) => {
   if (wallTap && e.pointerId === wallTap.id) {
     const dx = e.clientX - wallTap.x, dy = e.clientY - wallTap.y;
     if (!wallTap.moved && Math.hypot(dx, dy) > WALL_MOVE) { wallTap.moved = true; if (wallTap.touch) plan.classList.add('panning'); }
-    if (wallTap.moved) { S.vp.ox = wallTap.ox + dx; S.vp.oy = wallTap.oy + dy; }   /* тянем схему, точка не ставится */
+    if (wallTap.moved) { S.vp.ox = wallTap.ox + dx; S.vp.oy = wallTap.oy + dy; if(wallTap.touch){renderPlanViewportSoon();return;} }   /* тянем схему, точка не ставится */
   }
   renderPlanSoon();
 }, true);
@@ -14900,7 +15047,7 @@ plan.addEventListener('pointerdown', (e) => {
 });
 plan.addEventListener('pointermove', (e) => {
   if (!drag) return; const pp = ptr(e); const w = S2W(pp[0], pp[1]);
-  if (drag.mode === 'pan') { const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; S.vp.ox = drag.ox + dx; S.vp.oy = drag.oy + dy; plan.classList.add('panning'); renderPlanSoon(); return; }
+  if (drag.mode === 'pan') { const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; S.vp.ox = drag.ox + dx; S.vp.oy = drag.oy + dy; plan.classList.add('panning'); renderPlanViewportSoon(); return; }
   if (drag.mode === 'draw') { const p = drag.st.pts; const l = p[p.length - 1]; if (Math.hypot(w[0] - l[0], w[1] - l[1]) * S.vp.s > 3) { p.push([w[0], w[1]]); drag.moved = true; renderPlanSoon(); } return; }
   if (drag.mode === 'box') {
     drag.moved = true; S.box = [drag.a, pp]; const [a, b] = [S2W(drag.a[0], drag.a[1]), w];
@@ -14985,7 +15132,7 @@ plan.addEventListener('dblclick', (e) => {
 plan.addEventListener('dblclick', (e) => { const lb = e.target.closest('[data-lbl]'); if (!lb) return; const o = byId(lb.dataset.lbl); if (o && o.lbl) { checkpoint(); delete o.lbl; renderPlan(); save(); } });
 plan.addEventListener('pointerup', endDrag); plan.addEventListener('pointercancel', endDrag);
 plan.addEventListener('wheel', (e) => { e.preventDefault(); const pp = ptr(e); zoomAt(pp[0], pp[1], Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
-function zoomAt(x, y, k) { const ns = Math.max(S.vp.minScale || 20, Math.min(400, S.vp.s * k)); const [wx, wy] = S2W(x, y); S.vp.s = ns; S.vp.ox = x - wx * ns; S.vp.oy = y - wy * ns; renderPlan(); }
+function zoomAt(x, y, k) { const ns = Math.max(S.vp.minScale || 20, Math.min(400, S.vp.s * k)); const [wx, wy] = S2W(x, y); S.vp.s = ns; S.vp.ox = x - wx * ns; S.vp.oy = y - wy * ns; renderPlanViewport(); }
 // новый/открытый проект: схема вписывается в экран, 3D-вид — камера заново наводится на помещение
 function recenter() { S.fitted = false; setSel([]); fit(); V3.tgt = null; V3.az = 0.9; V3.el = 0.62; V3.dirty = true; T3.key = ''; }
 function fit() {
@@ -15013,7 +15160,7 @@ function fit() {
   S.vp.minScale = Math.min(20, s);
   S.vp.s = s; S.vp.ox = ml + (W - (maxx - minx) * s) / 2 - minx * s; S.vp.oy = mt + (H - (maxy - miny) * s) / 2 - miny * s; S.fitted = true;
 }
-$('zFit').onclick = () => { fit(); renderPlan(); };
+$('zFit').onclick = () => { fit(); renderPlanViewport(); };
 [['lyCones', 'cones'], ['lyLight', 'light'], ['lyGrid', 'grid']].forEach(([id, k]) => $(id).onclick = () => { S.layers[k] = !S.layers[k]; $(id).setAttribute('aria-pressed', S.layers[k]); renderPlan(); });
 
 // ---------- toolbar & header ----------
@@ -15023,7 +15170,7 @@ $('undoBtn').onclick = undo; $('redoBtn').onclick = redo;
 $('drawBtn').onclick = () => { setDraw(!S.draw); if (S.draw && S.view !== 'plan') setView('plan'); };
 $('tab-plan').onclick = () => setView('plan'); $('tab-cams').onclick = () => setView('cams'); $('tab-3d').onclick = () => setView('3d');
 // исходный вид 3D: камера по центру площадки, тот же ракурс и расстояние, что при первом открытии
-$('v3Home').onclick = () => { v3HomeView(); V3.dirty = true; };
+$('v3Home').onclick = () => { v3HomeView(); if(v3Mobile())v3CameraMoved(); V3.dirty = true; };
 $('v3Lit').onclick = () => {
   V3.lit=!V3.lit;v3AccumReset(true);cameraShadowsCancel(true);
   if(V3.r){V3.r.shadowMap.enabled=true;V3.r.userData.shadowSyncState=null;}
@@ -15041,7 +15188,12 @@ function changeExposureCompensation(step) {
   if(next===before)return;
   checkpoint();S.project.exposureEV=next;save();
   T3.exposureRev=(T3.exposureRev||0)+1;T3.exposureThumbnails=null;
-  v3AccumReset();syncExposureControl();repaintExposure(false);
+  if(S.view==='3d'&&v3Mobile()){
+    // Exposure does not invalidate completed visibility. During refinement
+    // show the adjusted preview immediately and restart when input settles.
+    if(V3_ACCUM.count<V3_ACCUM_FRAMES)v3CameraMoved();
+  }else v3AccumReset();
+  syncExposureControl();repaintExposure(false);
 }
 $('expMinus').onclick=()=>changeExposureCompensation(-.5);
 $('expPlus').onclick=()=>changeExposureCompensation(.5);
@@ -15286,8 +15438,41 @@ document.addEventListener('pointerdown', (e) => {
 
 
 // ---------- компоновка v2: рельс типов, зум, строка состояния ----------
-const railLabels = {rtCam:'Камеры',rtLight:'Свет',rtProp:'Реквизит',rtPrac:'Практикал',rtHero:'Герои',rtRoom:'Комната',rtNote:'Заметка',rtPip:'Кадр',drawBtn:'Рисование',rulerBtn:'Линейка'};
+const railLabels = {rtCam:'Камеры',rtLight:'Свет',rtProp:'Реквизит',rtPrac:'Практикал',rtHero:'Герой',rtRoom:'Объекты комнаты',rtNote:'Заметка',rtPip:'Кадр',drawBtn:'Рисование',rulerBtn:'Линейка',lyGrid:'Сетка',lyCones:'Углы обзора',lyLight:'Лучи света',helpBtn:'Подсказки',zFit:'Исходный вид'};
 Object.entries(railLabels).forEach(([id,label]) => { $(id).dataset.toolLabel = label; });
+// Render the label outside the scrollable rail, so it can never be clipped.
+const railTooltip=document.createElement('span');railTooltip.className='rail-tooltip';railTooltip.setAttribute('aria-hidden','true');document.body.append(railTooltip);
+const railHover=matchMedia('(min-width:701px) and (hover:hover)');
+let railTooltipOwner=null;
+function hideRailTooltip(){railTooltip.classList.remove('visible');railTooltipOwner=null;}
+function showRailTooltip(button){
+  if(!railHover.matches||S.view!=='plan'||button.disabled)return;
+  const r=button.getBoundingClientRect();
+  railTooltip.textContent=button.dataset.toolLabel;
+  const above=!!button.closest('.ctrlcard');railTooltip.dataset.side=above?'above':'right';
+  if(above){
+    const half=railTooltip.offsetWidth/2+8;
+    railTooltip.style.left=`${Math.round(Math.max(half,Math.min(innerWidth-half,r.left+r.width/2)))}px`;
+    railTooltip.style.top=`${Math.round(r.top-10)}px`;
+  }else{
+    railTooltip.style.left=`${Math.round(r.right+12)}px`;
+    railTooltip.style.top=`${Math.max(20,Math.min(innerHeight-20,Math.round(r.top+r.height/2)))}px`;
+  }
+  railTooltipOwner=button;railTooltip.classList.add('visible');
+}
+Object.keys(railLabels).forEach(id=>{
+  const button=$(id),title=button.getAttribute('title');
+  const syncTitle=()=>{if(railHover.matches)button.removeAttribute('title');else if(title)button.setAttribute('title',title);};
+  syncTitle();railHover.addEventListener('change',()=>{syncTitle();hideRailTooltip();});
+  button.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')showRailTooltip(button);});
+  button.addEventListener('pointerleave',()=>{if(railTooltipOwner===button)hideRailTooltip();});
+  button.addEventListener('pointerdown',hideRailTooltip);
+  button.addEventListener('focusin',()=>{if(button.matches(':focus-visible'))showRailTooltip(button);});
+  button.addEventListener('focusout',hideRailTooltip);
+});
+document.querySelector('.tools').addEventListener('scroll',hideRailTooltip,{passive:true});
+window.addEventListener('resize',hideRailTooltip,{passive:true});
+window.addEventListener('blur',hideRailTooltip);
 function railOpen(key, btn) {
   if (S.view !== 'plan') setView('plan');
   const r = btn.getBoundingClientRect();
@@ -15347,6 +15532,9 @@ document.addEventListener('pointerdown',e=>{
 $('saveBackup').onclick = saveProjectFile;
 // ---------- camera view ----------
 function setView(v) {
+  if(v!=='plan'&&t3TouchTablet()&&T3.quality!==t3TabletQuality()){
+    T3.quality=t3TabletQuality();T3.key='';V3.dirty=true;
+  }
   if(v!=='plan')planClearKeys();
   if(v!=='cams')cameraShadowsCancel();
   if(v!=='3d')v3AccumReset(true);
@@ -15355,7 +15543,7 @@ function setView(v) {
   if (v !== 'plan' && S.wallDraw) endWallDraw();
   if (v !== 'plan' && S.ruler) setRuler(false);
   if (v !== 'plan') { if (S.pop) { S.pop = null; renderMenus(); } if (S.draw) { S.draw = false; $('drawBtn').setAttribute('aria-pressed', false); plan.classList.remove('draw'); } }
-  if (v === '3d' && S.view !== '3d') V3.needsClear = true;
+  if (v === '3d' && (S.view !== '3d'||V3.loadFailed)) {V3.needsClear=true;V3.loadFailed=false;$('v3LoadError')?.remove();}
   S.view = v; $('tab-plan').setAttribute('aria-selected', v === 'plan'); $('tab-cams').setAttribute('aria-selected', v === 'cams'); $('tab-3d').setAttribute('aria-selected', v === '3d');
   $('planView').hidden = v !== 'plan'; $('camView').hidden = v !== 'cams'; $('view3d').hidden = v !== '3d';
   $('helpBtn').disabled = v !== 'plan';   /* справка по клавишам нужна только на схеме */
@@ -15637,7 +15825,7 @@ function focusPipArea() {
   S.vp.ox = offset(left, right, minX, maxX, x, roomCenterX, roomX) - viewport.left;
   S.vp.oy = offset(top, bottom, minY, maxY, y, roomCenterY, roomY) - viewport.top;
   S.fitted = true;
-  renderPlan();
+  renderPlanViewport();
   return true;
 }
 let pipRAF = 0;
