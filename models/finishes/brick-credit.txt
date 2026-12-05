@@ -1,0 +1,10 @@
+Source: ambientCG Bricks094, photogrammetry material by Lennart Demes
+https://ambientcg.com/view?id=Bricks094
+License: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+
+Derived from the 2K-JPG Color, NormalGL and Roughness maps.
+Albedo: muted clay palette (#8d6d62), neutral mortar, reduced broad tonal variation.
+Normals: OpenGL tangent-space; roughness downsampled; WebP compression.
+Native seamless 2048 x 1024 tile, repeated by translation without mirrored courses.
+Setboard repeat size: 2.4 x 1.2 metres (approximately 27 x 7 cm brick courses).
+Reproduce with: python tools/prepare-brick.py <extracted Bricks094_2K-JPG directory>

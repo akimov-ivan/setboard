@@ -6306,7 +6306,7 @@ const WALL_FIN = {
   plaster: { name: 'Штукатурка', col: '#C6C7C3', sx: 1.2, sy: 1.2, rough: 0.95, bump: 0.011 },
   stone: { name: 'Камень', col: '#CDBFA6', sx: 1.6, sy: 1.6, rough: 0.97, bump: 0.017 },
   concrete: { name: 'Бетон', col: '#8A8A88', sx: 2.4, sy: 1.2, rough: 0.9 },
-  brick: { name: 'Кирпич', col: '#8D6D62', sx: 1.04, sy: 1.05, rough: 0.92 },
+  brick: { name: 'Кирпич', col: '#8D6D62', sx: 2.4, sy: 1.2, rough: 1 },
   wood: { name: 'Дерево', col: '#C2A27C', sx: 2.4, sy: 3, rough: 0.92, px: 1024 },
   laminate: { name: 'Ламинат', col: '#FBF3E4', sx: 1.8, sy: 1.5, rough: 0.96, px: 1280 },   // повтор рисунка не чаще чем через 3,6 × 3 м — сучки не выстраиваются в линию
   matte_metal: { name: 'Матовый металл', col: '#B9BDC1', sx: 1, sy: 1, rough: .20 },
@@ -6324,7 +6324,7 @@ const FLOOR_FIN = {
   porcelain: { name: 'Керамогранит', tex: 'porcelain', col: '#D8D6D2', rough: 0.3 },
   tile: { name: 'Плитка', tex: 'tile', col: '#D8D6D2', rough: 0.4 },
   carpet: { name: 'Ковролин', tex: 'carpetf', col: '#8A8A88', rough: 1 },
-  paint: { name: 'Покраска', tex: 'solid', col: FLOOR_COLORS[3][0], rough: 1 },
+  paint: { name: 'Покраска', tex: 'floorpaint', col: FLOOR_COLORS[3][0], rough: 1 },
   solid: { name: 'Наливной пол', tex: 'solid', col: FLOOR_COLORS[3][0], rough: 0.35 }
 };
 const FLOOR_TEX = {   // текстуры, которые есть только у пола
@@ -6332,7 +6332,8 @@ const FLOOR_TEX = {   // текстуры, которые есть только 
   tile: { sx: 1.2, sy: 1.2 },
   micro: { sx: 2.4, sy: 2.4 },
   carpetf: { sx: 1, sy: 1 },
-  solid: { sx: 3, sy: 3 }
+  solid: { sx: 3, sy: 3 },
+  floorpaint: { sx: 3, sy: 3 }
 };
 const floorFin = (o) => o && FLOOR_FIN[o.fin] ? o.fin : 'laminate';
 const floorCol = (o) => (o && o.wcol) || FLOOR_FIN[floorFin(o)].col;
@@ -6359,7 +6360,9 @@ function floorMat(o) {
     // ambientCG Concrete048 (CC0): карта цвета нейтрализована под палитру, блеск настроен под наливное покрытие.
     if(fin==='solid')opt.roughnessMap = finishTex('solid-roughness', 'models/finishes/solid-roughness.webp', false, true);
     opt.normalMap = finishTex('solid-normal', 'models/finishes/solid-normal.webp', false, true);
-    opt.normalScale = new THREE.Vector2(0.24, 0.24);
+    // Opaque paint covers concrete discolouration and softens its surface relief.
+    const relief=fin==='paint'?.055:.24;
+    opt.normalScale = new THREE.Vector2(relief, relief);
   }
   const material = mat('floor|' + fin + '|' + col, col, opt);
   material.onBeforeCompile = floorShadowCompile;
@@ -6438,7 +6441,7 @@ function marbleTiles(x, w, h, cols, rows) {
   }
   x.putImageData(im, 0, 0);
 }
-const BAKED_FINISH_TEX = { laminate: 'models/finishes/laminate.webp', wood: 'models/finishes/wood.webp', solid: 'models/finishes/solid.webp' };
+const BAKED_FINISH_TEX = { brick: 'models/finishes/brick.webp', laminate: 'models/finishes/laminate.webp', wood: 'models/finishes/wood.webp', solid: 'models/finishes/solid.webp' };
 function wallTex(fin) {
   const key = 'wall2_' + fin, baked = BAKED_FINISH_TEX[fin];
   if (baked) return finishTex(key, baked, true, true);
@@ -6452,10 +6455,10 @@ function wallTex(fin) {
     if(fin==='matte_metal'){
       x.fillStyle='#F1F1F1';x.fillRect(0,0,w,h);noise(18000,.065);
       for(let i=0;i<1100;i++){x.fillStyle=g(r()<.5?0:255,.012+r()*.018);x.fillRect(r()*w,r()*h,8+r()*80,.5);}
-    }else if (fin === 'carpetf') {   // ковролин: плотный мелкий ворс, лёгкая неравномерность тона
+    }else if (fin === 'carpetf') {   // ковролин: равномерный тон, фактура только на уровне мелкого ворса
       const im = x.createImageData(w, h), d = im.data;
       for (let i = 0; i < w * h; i++) { const v = 215 + (r() - 0.5) * 50 + (r() < 0.08 ? -30 : 0); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = Math.max(0, Math.min(255, v)); d[i * 4 + 3] = 255; }
-      x.putImageData(im, 0, 0); blot(60, 60, 0.04); blot(120, 14, 0.035);
+      x.putImageData(im, 0, 0);
     } else if (fin === 'micro') { x.fillStyle = '#F2F2F2'; x.fillRect(0, 0, w, h); blot(90, 90, 0.06); blot(140, 30, 0.04); noise(6000, 0.05); }   // микроцемент: гладкий, с мягкими разводами
     else if (fin === 'tile') {   // плитка 30 × 30 см, шов ~3 мм
       const n = 4, s = w / n;
@@ -6474,6 +6477,14 @@ function wallTex(fin) {
         const qd = (yy * w + xx) * 4, cv = Math.min(255, v * 240); d[qd] = d[qd + 1] = d[qd + 2] = cv; d[qd + 3] = 255;
       }
       x.putImageData(im, 0, 0);
+    } else if (fin === 'floorpaint') {
+      // Fine pigment/roller grain, without the concrete albedo's cloudy stains.
+      const im=x.createImageData(w,h),d=im.data;
+      for(let i=0;i<w*h;i++){
+        const v=252+(r()-.5)*4;
+        d[i*4]=d[i*4+1]=d[i*4+2]=v;d[i*4+3]=255;
+      }
+      x.putImageData(im,0,0);
     } else if (fin === 'paint') { x.fillStyle = '#FCFCFC'; x.fillRect(0, 0, w, h); }   // покраска — ровный сплошной цвет
     else if (fin === 'stone' || fin === 'plaster') {   // фактурные: светлее на выступах, темнее в порах и впадинах
       const H = hmap(fin, w), im = x.createImageData(w, h), d = im.data;
@@ -6485,14 +6496,6 @@ function wallTex(fin) {
       for (let i = 0; i < 260; i++) { x.fillStyle = g(60, 0.25 + r() * 0.3); x.beginPath(); x.arc(r() * w, r() * h, 0.6 + r() * 1.6, 0, 7); x.fill(); }   // поры
       x.strokeStyle = g(80, 0.35); x.lineWidth = 1.5; x.strokeRect(0.75, 0.75, w - 1.5, h - 1.5);   // швы опалубки
       [[0.17, 0.25], [0.5, 0.25], [0.83, 0.25], [0.17, 0.75], [0.5, 0.75], [0.83, 0.75]].forEach(([u, v]) => { x.fillStyle = g(70, 0.6); x.beginPath(); x.arc(u * w, v * h, 5, 0, 7); x.fill(); x.fillStyle = g(255, 0.25); x.beginPath(); x.arc(u * w + 1, v * h + 1, 3, 0, 7); x.fill(); });   // отверстия стяжек
-    } else if (fin === 'brick') {
-      x.fillStyle = '#E2E0DC'; x.fillRect(0, 0, w, h); noise(6000, 0.15);   // раствор
-      const rows = 14, cols = 4, bh = h / rows, bw = w / cols, m = Math.max(2, Math.round(w * 0.01 / 1.04));
-      for (let i = 0; i < rows; i++) for (let j = -1; j <= cols; j++) {
-        const x0 = j * bw + (i % 2 ? bw / 2 : 0) + m / 2, y0 = i * bh + m / 2, v = Math.round(150 + r() * 55);
-        x.fillStyle = `rgb(${v},${Math.round(v * 0.97)},${Math.round(v * 0.95)})`; x.fillRect(x0, y0, bw - m, bh - m);
-        for (let k = 0; k < 40; k++) { x.fillStyle = g(r() < 0.5 ? 0 : 255, 0.12 * r()); x.fillRect(x0 + r() * (bw - m - 3), y0 + r() * (bh - m - 3), 2 + r() * 4, 1 + r() * 3); }
-      }
     } else if (fin === 'laminate') {   // ламинат: горизонтальные доски 1,8 × 0,2 м вразбежку, каждая со своим тоном и рисунком
       const rows = 15, bh = h / rows, pl = w / 2, B = [];
       for (let i = 0; i < rows; i++) { const off = r() * pl; for (let j = 0; j < 2; j++) B.push({ x0: off + j * pl, y0: i * bh, bw: pl, bh }); }
@@ -6571,11 +6574,21 @@ function wallMat(o) {
   const opt = Object.assign({ roughness: F.rough, map: fin === 'laminate' ? laminateBaseMap(col) : wallTex(fin) }, F.bump ? { bumpMap: wallBump(fin), bumpScale: F.bump } : {});
   if(fin==='matte_metal')opt.metalness=.88;
 
+  if (fin === 'brick') {
+    opt.normalMap = finishTex('brick-normal', 'models/finishes/brick-normal.webp', false, true);
+    opt.normalScale = new THREE.Vector2(.7, .7);
+    opt.roughnessMap = finishTex('brick-roughness', 'models/finishes/brick-roughness.webp', false, true);
+  }
   if (fin === 'laminate') {
     opt.roughnessMap = finishTex('laminate-roughness', 'models/finishes/laminate-roughness.webp', false, true);
     opt.normalMap = finishTex('laminate-normal', 'models/finishes/laminate-normal.webp', false, true); opt.normalScale = new THREE.Vector2(0.65, 0.65);
   }
   const material=mat('wall|' + fin + '|' + col, col, opt);
+  // The scanned albedo already contains the default clay colour and neutral mortar.
+  if(fin==='brick'){
+    const tint=c3(col), base=c3(F.col);
+    material.color.setRGB(tint.r/base.r,tint.g/base.g,tint.b/base.b);
+  }
   if(fin==='matte_metal'){material.envMapIntensity=1.15;material.userData.metalWall=true;material.customProgramCacheKey=()=> 'wall-metal-box-v1'+(T3.compatLighting?'|compat':'');}
   return material;
 }
