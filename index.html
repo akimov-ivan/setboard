@@ -1195,6 +1195,8 @@ body[data-view="cams"] .ctrlcard {display:flex !important;}
   --steel-inspector:var(--steel-panel);
 }
 body { background:var(--steel-shell); }
+.room-size-form label { display:flex; align-items:center; justify-content:space-between; gap:6px; white-space:nowrap; }
+.room-size-form input { flex:0 1 52px; width:52px; min-width:0; min-height:32px; height:32px; padding:0 6px; text-align:center; font-size:var(--type-body); }
 /* Reserve pinch gestures for the plan/3D controls, even when JS is busy.
    Panel scrolling stays native; touch-action:none on canvases stays in force. */
 html,body { touch-action:pan-x pan-y; overscroll-behavior:none; }
@@ -13263,6 +13265,7 @@ const V3_MOTION_IDLE = 100, V3_NEAR_SCALE = 0.8, V3_MOTION_PIXELS=320000;
 const V3_ACCUM_FRAMES=8;
 const V3_MOBILE_PIXELS=600000;
 const V3_PHONE_PIXELS=350000;
+const V3_MOBILE_FINAL_PIXELS=1200000;
 const v3Mobile=()=>matchMedia('(max-width:700px)').matches||t3TouchDevice();
 const v3Phone=()=>t3TouchDevice()&&!t3TouchTablet();
 // While navigating, shade each pixel once and smooth edges in a short pass.
@@ -13602,7 +13605,21 @@ function v3GpuBegin(r,active){
 }
 function v3GpuEnd(r,q){if(q){r.getContext().endQuery(V3.gpuExt.TIME_ELAPSED_EXT);V3.gpuQuery=q;}}
 
+function v3CancelMobileFinal(){
+  clearTimeout(V3.finalTimer);V3.finalTimer=0;V3.mobileFinal=false;
+}
+function v3ScheduleMobileFinal(){
+  if(!v3Mobile()||V3.exporting)return;
+  clearTimeout(V3.finalTimer);
+  const project=S.project;
+  V3.finalTimer=setTimeout(()=>{
+    V3.finalTimer=0;
+    if(S.view!=='3d'||S.project!==project||V3.drag||v3Keys.size||V3.motionUntil>performance.now())return;
+    V3.mobileFinal=true;V3.dirty=true;
+  },450);
+}
 function v3CameraMoved() {
+  v3CancelMobileFinal();
   v3AccumReset();
   V3_ACCUM.idleUntil=performance.now()+50;
   V3.motionUntil = performance.now() + V3_MOTION_IDLE;
@@ -13612,6 +13629,7 @@ function v3CameraSettled() {
   if (!V3.motionUntil) return;
   V3.motionUntil = 0;
   V3.dirty = true;
+  v3ScheduleMobileFinal();
 }
 // Разрешаем взгляд немного вверх, но не опускаем виртуальную камеру под пол.
 function v3Elevation(value) {
@@ -13684,6 +13702,7 @@ function v3HomeView() {
 
 function start3d() {
   if(V3.loadFailed)return;
+  v3CancelMobileFinal();
   if (!ensureV3()) { if(v3Mobile())v3FailLoad('Браузер не смог запустить WebGL.');else{start3d0();viewLoadCancel();}return; }
   if(!V3.fullFrame&&S.view==='3d')v3HomeView();
   // WebGL-холст общий: до первого кадра нового вида очищаем его, чтобы не мелькал кадр прошлой вкладки
@@ -13740,6 +13759,7 @@ function ensureV3() {
     const T = new Map(); let pinch = null;
     const two = () => { const [a, b] = [...T.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; };
     cv.addEventListener('pointerdown', (e) => {
+      v3CancelMobileFinal();
       cv.setPointerCapture(e.pointerId);
       if (e.pointerType === 'touch') { T.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (T.size === 2) { V3.drag = null; pinch = Object.assign(two(), { dist: V3.dist }); return; } if (T.size > 2) return; }
       V3.drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey }; cv.classList.add('grab');
@@ -13769,7 +13789,7 @@ function ensureV3() {
           if (T.size === 1) { const [p] = T.values(); V3.drag = { x: p.x, y: p.y, pan: false }; return; }
         }
       }
-      V3.drag = null; cv.classList.remove('grab'); v3CameraSettled();
+      V3.drag = null; cv.classList.remove('grab'); v3CameraSettled();v3ScheduleMobileFinal();
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('lostpointercapture', e => {
       if (e.pointerType === 'touch' ? T.has(e.pointerId) : V3.drag) up(e);
@@ -13844,7 +13864,7 @@ function draw3Fast(r, sc, cam) {
 }
 function draw3(quiet) {
   if(!quiet&&V3.firstFrame)return true;
-  if(!quiet&&v3Phone()&&!V3.exporting&&v3DisplayBusy()){V3.dirty=true;return false;}
+  if(!quiet&&v3Mobile()&&!V3.exporting&&v3DisplayBusy()){V3.dirty=true;return false;}
   if(!quiet)v3AccumCancelTask();
   // полную сборку (стены, режим света, качество, догрузка моделей) показываем через плашку; точечная правка прибора её не требует
   if (!VIEW_LOAD.active && !quiet) {
@@ -13861,9 +13881,10 @@ function draw3(quiet) {
   v3GpuPoll(r,interactive);
   const nativeRatio=Math.min(T3.quality==='high'?2:1,dpr);
   const mobileRatio=v3Mobile()&&!quiet&&!V3.exporting?Math.min(nativeRatio,Math.sqrt((v3Phone()?V3_PHONE_PIXELS:V3_MOBILE_PIXELS)/(W*H))):nativeRatio;
+  const finalRatio=!moving&&V3.mobileFinal&&v3Mobile()&&!quiet&&!V3.exporting?Math.min(1.5,dpr,Math.sqrt(V3_MOBILE_FINAL_PIXELS/(W*H))):null;
   // Keep the phone's already allocated drawing buffer on the very first
   // pinch instead of reallocating it and compiling a new render path.
-  const ratio=v3Phone()&&!quiet&&!V3.exporting?Math.min(mobileRatio,1):moving?Math.min(mobileRatio,v3MotionRatio(W,H,near,V3.lit,dpr)):mobileRatio;
+  const ratio=finalRatio??(v3Phone()&&!quiet&&!V3.exporting?Math.min(mobileRatio,1):moving?Math.min(mobileRatio,v3MotionRatio(W,H,near,V3.lit,dpr)):mobileRatio);
   if (T3.helpers) T3.helpers.visible = false;
   const cam=V3.camera||(V3.camera=new THREE.PerspectiveCamera(45,W/H,.05,200));
   if(cam.aspect!==W/H){cam.aspect=W/H;cam.updateProjectionMatrix();}const t=V3.tgt;
@@ -13912,7 +13933,7 @@ function draw3(quiet) {
   // The driver can still be working after render() returns. Only dismiss
   // preparation once that first mobile frame has actually finished on the GPU.
   if(!quiet&&v3Mobile()&&VIEW_LOAD.active&&VIEW_LOAD.progress<100&&v3WaitFirstFrame(r,exposure,cam))return true;
-  if(!quiet&&v3Phone()&&!V3.exporting){
+  if(!quiet&&v3Mobile()&&!V3.exporting){
     if(VIEW_LOAD.active&&VIEW_LOAD.progress<100)V3.meterNotBefore=performance.now()+2500;
     v3FenceDisplay(r);
   }
@@ -15638,6 +15659,7 @@ function setView(v) {
   if(v!=='plan')planClearKeys();
   if(v!=='cams')cameraShadowsCancel();
   if(v!=='3d')v3AccumReset(true);
+  if(v!=='3d')v3CancelMobileFinal();
   if(v!=='3d')v3ClearKeys();
   if (v !== 'plan' && S.placing) endPlacing(false);
   if (v !== 'plan' && S.wallDraw) endWallDraw();
