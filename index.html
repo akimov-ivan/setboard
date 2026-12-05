@@ -5802,6 +5802,7 @@ const HERO_EDGE = `<ellipse cx="12" cy="12.4" rx="9.6" ry="7.3" fill="none" stro
 const HERO_ICON = `<ellipse cx="12" cy="12.4" rx="9.6" ry="7.3" class="f2"/><circle cx="12" cy="12" r="4.1" class="d"/><path d="M10.3 7.3L12 4.3l1.7 3z" class="d"/>`;
 const ROOM = {
   wall: { name: 'Стена', len: 3, icon: '<rect x="2" y="10" width="20" height="4" class="f3"/>' },
+  zone: { name: 'Зона', len: 3, icon: '<path d="M3 19L21 5" stroke-dasharray="3 3"/>' },
   window: { name: 'Окно', len: 1.2, icon: '<rect x="2" y="10" width="4" height="4" class="f3"/><rect x="18" y="10" width="4" height="4" class="f3"/><path d="M6 10.5h12M6 13.5h12"/>' },
   door: { name: 'Дверь', len: 0.8, icon: '<rect x="2" y="16" width="4" height="4" class="f3"/><rect x="18" y="16" width="4" height="4" class="f3"/><path d="M6 18V6"/><path d="M6 6a12 12 0 0 1 12 12" stroke-dasharray="2 2"/>' },
   stage: {name:'Сцена',icon:PROPS.stage.icon}
@@ -5900,13 +5901,7 @@ function undo() {
   const W = S.wallDraw;
   if (W && W.pend) { W.pend = null; renderAll(true); return; }   /* сначала убираем предварительную точку */
   if (W && W.pts.length) {   /* пока строим стены, шаг назад убирает последнюю точку и последнюю стену */
-    if (W.ids && W.ids.length) {
-      const id = W.ids.pop();
-      const snapshot=W.snapshots?.pop();
-      if(snapshot)S.project=restoreSnapshot(snapshot);else S.project.objects=objs().filter(o=>o.id!==id);
-      W.made = Math.max(0, (W.made || 1) - 1);
-    }
-    W.pts.pop();
+    if (W.snapshots?.length||W.ids?.length)undoWallStep(W);else W.pts.pop();
     if (!W.pts.length) { endWallDraw(); return; }
     renderAll(true); return;
   }
@@ -6336,12 +6331,18 @@ function supportTop(o) {
 function anchorOf(o) { return o.x1 !== undefined ? [(o.x1 + o.x2) / 2, (o.y1 + o.y2) / 2] : o.type === 'stroke' ? o.pts[0] : [o.x, o.y]; }
 // замкнутые помещения: грани планарного графа сегментов (ограниченные грани имеют положительную площадь)
 const ROOM_FACE_CACHE=new Map();
-function roomFaces(segs) {
+function roomFaces(segs,includeZones=false) {
+  if(!includeZones)segs=segs.filter(o=>o.type!=='zone');
   // Only wall/opening coordinates matter; the viewport, props and selection do not.
-  const cacheKey=JSON.stringify(segs.map(s=>[s.x1,s.y1,s.x2,s.y2]));
+  const cacheKey=(includeZones?'floor|':'room|')+JSON.stringify(segs.map(s=>[s.x1,s.y1,s.x2,s.y2]));
   if(ROOM_FACE_CACHE.has(cacheKey))return ROOM_FACE_CACHE.get(cacheKey);
   const K = (x, y) => Math.round(x * 100) + ',' + Math.round(y * 100);
   const pts = []; segs.forEach(s => { pts.push([s.x1, s.y1], [s.x2, s.y2]); });
+  if(includeZones)for(let i=0;i<segs.length;i++)for(let j=i+1;j<segs.length;j++){
+    const a=segs[i],b=segs[j],ax=a.x2-a.x1,ay=a.y2-a.y1,bx=b.x2-b.x1,by=b.y2-b.y1,det=ax*by-ay*bx;
+    if(Math.abs(det)<1e-8)continue;const dx=b.x1-a.x1,dy=b.y1-a.y1,t=(dx*by-dy*bx)/det,u=(dx*ay-dy*ax)/det;
+    if(t>0&&t<1&&u>0&&u<1)pts.push([a.x1+ax*t,a.y1+ay*t]);
+  }
   const node = {}, edges = {};
   const addN = (p) => { const k = K(p[0], p[1]); if (!node[k]) node[k] = { x: p[0], y: p[1], nb: [] }; return k; };
   segs.forEach(s => {
@@ -6362,6 +6363,25 @@ function roomFaces(segs) {
   ROOM_FACE_CACHE.set(cacheKey,faces);
   if(ROOM_FACE_CACHE.size>8)ROOM_FACE_CACHE.delete(ROOM_FACE_CACHE.keys().next().value);
   return faces;
+}
+function floorContains(f,x,y){return inPoly(x,y,f.poly)&&!(f.holes||[]).some(poly=>inPoly(x,y,poly));}
+function floorPoint(f){
+  const center=innerPt(f.poly);if(floorContains(f,...center))return center;
+  for(let i=0;i<f.poly.length;i++){const a=f.poly[i],b=f.poly[(i+1)%f.poly.length],len=Math.hypot(b.x-a.x,b.y-a.y);if(!len)continue;const p=[(a.x+b.x)/2-(b.y-a.y)/len*.01,(a.y+b.y)/2+(b.x-a.x)/len*.01];if(floorContains(f,...p))return p;}
+  return center;
+}
+function floorFaces(){
+  const segs=objs().filter(o=>o.x1!==undefined),rooms=roomFaces(segs).filter(f=>f.area>.05);
+  if(!segs.some(o=>o.type==='zone'))return rooms;
+  const faces=roomFaces(segs,true).filter(f=>f.area>.05&&rooms.some(r=>inPoly(...innerPt(f.poly),r.poly))).map(f=>({...f,rawArea:f.area,holes:[]}));
+  for(const f of faces){const parent=faces.filter(p=>p.rawArea>f.rawArea+.001&&f.poly.every(q=>inPoly(q.x,q.y,p.poly))).sort((a,b)=>a.rawArea-b.rawArea)[0];if(parent){parent.holes.push(f.poly);parent.area-=f.rawArea;}}
+  return faces;
+}
+function inheritFloorFinishes(before){
+  for(const face of floorFaces()){
+    if(floorOfFace(face))continue;const point=floorPoint(face),source=before.find(f=>floorContains(f.face,...point))?.floor;if(!source)continue;
+    const floor={id:uid(),type:'floor',x:point[0],y:point[1]};if(source.fin)floor.fin=source.fin;if(source.wcol)floor.wcol=source.wcol;objs().push(floor);
+  }
 }
 const LBLPOS = {};   // фактический сдвиг подписи, выбранный раскладкой (для перетаскивания)
 // перерисовка схемы не чаще раза за кадр экрана — для частых событий (движение мыши, перетаскивание, жесты)
@@ -6419,13 +6439,19 @@ function renderPlan(layout=null,viewOnly=false) {
   const t = `matrix(${s} 0 0 ${s} ${S.vp.ox} ${S.vp.oy})`;
   let bg = '', geo = '', top = '', scr = '';
   // grid
-  if (S.layers.grid) bg += `<defs><pattern id="gp" width="${s}" height="${s}" patternUnits="userSpaceOnUse" x="${S.vp.ox}" y="${S.vp.oy}"><path d="M${s} 0H0V${s}" fill="none" stroke="var(--gridline)" stroke-opacity="${Math.min(1, Math.max(.24, s / 70)).toFixed(2)}" stroke-width="1"/></pattern></defs><rect width="100%" height="100%" fill="url(#gp)" data-bg="1"/>`;
+  if (S.layers.grid||S.ruler) {
+    const opacity=Math.min(1,Math.max(.24,s/70)).toFixed(2);
+    const minor=S.ruler?`<path data-grid-step="0.2" d="${[1,2,3,4].map(i=>`M${s*i/5} 0V${s}M0 ${s*i/5}H${s}`).join('')}" fill="none" stroke="var(--gridline)" stroke-opacity="${opacity}" stroke-width="1"/>`:'';
+    bg += `<defs><pattern id="gp" width="${s}" height="${s}" patternUnits="userSpaceOnUse" x="${S.vp.ox}" y="${S.vp.oy}">${minor}<path data-grid-step="1" d="M${s} 0H0V${s}" fill="none" stroke="${S.ruler?'color-mix(in srgb,var(--gridline) 75%,var(--muted) 25%)':'var(--gridline)'}" stroke-opacity="${opacity}" stroke-width="${S.ruler?1.3:1}"/></pattern></defs><rect width="100%" height="100%" fill="url(#gp)" data-bg="1"/>`;
+  }
   else bg += `<rect width="100%" height="100%" fill="transparent" data-bg="1"/>`;
   // пол комнаты заливается только внутри замкнутых контуров из стен/окон/дверей
   const rooms=roomFaces(objs().filter(o=>o.x1!==undefined)).filter(f=>f.area>.05),roomLabels=[];
-  rooms.forEach(f => {   // пол комнаты: щелчок выделяет «Пол»
-    const fo = floorOfFace(f), on = fo && isSel(fo.id), at = fo ? `data-id="${fo.id}"` : `data-floor="${innerPt(f.poly).map(v => v.toFixed(3)).join(',')}"`;
-    geo += `<polygon ${at} points="${f.poly.map(n => n.x + ',' + n.y).join(' ')}" fill="var(--room)" fill-opacity=".8"/>${on ? `<polygon points="${f.poly.map(n => n.x + ',' + n.y).join(' ')}" fill="var(--accent)" fill-opacity=".07" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 5" vector-effect="non-scaling-stroke" pointer-events="none"/>` : ''}`;
+  floorFaces().forEach(f=>{
+    const fo=floorOfFace(f),on=fo&&isSel(fo.id),at=fo?`data-id="${fo.id}"`:`data-floor="${floorPoint(f).map(v=>v.toFixed(3)).join(',')}"`,path=[f.poly,...(f.holes||[])].map(poly=>'M'+poly.map(n=>n.x+','+n.y).join('L')+'Z').join('');
+    geo+=`<path ${at} d="${path}" fill-rule="evenodd" fill="var(--room)" fill-opacity="${S.ruler?'.35':'.8'}"/>${on?`<path d="${path}" fill-rule="evenodd" fill="var(--accent)" fill-opacity=".07" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 5" vector-effect="non-scaling-stroke" pointer-events="none"/>`:''}`;
+  });
+  rooms.forEach(f => {
     const xs=f.poly.map(p=>p.x),ys=f.poly.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),[sx0,sy0]=W2S(x0,y0),[sx1,sy1]=W2S(x1,y1);
     const fmt=v=>String(+v.toFixed(2)).replace('.',','),label=`Размеры: ${fmt(x1-x0)} x ${fmt(y1-y0)} м. Потолки: ${fmt(WALL_H)} м.`,half=label.length*3.65+6;
     const doors=objs().filter(o=>o.type==='door').map(o=>{const sg=segOf(o),pts=[[o.x1,o.y1],[o.x2,o.y2]];if(o.open!==false)pts.push([o.x1+sg.nx*sg.len*(o.swing||1),o.y1+sg.ny*sg.len*(o.swing||1)]);return {o,sg,pts:pts.map(p=>W2S(...p))};});
@@ -6485,7 +6511,9 @@ function renderPlan(layout=null,viewOnly=false) {
 
     const sel = isSel(o.id);
     const g = sel ? 'sel-glow' : '';
-    if (o.type === 'wall' || o.type === 'window' || o.type === 'door') {
+    if(o.type==='zone'){
+      geo+=`<g data-id="${o.id}" class="${g}"><line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/><line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="transparent" stroke-width="12" vector-effect="non-scaling-stroke"/></g>`;
+    }else if (o.type === 'wall' || o.type === 'window' || o.type === 'door') {
       const sg = segOf(o);
       if (o.type === 'wall') {
         geo += `<g data-id="${o.id}" class="${g}" style="color:var(--wall)"><line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="currentColor" stroke-width=".04" stroke-linecap="square"/><line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="transparent" stroke-width=".4"/></g>`;
@@ -6617,6 +6645,20 @@ function renderPlan(layout=null,viewOnly=false) {
   }
   if (S.box) { const [a, b] = S.box; const x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]); scr += `<rect x="${x}" y="${y}" width="${Math.abs(a[0] - b[0])}" height="${Math.abs(a[1] - b[1])}" fill="var(--accent)" fill-opacity=".08" stroke="var(--accent)" stroke-width="1" stroke-dasharray="4 3" pointer-events="none"/>`; }
   const so = S.sel && byId(S.sel);
+  if(!exporting&&so&&drag?.id===so.id&&drag.moved){
+    const lengthText=(key,value,point,normal)=>{
+      const [x,y]=W2S(...point),anchor=normal[0]<-.35?'end':normal[0]>.35?'start':'middle';
+      return `<text data-resize-dimension="${key}" x="${x+normal[0]*20}" y="${y+normal[1]*20+4}" text-anchor="${anchor}" pointer-events="none" fill="var(--fg)" stroke="var(--canvas)" stroke-width="2" paint-order="stroke" style="font:400 var(--type-small) var(--font-ui)">${fx(value,2)} м</text>`;
+    };
+    if(['wall','window','door'].includes(so.type)&&['p1','p2'].includes(drag.mode)){
+      const sg=segOf(so),end=drag.mode==='p1'?'1':'2',other=end==='1'?'2':'1',sign=sg.ny<0?-1:1;
+      scr+=lengthText('length',sg.len,[so['x'+end]*.75+so['x'+other]*.25,so['y'+end]*.75+so['y'+other]*.25],[sg.nx*sign,sg.ny*sign]);
+    }else if(isStage(so)&&drag.mode==='rs'){
+      const angle=(so.rot||0)*RAD,c=Math.cos(angle),sn=Math.sin(angle);
+      const dimension=(key,nx,ny)=>lengthText(key,so[key],[so.x+(nx*c-ny*sn)*so[key]/2,so.y+(nx*sn+ny*c)*so[key]/2],[nx*c-ny*sn,nx*sn+ny*c]);
+      if(drag.sx)scr+=dimension('w',drag.sx,0);if(drag.sy)scr+=dimension('d',0,drag.sy);
+    }
+  }
   if (so) {
     if (so.x1 !== undefined) {
       [[so.x1, so.y1, 'p1'], [so.x2, so.y2, 'p2']].forEach(([x, y, h]) => { const [sx, sy] = W2S(x, y); scr += `<circle class="handle" data-handle="${h}" cx="${sx}" cy="${sy}" r="8" fill="var(--wall)" stroke="var(--canvas)" stroke-width="2"/>`; });
@@ -6662,9 +6704,9 @@ function renderPlan(layout=null,viewOnly=false) {
       wh.hidden = !S.wallDraw || !matchMedia('(pointer: coarse)').matches;   /* мышь — без нижней панели, там Esc и двойной клик */
       if (S.wallDraw) { const W = S.wallDraw, n = W.pts.length, tx = $('whText'), coarse = matchMedia('(pointer: coarse)').matches;
         if (tx) tx.textContent = coarse
-          ? (n === 0 ? 'Коснитесь схемы — первая точка стены'
-            : W.pend ? 'Чтобы создать стену, нажмите в конечную точку ещё раз'
-            : 'Выберите предварительную точку конца стены')
+          ? (n === 0 ? `Коснитесь схемы — первая точка ${W.kind==='zone'?'границы зоны':'стены'}`
+            : W.pend ? `Чтобы создать ${W.kind==='zone'?'границу':'стену'}, нажмите в конечную точку ещё раз`
+            : `Выберите предварительную точку конца ${W.kind==='zone'?'границы':'стены'}`)
           : (n ? 'Точек: ' + n + ' · клик — продолжить, Esc — завершить' : 'Кликните по схеме, чтобы поставить первую точку');
         /* обычные стены — только подсказка; у перегородки — «Отмена» и «Готово» */
         const part = !!W.single, u = $('whUndo'), c = $('whCancel'), s = $('wdSingle'), d = $('whDone');
@@ -8049,7 +8091,7 @@ function floorUV(geo, tex, rotX) {
   U.needsUpdate = true;
 }
 // пол комнаты: объект type 'floor' с точкой-якорем внутри многоугольника комнаты
-const floorOfFace = (f) => objs().find(o => o.type === 'floor' && inPoly(o.x, o.y, f.poly));
+const floorOfFace = (f) => objs().find(o => o.type === 'floor' && floorContains(f,o.x,o.y));
 function innerPt(poly) {   // точка внутри многоугольника (центр, а если он снаружи — ближайшая к центру точка сетки внутри)
   let cx = 0, cy = 0; poly.forEach(p => { cx += p.x; cy += p.y; }); cx /= poly.length; cy /= poly.length;
   if (inPoly(cx, cy, poly)) return [cx, cy];
@@ -11938,7 +11980,7 @@ function sceneKeyFilter(k, v) { if (k === 'gobo') return undefined; return NON3D
 // экспозиция зависит только от света и обстановки: правка камер (положение, объектив, наклон) её не пересчитывает
 // ключи сцены (для кэша 3D) пересчитываются только когда проект менялся (S.rev), а не на каждый кадр вращения 3D-вида
 // стены, проёмы и пол требуют полной сборки; приборы и остальные объекты обновляются по одному
-const STRUCT_T = ['light', 'wall', 'window', 'door', 'floor'], STATIC_T = ['wall', 'window', 'door', 'floor'];
+const STRUCT_T = ['light', 'wall', 'window', 'door', 'floor', 'zone'], STATIC_T = ['wall', 'window', 'door', 'floor', 'zone'];
 const KEYS = { rev: -1, full: '', light: '', struct: '', per: new Map() };
 function objectModelKey(o) {
   if(o.type==='hero')return o.sex==='f'?'f:'+HUMAN.fState:'m:'+HUMAN.state+':'+!!HUMAN.mLod;
@@ -12028,9 +12070,9 @@ function t3build(lit, sync, directOnly=false) {
   const fgeo = new THREE.PlaneGeometry(fw, fd); fgeo.translate(cx, -cz, 0); floorUV(fgeo, FLOOR_FIN.laminate.tex, true);
   const floor = mesh(sc, fgeo, floorMat(null), 0, 0, 0, true); floor.rotation.x = -Math.PI / 2; floor.userData.bounce = floorCol(null);floor.userData.bounceFactor=.52;
   // полы комнат: у каждой замкнутой комнаты — своя отделка (объект «Пол» внутри неё)
-  roomFaces(objs().filter(o => o.x1 !== undefined)).filter(f => f.area > 0.05).forEach(f => {
+  floorFaces().forEach(f => {
     const fo = floorOfFace(f); if (!fo || (!fo.fin && !fo.wcol)) return;
-    const sh = new THREE.Shape(f.poly.map(p => new THREE.Vector2(p.x, -p.y))), geo = new THREE.ShapeGeometry(sh); floorUV(geo, FLOOR_FIN[floorFin(fo)].tex, true);
+    const sh = new THREE.Shape(f.poly.map(p => new THREE.Vector2(p.x, -p.y)));for(const hole of f.holes||[])sh.holes.push(new THREE.Path(hole.map(p=>new THREE.Vector2(p.x,-p.y))));const geo = new THREE.ShapeGeometry(sh); floorUV(geo, FLOOR_FIN[floorFin(fo)].tex, true);
     const m = mesh(sc, geo, floorMat(fo), 0, 0.002, 0, true); m.rotation.x = -Math.PI / 2; m.userData.bounce = floorCol(fo);m.userData.bounceFactor=floorFin(fo)==='laminate'?.52:.82;
   });
   // потолок: белый, на высоте стен над каждой замкнутой комнатой; в кадрах камер виден всегда, в общем 3D-виде — только при низком ракурсе (камера ниже потолка)
@@ -12375,7 +12417,7 @@ function t3bounceRun(sc) {
       const c=c3(col).multiplyScalar(area*textureFactor);albedo.r+=c.r;albedo.g+=c.g;albedo.b+=c.b;surfaceArea+=area;
     };
     for(const o of objs().filter(o=>o.type==='wall'))accumulate(wallCol(o),segOf(o).len*WALL_H);
-    const faces=roomFaces(objs().filter(o=>o.x1!==undefined)).filter(f=>f.area>.05);
+    const faces=floorFaces();
     for(const f of faces){const fo=floorOfFace(f);accumulate(floorCol(fo),f.area,floorFin(fo)==='laminate'?.52:.82);accumulate('#F1F0EC',f.area);}
     for(const b of patches.values()){flux.r+=b.flux.r;flux.g+=b.flux.g;flux.b+=b.flux.b;}
     const base=.28,sky=c3('#C9D3E2').multiplyScalar(base),ground=c3('#3A2E24').multiplyScalar(base);
@@ -14115,7 +14157,7 @@ function drawPreview() {
 }
 // подписи объектов: текст (можно в несколько строк) и флажок «показывать»
 const LBL_DEF = { camera: true };
-const NO_LBL = ['wall', 'window', 'door'];   // у стен, окон и дверей подпись на схеме не показывается
+const NO_LBL = ['wall', 'window', 'door', 'zone'];   // границы помещения без подписей
 const lblShown = (o) => NO_LBL.includes(o.type) ? false : o.showLbl != null ? o.showLbl : !!LBL_DEF[o.type];
 const camName = (c) => capOf(c).split('\n').map(s => s.trim()).filter(Boolean).join(' · ') || ('Камера ' + (c.letter || ''));   // название камеры = её подпись
 const capOf = (o) => o.type === 'camera' ? (o.cap ? o.cap : (o.letter || '')) : (o.name || '');
@@ -14217,6 +14259,13 @@ function goboBlock(o) {
   }
   return h + '</section>';
 }
+function syncResizeInspector(o){
+  if($('inspector').dataset.insKey!==o.id)return;
+  if(['wall','window','door'].includes(o.type)){
+    const length=fx(segOf(o).len,2),readout=$('inWallLen'),input=$('inLen');
+    if(readout)readout.textContent=length;if(input)input.value=length.replace(',','.');
+  }else if(isStage(o))for(const [id,key]of [['inW','w'],['inD','d']]){const input=$(id);if(input)input.value=+o[key].toFixed(3);}
+}
 function renderInspector() {
   if (commitColor()) renderPlanSoon();
   const el = $('inspector'); const o = S.sel && byId(S.sel);
@@ -14316,7 +14365,7 @@ function renderInspector() {
     }
   } else if (o.x1 !== undefined) {
     h += `<div class="ins-head"><span class="kind">${typeName(o)}</span></div>` + capBlock(o);
-    h += o.type === 'wall' ? field('Длина', `<span class="ro">${fx(segOf(o).len, 2)}</span> м`)   // у стены длина только для просмотра — меняется точками на схеме
+    h += o.type === 'wall' ? field('Длина', `<span class="ro" id="inWallLen">${fx(segOf(o).len, 2)}</span> м`)   // у стены длина только для просмотра — меняется точками на схеме
       : field('Ширина', `<input type="number" id="inLen" step="0.05" min="0.1" max="50" value="${fx(segOf(o).len, 2).replace(',', '.')}"> м`);
     if (o.type === 'wall') {   // высота, отделка и цвет стены
       h += field('Потолки', `<input type="number" id="inWallH" step="0.1" min="2.3" max="10" value="${fx(WALL_H, 2).replace(',', '.')}"> м`);
@@ -14344,11 +14393,12 @@ function renderInspector() {
     }
   } else if (o.type === 'floor') {   // пол комнаты: отделка и цвет
     const col = floorCol(o).toUpperCase();
-    h += `<div class="ins-head"><span class="kind">Пол</span></div>`;
+    const sectors=objs().some(o=>o.type==='zone');
+    h += `<div class="ins-head"><span class="kind">${sectors?'Сектор пола':'Пол'}</span></div>`;
     h += field('Отделка', `<select id="inWFin">${Object.keys(FLOOR_FIN).map(k => `<option value="${k}" ${k === floorFin(o) ? 'selected' : ''}>${FLOOR_FIN[k].name}</option>`).join('')}</select>`);
     h += `<span class="row" role="group" aria-label="Цвет пола">${FLOOR_COLORS.map(c => `<button class="swatch fc" data-act="wcol" data-v="${c[0]}" aria-label="${c[1]}" title="${c[1]}" aria-pressed="${col === c[0]}" style="background:${c[0]}"></button>`).join('')}${customSwatch('inWCol', col, !FLOOR_COLORS.some(c => c[0] === col))}</span>`;
-    const faces = roomFaces(objs().filter(x => x.x1 !== undefined)).filter(f => f.area > 0.05), others = faces.map(floorOfFace).filter(f => f !== o);
-    if (faces.length > 1) h += others.length === faces.length - 1 && others.every(f => f && floorFin(f) === floorFin(o) && floorCol(f) === floorCol(o)) ? `<button class="btn wall-all done" disabled>✓ Во всех комнатах этот пол</button>` : `<button class="btn wall-all" data-act="floorall">Применить ко всем комнатам</button>`;
+    const faces = floorFaces(), others = faces.map(floorOfFace).filter(f => f !== o);
+    if (faces.length > 1) h += others.length === faces.length - 1 && others.every(f => f && floorFin(f) === floorFin(o) && floorCol(f) === floorCol(o)) ? `<button class="btn wall-all done" disabled>✓ Во всех ${sectors?'секторах':'комнатах'} этот пол</button>` : `<button class="btn wall-all" data-act="floorall">Применить ко всем ${sectors?'секторам':'комнатам'}</button>`;
   } else if (o.type === 'note') {
     h += `<div class="ins-head"><span class="kind">Заметка</span></div>`;
     h += `<textarea id="inText" class="note-ta" rows="4" aria-label="Текст заметки" placeholder="Текст заметки (Enter — новая строка)">${esc(o.text || '')}</textarea>`;
@@ -14445,7 +14495,7 @@ $('inspector').addEventListener('click', (e) => {
   if (a === 'dstate' || a === 'curtain') o.open = b.dataset.v === 'open';
   if (a === 'cpanels') { o.single = b.dataset.v === 'single'; o.w = o.single ? 1.2 : 2.5; if (o.single) o.open = false; }
   if (a === 'plantvar') plantSetVariant(o, b.dataset.v);
-  if (a === 'floorall') { let n = 0; roomFaces(objs().filter(x => x.x1 !== undefined)).filter(f => f.area > 0.05).forEach(f => { let fo = floorOfFace(f); if (fo === o) return; if (!fo) { const [fx, fy] = innerPt(f.poly); fo = { id: uid(), type: 'floor', x: fx, y: fy }; objs().push(fo); } n++; if (o.fin) fo.fin = o.fin; else delete fo.fin; if (o.wcol) fo.wcol = o.wcol; else delete fo.wcol; }); toast(`Пол применён ко всем комнатам (${n + 1})`); }
+  if (a === 'floorall') { let n = 0; floorFaces().forEach(f => { let fo = floorOfFace(f); if (fo === o) return; if (!fo) { const [fx, fy] = floorPoint(f); fo = { id: uid(), type: 'floor', x: fx, y: fy }; objs().push(fo); } n++; if (o.fin) fo.fin = o.fin; else delete fo.fin; if (o.wcol) fo.wcol = o.wcol; else delete fo.wcol; }); toast(`Пол применён ко всем секторам (${n + 1})`); }
   if (a === 'wallall') { let n = 0; objs().forEach(w => { if (w.type !== 'wall' || w === o) return; n++; if (o.fin) w.fin = o.fin; else delete w.fin; if (o.wcol) w.wcol = o.wcol; else delete w.wcol; }); toast(`Отделка применена ко всем стенам (${n + 1})`); }
   if (a === 'dswing') { const di = doorInfo(o); if (di.inward !== (b.dataset.v === 'in')) o.swing = -(o.swing || 1); }
   if (a === 'dhinge') { const di = doorInfo(o); if (di.left !== (b.dataset.v === 'l')) { [o.x1, o.x2] = [o.x2, o.x1]; [o.y1, o.y2] = [o.y2, o.y1]; o.swing = -(o.swing || 1); } }
@@ -14765,7 +14815,7 @@ function addObject(type, v) {
     save(); return;
   }
   if (S.wallDraw) endWallDraw(); if (S.placing) endPlacing(false);
-  if (type === 'wall') { S.pop = null; if (S.view !== 'plan') setView('plan'); S.sel = null; S.wallDraw = { pts: [], cur: null, single: roomFaces(objs().filter(x => x.x1 !== undefined)).some(f => f.area > 0.05) };   /* комната уже есть — по умолчанию перегородка: стена кончается на второй точке */ plan.classList.add('placing'); renderAll(true); if (!matchMedia('(pointer: coarse)').matches) toast(S.wallDraw.single ? 'Перегородка: клик — точка, повторный клик в последнюю точку или Esc — завершить' : 'Клик — точка · Esc или двойной клик — завершить');  return; }
+  if (type === 'wall'||type==='zone') { S.pop = null; if (S.view !== 'plan') setView('plan'); S.sel = null; S.wallDraw = { kind:type,pts: [], cur: null, single: roomFaces(objs().filter(x => x.x1 !== undefined)).some(f => f.area > 0.05) }; plan.classList.add('placing'); renderAll(true);if(type==='zone')toast('Проведите границу между стенами или замкните контур зоны');else if (!matchMedia('(pointer: coarse)').matches) toast(S.wallDraw.single ? 'Перегородка: клик — точка, повторный клик в последнюю точку или Esc — завершить' : 'Клик — точка · Esc или двойной клик — завершить');  return; }
   checkpoint(); S.pop = null;
   const r = plan.getBoundingClientRect(); let [cx, cy] = S2W(r.width / 2, r.height / 2); cx = snap(cx); cy = snap(cy);
   let o;
@@ -15103,7 +15153,7 @@ function wallSnap(w) {
   const cand = []; objs().forEach(o => { if (o.x1 !== undefined) cand.push([o.x1, o.y1], [o.x2, o.y2]); }); (S.wallDraw ? S.wallDraw.pts : []).forEach(p => cand.push(p));
   cand.forEach(p => { const d = Math.hypot(p[0] - w[0], p[1] - w[1]); if (d < bd) { bd = d; best = p; } });
   if(!best){bd=.25;objs().forEach(o=>{
-    if(o.type!=='wall')return;const sg=segOf(o);if(sg.len<.01)return;
+    if(S.wallDraw?.kind==='zone'?!['wall','window','door','zone'].includes(o.type):o.type!=='wall')return;const sg=segOf(o);if(sg.len<.01)return;
     const along=(w[0]-o.x1)*sg.ux+(w[1]-o.y1)*sg.uy,off=Math.abs((w[0]-o.x1)*sg.nx+(w[1]-o.y1)*sg.ny);
     if(along<0||along>sg.len||off>=bd)return;
     const t=Math.max(0,Math.min(sg.len,Math.abs(sg.ux)>=Math.abs(sg.uy)?(snap(w[0],WALL_STEP)-o.x1)/sg.ux:(snap(w[1],WALL_STEP)-o.y1)/sg.uy));best=[o.x1+sg.ux*t,o.y1+sg.uy*t];bd=off;
@@ -15114,13 +15164,12 @@ function wallPointOnSegment(p,w){
   const sg=segOf(w),t=(p[0]-w.x1)*sg.ux+(p[1]-w.y1)*sg.uy;
   return sg.len>.01&&t>=-.01&&t<=sg.len+.01&&Math.abs((p[0]-w.x1)*sg.nx+(p[1]-w.y1)*sg.ny)<.015;
 }
-function splitJoinedWalls(W){
-  const excluded=new Set(W.ids||[]),walls=objs().filter(o=>o.type==='wall'&&!excluded.has(o.id)),points=W.pts;
-  if(points.length<2||!walls.some(w=>wallPointOnSegment(points[0],w))||!walls.some(w=>wallPointOnSegment(points[points.length-1],w)))return;
+function splitWallsAtPoints(points,excluded=new Set()){
+  const walls=objs().filter(o=>o.type==='wall'&&!excluded.has(o.id));let changed=0;
   for(const w of walls){
     const sg=segOf(w),cuts=points.filter(p=>wallPointOnSegment(p,w)).map(p=>(p[0]-w.x1)*sg.ux+(p[1]-w.y1)*sg.uy).filter(t=>t>.015&&t<sg.len-.015).sort((a,b)=>a-b);
     const edges=[0,...cuts.filter((t,i)=>!i||t-cuts[i-1]>.015),sg.len];if(edges.length===2)continue;
-    const original={...w},x=w.x1,y=w.y1;
+    const original={...w},x=w.x1,y=w.y1;changed+=edges.length-2;
     for(let i=0;i<edges.length-1;i++){
       const part=i?{...original,id:uid()}:w;
       part.x1=+(x+sg.ux*edges[i]).toFixed(6);part.y1=+(y+sg.uy*edges[i]).toFixed(6);
@@ -15128,6 +15177,18 @@ function splitJoinedWalls(W){
       if(i)objs().splice(objs().indexOf(w)+i,0,part);
     }
   }
+  return changed;
+}
+function splitJoinedWalls(W){
+  const excluded=new Set(W.ids||[]),walls=objs().filter(o=>o.type==='wall'&&!excluded.has(o.id)),points=W.pts;
+  if(points.length<2||!walls.some(w=>wallPointOnSegment(points[0],w))||!walls.some(w=>wallPointOnSegment(points[points.length-1],w)))return;
+  return splitWallsAtPoints(points,excluded);
+}
+function undoWallStep(W){
+  const snapshot=W.snapshots?.pop(),ids=W.steps?.pop();
+  if(snapshot)S.project=restoreSnapshot(snapshot);else{const id=W.ids?.pop();S.project.objects=objs().filter(o=>o.id!==id);}
+  if(ids)W.ids=(W.ids||[]).filter(id=>!ids.includes(id));else if(snapshot)W.ids?.pop();
+  W.pts.pop();W.made=Math.max(0,(W.made||1)-1);
 }
 function endWallDraw() {
   const W = S.wallDraw; if (!W) return; S.wallDraw = null; wallTap = null; plan.classList.remove('placing');
@@ -15138,19 +15199,28 @@ let wallTap = null;   /* тап ставит точку только при от
 const WALL_TAP_MS = 800, WALL_MOVE = 8, WALL_SAME = WALL_STEP*.45;
 function wallConfirm(W, p) {   /* подтверждённая стена: от последней точки цепочки до p */
   const P = W.pts, a = P[P.length - 1];
-  if (Math.hypot(p[0] - a[0], p[1] - a[1]) < 0.01) return false;
-  (W.snapshots||(W.snapshots=[])).push(historySnapshot());
-  const wall = { id: uid(), type: 'wall', x1: a[0], y1: a[1], x2: p[0], y2: p[1] };
-  objs().push(wall); (W.ids = W.ids || []).push(wall.id); W.made = (W.made || 0) + 1;
+  const type=W.kind==='zone'?'zone':'wall',length=Math.hypot(p[0]-a[0],p[1]-a[1]);
+  if(length<.01){if(type==='wall'&&P.length===1&&splitWallsAtPoints([a])){W.made=(W.made||0)+1;endWallDraw();return true;}return false;}
+  const snapshot=historySnapshot(),before=type==='zone'?floorFaces().map(face=>({face,floor:floorOfFace(face)})):null;
+  const ux=(p[0]-a[0])/length,uy=(p[1]-a[1])/length,coverage=[];
+  for(const old of objs().filter(o=>o.type===type)){
+    if(Math.abs((old.x1-a[0])*uy-(old.y1-a[1])*ux)>.01||Math.abs((old.x2-a[0])*uy-(old.y2-a[1])*ux)>.01)continue;
+    const t1=(old.x1-a[0])*ux+(old.y1-a[1])*uy,t2=(old.x2-a[0])*ux+(old.y2-a[1])*uy,lo=Math.max(0,Math.min(t1,t2)),hi=Math.min(length,Math.max(t1,t2));if(hi-lo>.01)coverage.push([lo,hi]);
+  }
+  let changed=type==='wall'&&coverage.length?splitWallsAtPoints([a,p]):0,cursor=0;const gaps=[];
+  for(const [lo,hi]of coverage.sort((x,y)=>x[0]-y[0])){if(lo>cursor+.01)gaps.push([cursor,lo]);cursor=Math.max(cursor,hi);}if(cursor<length-.01)gaps.push([cursor,length]);
+  const ids=[];for(const [lo,hi]of gaps){const wall={id:uid(),type,x1:+(a[0]+ux*lo).toFixed(6),y1:+(a[1]+uy*lo).toFixed(6),x2:+(a[0]+ux*hi).toFixed(6),y2:+(a[1]+uy*hi).toFixed(6)};objs().push(wall);ids.push(wall.id);changed++;}
+  if(!changed){endWallDraw();return false;}
+  (W.snapshots||(W.snapshots=[])).push(snapshot);(W.steps||(W.steps=[])).push(ids);(W.ids||(W.ids=[])).push(...ids);W.made=(W.made||0)+1;
   P.push([p[0], p[1]]); W.pend = null; W.pendS = null;
-  splitJoinedWalls(W);
+  if(type==='wall')splitJoinedWalls(W);else inheritFloorFinishes(before);
   const f = P[0], closed = P.length > 3 && Math.hypot(p[0] - f[0], p[1] - f[1]) < WALL_SAME;
   if (closed) { endWallDraw(); return true; }   /* вернулись в первую точку — контур готов */
   renderAll(true); return true;
 }
 function cancelWallDraw() {   /* «Отмена» у перегородки: убрать последний отрезок и выйти */
   const W = S.wallDraw; if (!W) return;
-  if (W.ids && W.ids.length) { const id = W.ids.pop(),snapshot=W.snapshots?.pop(); if(snapshot)S.project=restoreSnapshot(snapshot);else S.project.objects=objs().filter(o=>o.id!==id);W.pts.pop();W.made=Math.max(0,(W.made||1)-1); }
+  if (W.snapshots?.length||W.ids?.length)undoWallStep(W);
   endWallDraw();
 }
 plan.addEventListener('pointermove', (e) => {
@@ -15189,11 +15259,11 @@ plan.addEventListener('pointerup', (e) => {
       return;
     }
     const l = P[P.length - 1];
-    if (Math.hypot(p[0] - l[0], p[1] - l[1]) < 0.01) { if (W.single && P.length > 1) endWallDraw(); return; }
+    if (Math.hypot(p[0] - l[0], p[1] - l[1]) < 0.01) { if(P.length===1)wallConfirm(W,p);else if (W.single) endWallDraw(); return; }
     W.pend = p; W.pendS = [e.clientX, e.clientY]; renderAll(true); return;
   }
   /* мышь: как раньше — клик сразу создаёт стену */
-  const l = P[P.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) < 0.01) { if (W.single && P.length > 1) endWallDraw(); return; }
+  const l = P[P.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) < 0.01) { if(P.length===1)wallConfirm(W,p);else if (W.single) endWallDraw(); return; }
   wallConfirm(W, p);
 }, true);
 plan.addEventListener('pointercancel', (e) => { if (wallTap && e.pointerId === wallTap.id) { wallTap = null; plan.classList.remove('panning'); } }, true);
@@ -15282,7 +15352,7 @@ plan.addEventListener('pointermove', (e) => {
     if (!drag.moved && Math.hypot(dx, dy) * S.vp.s < 2) return; drag.moved = true;
     o.lbl = { dx: drag.orig.dx + dx, dy: drag.orig.dy + dy };
   } else if (drag.mode === 'rs') {
-    if(isStage(o)){drag.moved=true;stageResize(o,drag.orig,drag.sx,drag.sy,w[0],w[1],e.shiftKey);renderPlanSoon();return;}
+    if(isStage(o)){drag.moved=true;stageResize(o,drag.orig,drag.sx,drag.sy,w[0],w[1],e.shiftKey);syncResizeInspector(o);renderPlanSoon();return;}
     drag.moved = true; const O = drag.orig; const a = O.rot * RAD, c = Math.cos(a), sn = Math.sin(a);
     const R = (lx, ly) => [lx * c - ly * sn, lx * sn + ly * c];
     const [f0, f1] = R(-drag.sx * O.w / 2, -drag.sy * O.d / 2); const Fx = O.x + f0, Fy = O.y + f1;
@@ -15312,6 +15382,7 @@ plan.addEventListener('pointermove', (e) => {
     (drag.links || []).forEach(l => { const w2 = byId(l.id); if (w2) { w2['x' + l.k] = nx; w2['y' + l.k] = ny; } });
   }
   updateOpenings(drag.ops);
+  if(drag.mode==='p1'||drag.mode==='p2')syncResizeInspector(o);
   renderPlanSoon();
 });
 function endDrag() {
