@@ -3935,8 +3935,8 @@ function stripboxIcon(front = 8.5, rear = 18) {
   return `<path d="M3 ${front}H21L14.5 ${rear}h-5Z" ${F}/>` +
     `<rect x="3" y="${front - 2.2}" width="18" height="2.2" rx=".5" fill="none"/>`;
 }
-const panelW = (o) => Math.max(0.1, Math.min(2, o && o.w || 0.62));
-const panelH = (o) => Math.max(0.1, Math.min(2, o && o.ph || 0.3));
+const panelW = (o) => Math.max(0.1, Math.min(4, o && o.w || 0.62));
+const panelH = (o) => Math.max(0.1, Math.min(4, o && o.ph || 0.3));
 const LIGHTS = {
   softbox: {
     name: 'Софтбокс', half: 85, len: 3,
@@ -4369,6 +4369,12 @@ const _lsz = {};
 // значок вертикальной Astera — вид сверху на трубку на треноге
 const ASTERA_V_ICON = `<circle cx="12" cy="12" r="3.4" ${F}/><path d="M12 8.6V2.5M9 13.8l-5.4 3.4M15 13.8l5.4 3.4"/>`;
 const lightIcon = (o) => {
+  if(o?.kind==='panel'){
+    // lightSize scales with width; compensate the drawing's depth so the
+    // panel gets wider without turning into a thick block on the plan.
+    const depth=6*.62/panelW(o);
+    return `<rect x="2" y="${12-depth/2}" width="20" height="${depth}" rx="${Math.min(1,depth/3)}" ${F}/>`;
+  }
   if (o?.kind === 'stripbox') {
     const { w, depth } = stripboxDims(o);
     return stripboxIcon(12 - 18 * depth / w, 12);
@@ -5305,7 +5311,10 @@ function t3lightUpdate(o, quiet) {
   const sp = o.kind === 'spot' && ls.find(l => l.isSpotLight);
   if (sp) { const info = goboInfo(o); sp.map = info ? info.texture : null; sp.userData.goboGain = info ? info.gain : 1; sp.userData.goboKey = info ? info.key : 'none'; syncGoboProjection(sp); V3.dirty = true; }
   const g = T3.byId[o.id];
-  if (g) g.traverse(m => { const mm = m.material; if (!mm) return; (Array.isArray(mm) ? mm : [mm]).forEach(x => { if (x.userData && x.userData.own && x.emissive && x.userData.glow !== false) { x.emissive.copy(col); if (x.userData.ei != null) x.emissiveIntensity = lightEnabled(o)?x.userData.ei * (0.12 + 0.88 * intensity):0; } }); });
+  if (g) g.traverse(m => { const mm = m.material; if (!mm) return; (Array.isArray(mm) ? mm : [mm]).forEach(x => {
+    if(x.userData?.pendantHalo!=null){x.color.copy(col);x.opacity=x.userData.pendantHalo*Math.sqrt(intensity);}
+    if (x.userData && x.userData.own && x.emissive && x.userData.glow !== false) { x.emissive.copy(col); if (x.userData.ei != null) x.emissiveIntensity = lightEnabled(o)?x.userData.ei * (o.kind==='practical'?intensity:0.12 + 0.88 * intensity):0; }
+  }); });
   if (quiet) return true;
   T3.bounceDirty=!!T3.lit;
   clearTimeout(T3.expoT); T3.expoT = setTimeout(function settleLight() {
@@ -8077,6 +8086,9 @@ function buildMacbook(g,o){
   const trackpadFrame=macbookPlate(g,trackpadW+.0012,trackpadD+.0012,.0007,edge,0,top+.0001,trackpadZ,.005,true);
   const trackpad=macbookPlate(g,trackpadW,trackpadD,.0006,aluminium,0,top+.00035,trackpadZ,.005,true);
   trackpadFrame.castShadow=false;trackpad.castShadow=false;
+  // Continuous clutch cover closes the opening between the two hinge barrels.
+  // It overlaps both the deck and the lower lid edge, including the bevels.
+  rbox(g,w*.88,.012,.014,black,0,top-.001,-d/2+.006,.003).name='macbook-hinge-cover';
   for(const x of [-w*.31,w*.31]){
     const hinge=mcyl(g,.0045,.0045,w*.22,black,x,top-.001,-d/2+.006,20);
     hinge.rotation.z=Math.PI/2;
@@ -8123,7 +8135,13 @@ function buildColumn(g,o){
 function buildWallShelf(g,o){
   const w=o.w,d=o.d,t=wallShelfThickness(o),bottom=wallShelfMountHeight(o);
   const map=finishTex('wall-shelf-oak','models/finishes/table-oak-top.jpg',true,true);
-  const wood=mat('wall-shelf-oak','#FFFFFF',{map,roughness:.65});
+  // The wall blocks roughly half of the ambient hemisphere. Without this
+  // occlusion the pale board receives the room's full unshadowed background
+  // fill and looks luminous even outside the fixtures' beams. Direct light
+  // remains unaffected, so the oak stays light when a fixture actually hits it.
+  const ao=canvasTex('wall-shelf-ambient',1,1,ctx=>{ctx.fillStyle='#777777';ctx.fillRect(0,0,1,1);},false);
+  ao.colorSpace=THREE.NoColorSpace;
+  const wood=mat('wall-shelf-oak','#FFFFFF',{map,roughness:.65,aoMap:ao,aoMapIntensity:1,emissive:c3('#000000'),emissiveIntensity:0});
   const board=rbox(g,w,t,d,wood,0,bottom+t/2,0,.0015);
   // Metric UVs keep the grain scale and direction as the board is resized.
   board.geometry=board.geometry.clone();board.userData.shared=false;
@@ -10105,8 +10123,7 @@ function buildPendantModel(head,o,col,lit){
   const bulb=(scale=1)=>{
     const b=new THREE.Group();b.scale.setScalar(scale);head.add(b);
     // A pear-shaped glass envelope with a real neck and E27 screw base.
-    const glass=ownMat({color:c3('#E8DCC3'),roughness:.12,metalness:.05,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
-    glass.userData.glow=false;
+    const glass=ownMat({color:c3('#E8DCC3'),emissive:col,emissiveIntensity:lit?4.5:0,roughness:.12,metalness:.05,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
     const profile=[[0,-.106],[.013,-.104],[.028,-.095],[.038,-.079],[.042,-.059],[.041,-.039],[.035,-.016],[.025,.006],[.016,.031],[.014,.052]];
     const shell=cachedMesh(b,'pendant-bulb-glass',()=>new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),48),glass,0,0,0,true);
     shell.name='pendant-glass';shell.userData.pendantClear=true;shell.receiveShadow=false;
@@ -10115,11 +10132,24 @@ function buildPendantModel(head,o,col,lit){
     const holder=mat('pendant-socket','#202124',{roughness:.48});
     mcyl(b,.020,.019,.052,holder,0,.1,0,32);
     mcyl(b,.012,.014,.017,holder,0,.134,0,24);
-    const wire=ownMat({color:c3('#FFDB9E'),emissive:col,emissiveIntensity:on?5:0,roughness:.55});
+    const wire=ownMat({color:c3('#FFDB9E'),emissive:col,emissiveIntensity:lit?18:0,roughness:.55,toneMapped:false});
     const support=mat('pendant-filament-support','#66605A',{roughness:.6,metalness:.7});
     for(const x of [-.009,.009])mrod(b,V(x,.048,0),V(x,-.073,0),.00065,support,true);
     const points=[];for(let i=0;i<=80;i++){const t=i/80;points.push(V(.009*Math.cos(t*Math.PI*8),-.073+t*.097,.009*Math.sin(t*Math.PI*8)));}
     const filament=cachedMesh(b,'pendant-filament',()=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),96,.0008,5,false),wire,0,0,0,true);filament.name='pendant-filament';
+    // Local optical glow around the luminous envelope; depth testing keeps it
+    // behind walls, the dome and the cage. No full-screen bloom pass is needed.
+    const haloMap=canvasTex('pendant-halo',128,128,(ctx,w,h)=>{
+      const gradient=ctx.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
+      gradient.addColorStop(0,'rgba(255,255,255,.65)');
+      gradient.addColorStop(.24,'rgba(255,255,255,.28)');
+      gradient.addColorStop(.6,'rgba(255,255,255,.055)');
+      gradient.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
+    });
+    const haloMaterial=new THREE.SpriteMaterial({map:haloMap,color:col,transparent:true,opacity:on?.45:0,depthTest:true,depthWrite:false,toneMapped:false,blending:THREE.AdditiveBlending});
+    haloMaterial.userData.own=true;haloMaterial.userData.pendantHalo=lit?.45:0;
+    const halo=new THREE.Sprite(haloMaterial);halo.name='pendant-halo';halo.position.y=-.035;halo.scale.set(.18,.22,1);b.add(halo);
     return b;
   };
   if(type==='shade'){
@@ -10131,7 +10161,7 @@ function buildPendantModel(head,o,col,lit){
     mcyl(head,.019,.019,.08,dark,0,.15,0,24);
     const b=bulb(.78);b.position.y=.018;
   }else if(type==='globe'){
-    const opal=ownMat({color:c3('#F4F1E9'),roughness:.36,emissive:col,emissiveIntensity:on?.85:0});
+    const opal=ownMat({color:c3('#F4F1E9'),roughness:.36,emissive:col,emissiveIntensity:lit?1.1:0});
     cachedMesh(head,'pendant-opal',()=>new THREE.SphereGeometry(.17,48,32),opal,0,0,0,true).name='pendant-globe';
     mcyl(head,.033,.039,.025,brass,0,.171,0,40);collar();
   }else if(type==='bulb'){
@@ -10151,7 +10181,7 @@ function buildPendantModel(head,o,col,lit){
 }
 function buildPendantLight(sc,o,col,wp,budget,hq){
   const shade=pendantType(o)==='shade';
-  const l=shade?new THREE.SpotLight(col,1.5,6,65*RAD,1,1.5):new THREE.PointLight(col,1.8,7,1.5);
+  const l=shade?new THREE.SpotLight(col,.75,6,65*RAD,1,1.5):new THREE.PointLight(col,.9,7,1.5);
   l.position.copy(wp).add(V(0,shade?-.025:0,0));
   if(shade){l.target.position.copy(wp).add(V(0,-3,0));sc.add(l.target);}
   if(hq&&shadowOK(o,budget)){
@@ -12766,7 +12796,7 @@ function renderInspector() {
     if (!LIGHTS[o.kind]?.prac) h += '<h3 class="ins-section">Положение</h3>';
     if (tiltable(o)) h += tiltBlock(o);
     if(o.kind==='astera')h += field('Высота', `<input type="number" id="inAH" step="0.1" min="${lightMount(o)==='stand'?0:.5}" max="8" value="${asteraBaseH(o)}"> м`);
-    if (!PRAC_FIXED.includes(o.kind) && o.kind !== 'astera' && o.kind !== 'sun') h += field('Высота', `<input type="number" id="inH" step="0.1" min="${o.kind==='practical'?.15:0}" max="${o.kind==='practical'?practicalMaxHeight(o):8}" value="${o.kind==='practical'?Math.min(o.h??1.6,practicalMaxHeight(o)):o.h}"> м`);
+    if (!PRAC_FIXED.includes(o.kind) && o.kind !== 'astera' && o.kind !== 'sun') h += field('Высота от пола', `<input type="number" id="inH" step="0.1" min="${o.kind==='practical'?.15:0}" max="${o.kind==='practical'?practicalMaxHeight(o):8}" value="${o.kind==='practical'?Math.min(o.h??1.6,practicalMaxHeight(o)):o.h}"> м`);
     if(lightMountable(o)) {
       const mount=lightMount(o);
       h += `<span class="seg" role="group" aria-label="Крепление">${LIGHT_MOUNTS.map(([v,n])=>`<button data-act="mount" data-v="${v}" aria-pressed="${mount===v}">${n}</button>`).join('')}</span>`;
@@ -12783,7 +12813,7 @@ function renderInspector() {
       h += `<span class="seg" role="group" aria-label="Размер стрипбокса, см">${STRIPBOX_SIZES.map(s => `<button data-act="stripboxsize" data-v="${s}" aria-pressed="${stripboxSize(o) === s}">${s.replace('x', '×')}</button>`).join('')}</span>`;
       h += `<span class="seg" role="group" aria-label="Ориентация стрипбокса"><button data-act="horiz" data-v="v" aria-pressed="${!o.horiz}">Вертикально</button><button data-act="horiz" data-v="h" aria-pressed="${!!o.horiz}">Горизонтально</button></span>`;
     }
-    if (o.kind === 'panel') { h += field('Ширина', `<input type="number" id="inPW" step="0.05" min="0.1" max="2" value="${panelW(o)}"> м`); h += field('Высота', `<input type="number" id="inPH" step="0.05" min="0.1" max="2" value="${panelH(o)}"> м`); }
+    if (o.kind === 'panel') { h += field('Ширина', `<input type="number" id="inPW" step="0.05" min="0.1" max="4" value="${panelW(o)}"> м`); h += field('Высота', `<input type="number" id="inPH" step="0.05" min="0.1" max="4" value="${panelH(o)}"> м`); }
     if (o.kind === 'sun') h += angleDiagramBlock('inElev','Высота солнца',5,85,5,sunElev(o),sunElevSvg);
     h += '<h3 class="ins-section">Дополнительно</h3>' + capBlock(o);
     if (o.kind === 'spot') {
@@ -13097,8 +13127,8 @@ $('inspector').addEventListener('input', (e) => {
     case 'inSat': case 'inSatN': if (ok) o.sat = Math.max(0, Math.min(100, num)); colorEdited(o, t); return;
     case 'inPw': case 'inPwN': if (ok) o.power = Math.max(0, Math.min(100, num)); colorEdited(o, t); return;
     case 'inW': if (ok && num > 0) {if(isStage(o))stageResizeBySize(o,'x',num);else if(o.kind==='picture'&&pictureImageData(o)){pictureResizeFrame(o,'w',num);const paired=$('inHH');if(paired)paired.value=o.h;}else o.w=propSize(o,'w',num);} break;
-    case 'inPW': if (ok) o.w = Math.max(0.1, Math.min(2, num)); break;
-    case 'inPH': if (ok) o.ph = Math.max(0.1, Math.min(2, num)); break;
+    case 'inPW': if (ok) o.w = Math.max(0.1, Math.min(4, num)); break;
+    case 'inPH': if (ok) o.ph = Math.max(0.1, Math.min(4, num)); break;
     case 'inD': if (ok && num > 0) {if(isStage(o))stageResizeBySize(o,'y',num);else o.d=propSize(o,'d',num);} break;
     case 'inHH': if (ok && num > 0) {if(o.kind==='picture'&&pictureImageData(o)){pictureResizeFrame(o,'h',num);const paired=$('inW');if(paired)paired.value=o.w;}else {o.h=propSize(o,'h',num);if(o.kind==='christmas_tree')normalizePropSizes(o);}} break;
     case 'inPlantH': if (ok) plantSetHeight(o, num); break;
