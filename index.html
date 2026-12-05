@@ -1481,6 +1481,11 @@ body[data-view="cams"] .ctrlcard {
 .view-load-phrase-a11y { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .view-load-fill { will-change:transform; }
 @keyframes view-load-phrases { to { transform:translateY(calc(-1 * var(--phrase-count) * var(--phrase-height))); } }
+.measure-control { cursor:pointer; color:var(--muted); }
+.measure-control circle { fill:var(--raised); stroke:var(--hair); stroke-width:1; transition:fill .15s ease; }
+.measure-control:hover circle { fill:var(--active); }
+.measure-control[aria-pressed="true"] { color:var(--fg); }
+.measure-control:is([data-measure-action="delete"],.stroke-delete) { color:var(--danger,#d45d63); }
 @media(max-width:700px), (pointer: coarse) and (max-height: 520px) {
   #menus .menu .sub-head,#menus .menu .mlabel { background:transparent; }
   /* The scrim dismisses background taps, but must never swallow toolbar taps. */
@@ -5919,7 +5924,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&
 const RAD = Math.PI / 180;
 const fx = (n, d) => (Math.round(n * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d).replace('.', ',');
 const snap = (v, step) => { const st = step || 0.05; return Math.round(Math.round(v / st) * st * 1000) / 1000; };
-const WALL_STEP = 0.5;
+const WALL_STEP = 0.2;
 function wallLinks(o, which) {
   if (o.type !== 'wall') return [];
   const res = []; (which ? [which] : ['1', '2']).forEach(e => {
@@ -6124,6 +6129,7 @@ if (!S.multi) S.multi = new Set();
 const selIds = () => S.multi.size ? [...S.multi] : (S.sel ? [S.sel] : []);
 const isSel = (id) => id === S.sel || S.multi.has(id);
 function setSel(ids) { if (commitColor()) renderPlanSoon(); const previous=selIds().join('|');ids = [...new Set(ids)].filter(id => byId(id)); if(previous!==ids.join('|')&&matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 520px)').matches)S.insCompact=true;S.multi = new Set(); S.sel = null; if (ids.length === 1) S.sel = ids[0]; else if (ids.length > 1) S.multi = new Set(ids); }
+function deleteStroke(id){const o=byId(id);if(o?.type!=='stroke')return;const remaining=selIds().filter(key=>key!==id);checkpoint();S.project.objects=objs().filter(x=>x!==o);setSel(remaining);renderAll(true);save();}
 function moveObj(o, O, dx, dy) {
   if (O.x1 !== undefined) { o.x1 = O.x1 + dx; o.y1 = O.y1 + dy; o.x2 = O.x2 + dx; o.y2 = O.y2 + dy; }
   else if (O.type === 'stroke') o.pts = O.pts.map(p => [p[0] + dx, p[1] + dy]);
@@ -6591,11 +6597,23 @@ function renderPlan(layout=null,viewOnly=false) {
     }
   });
   if (S.ruler && S.ruler.a && !S.ruler.done) { const [ax, ay] = W2S(...S.ruler.a); scr += `<circle cx="${ax}" cy="${ay}" r="5" fill="var(--fg)" stroke="var(--canvas)" stroke-width="2" pointer-events="none"/>`; }   // поставлена только первая точка
-  if (S.ruler && S.ruler.a && S.ruler.b) {   // линейка: отрезок с засечками и длиной в метрах
-    const [a, b] = [W2S(...S.ruler.a), W2S(...S.ruler.b)], d = Math.hypot(S.ruler.b[0] - S.ruler.a[0], S.ruler.b[1] - S.ruler.a[1]);
+  const measurements=(S.project.measurements||[]).filter(m=>m.id!==S.ruler?.pinnedId).map(m=>[m,m.id]);
+  if(S.ruler?.a&&S.ruler.b)measurements.push([S.ruler,'current']);
+  for(const [measure,id] of measurements){
+    const [a, b] = [W2S(...measure.a), W2S(...measure.b)], d = Math.hypot(measure.b[0] - measure.a[0], measure.b[1] - measure.a[1]);
     const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), nx = -Math.sin(ang) * 7, ny = Math.cos(ang) * 7, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
-    const lx = mx - Math.sin(ang) * 34, ly = my + Math.cos(ang) * 34;
+    const side=b[0]>a[0]||b[0]===a[0]&&b[1]>=a[1]?1:-1,offset=6+30*Math.abs(Math.sin(ang))+10*Math.abs(Math.cos(ang));
+    const lx = mx - Math.sin(ang) * side * offset, ly = my + Math.abs(Math.cos(ang)) * offset;
     scr += `<g pointer-events="none"><line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="var(--fg)" stroke-width="1.5"/>${[a, b].map(q => `<line x1="${q[0] - nx}" y1="${q[1] - ny}" x2="${q[0] + nx}" y2="${q[1] + ny}" stroke="var(--fg)" stroke-width="1.5"/>`).join('')}<rect x="${lx - 30}" y="${ly - 10}" width="60" height="20" rx="10" fill="var(--fg)"/><text x="${lx}" y="${ly + 4}" text-anchor="middle" style="font:var(--type-medium) var(--type-small) var(--font-ui);fill:var(--canvas)">${fx(d, 2)} м</text></g>`;
+    if(!layout?.exporting&&d>.001&&(id!=='current'||measure.done)){
+      const pinned=id!=='current'||(S.project.measurements||[]).some(m=>m.id===measure.pinnedId);
+      const control=(action,x,label,path)=>`<g class="measure-control" data-measure-action="${action}" data-measure-id="${esc(id)}" role="button" tabindex="-1" aria-label="${label}" ${action==='pin'?`aria-pressed="${pinned}"`:''} transform="translate(${lx+x} ${ly+29})"><title>${label}</title><circle r="15"/><svg x="-8" y="-8" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none">${path}</svg></g>`;
+      scr+=control('pin',-18,pinned?'Открепить измерение':'Закрепить измерение','<path d="M16 3l5 5-4 1-4 4 1 4-2 2-7-7 2-2 4 1 4-4zM5 19l-2 2 4-6"/>')+control('delete',18,'Удалить измерение','<path d="M6 6l12 12M18 6L6 18"/>');
+    }
+  }
+  if(!layout?.exporting)for(const stroke of objs().filter(o=>o.type==='stroke'&&isSel(o.id)&&o.pts.length)){
+    const edge=stroke.pts.reduce((best,p)=>p[0]>best[0]||p[0]===best[0]&&p[1]<best[1]?p:best),point=W2S(...edge),x=Math.max(18,Math.min(r.width-18,point[0]+20)),y=Math.max(18,Math.min(r.height-18,point[1]));
+    scr+=`<g class="measure-control stroke-delete" data-stroke-delete="${esc(stroke.id)}" role="button" tabindex="-1" aria-label="Удалить рисунок" transform="translate(${x} ${y})"><title>Удалить рисунок</title><circle r="15"/><path d="M-5 -5L5 5M5 -5L-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" pointer-events="none"/></g>`;
   }
   if (S.box) { const [a, b] = S.box; const x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]); scr += `<rect x="${x}" y="${y}" width="${Math.abs(a[0] - b[0])}" height="${Math.abs(a[1] - b[1])}" fill="var(--accent)" fill-opacity=".08" stroke="var(--accent)" stroke-width="1" stroke-dasharray="4 3" pointer-events="none"/>`; }
   const so = S.sel && byId(S.sel);
@@ -14204,6 +14222,7 @@ function renderInspector() {
   const el = $('inspector'); const o = S.sel && byId(S.sel);
   if (S.insCompact == null && matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 520px)').matches) S.insCompact = true;
   el.classList.toggle('compact', !!S.insCompact);
+  if(selIds().length&&selIds().every(id=>byId(id)?.type==='stroke')){el.hidden=true;el.innerHTML='';return;}
   if (S.multi.size > 1 && S.view === 'plan') {
     setInspectorContent(el, `<span class="ins-name"><strong>Выбрано объектов: ${S.multi.size}</strong></span>${INS_DELETE}`, `<button class="ins-summary" data-act="inscompact"><strong>Выбрано объектов: ${S.multi.size}</strong><span aria-hidden="true">⌃</span></button>`, 'multi'); return;
   }
@@ -14333,8 +14352,6 @@ function renderInspector() {
   } else if (o.type === 'note') {
     h += `<div class="ins-head"><span class="kind">Заметка</span></div>`;
     h += `<textarea id="inText" class="note-ta" rows="4" aria-label="Текст заметки" placeholder="Текст заметки (Enter — новая строка)">${esc(o.text || '')}</textarea>`;
-  } else if (o.type === 'stroke') {
-    h += `<span class="ins-name">Рисунок</span>`;
   }
   if (o.type !== 'floor') h += INS_DELETE;
   const detail = o.type === 'camera' ? `${o.lens} мм · ${(ASPECTS.find(a => a[0] === o.aspect) || ASPECTS[0])[1]}` : o.type === 'light' && !NO_COLOR.includes(o.kind) ? `${Math.round(lightPower(o) * 100)}%${o.mode === 'hsi' ? '' : ` · ${lightKelvin(o)} K`}` : typeName(o);
@@ -14735,6 +14752,7 @@ $('menus').addEventListener('click', (e) => {
   const mm = e.target.closest('[data-m]'); if (mm) { S.pop = null; renderMenus(); menuAction(mm.dataset.m); }
 });
 function addObject(type, v) {
+  stopPlanTools();
   if(type==='light'&&v==='reflector')type='prop';
   if (type === 'pip') {   // окно «Вид с камеры» поверх схемы
     S.pop = null; if (!S.project.pip&&!cams().length) { toast('Сначала добавьте камеру'); renderMenus(); return; }
@@ -14945,6 +14963,13 @@ $('fileIn').addEventListener('change', (e) => { const f = e.target.files && e.ta
 
 // ---------- plan interaction ----------
 let drag = null;
+function activatePlanControl(control){if(control.dataset.strokeDelete)deleteStroke(control.dataset.strokeDelete);else changeMeasurement(control.dataset.measureId,control.dataset.measureAction);}
+for(const name of ['pointerdown','pointerup'])plan.addEventListener(name,e=>{
+  const control=e.target.closest('[data-measure-action],[data-stroke-delete]');if(!control)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(name==='pointerup'&&e.button===0)activatePlanControl(control);
+},true);
+plan.addEventListener('keydown',e=>{const control=e.target.closest('[data-measure-action],[data-stroke-delete]');if(control&&['Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();activatePlanControl(control);}});
 plan.addEventListener('pointerdown',e=>{
   if(e.button!==1||S.view!=='plan')return;
   e.preventDefault();e.stopImmediatePropagation();plan.setPointerCapture(e.pointerId);
@@ -15039,11 +15064,23 @@ function rulerSnap(w, free) {
 }
 function setDraw(on) {
   if (on && S.ruler) setRuler(false);
+  if(on&&S.wallDraw)endWallDraw();if(on&&S.placing)endPlacing(false);
   S.draw = on;
   $('drawBtn').setAttribute('aria-pressed', on);
   plan.classList.toggle('draw', on);
 }
-function setRuler(on) { if (on && S.draw) setDraw(false); S.ruler = on ? { a: null, b: null } : null; $('rulerBtn').setAttribute('aria-pressed', !!on); plan.classList.toggle('placing', !!on); renderPlan(); }
+function setRuler(on) { if (on && S.draw) setDraw(false);if(on&&S.wallDraw)endWallDraw();if(on&&S.placing)endPlacing(false); RP=null;S.ruler = on ? { a: null, b: null } : null; $('rulerBtn').setAttribute('aria-pressed', !!on); plan.classList.toggle('placing', !!on||!!S.wallDraw||!!S.placing); renderPlan(); }
+function stopPlanTools(except){if(S.ruler&&except!=='rulerBtn')setRuler(false);if(S.draw&&except!=='drawBtn')setDraw(false);}
+document.addEventListener('click',e=>{const button=e.target.closest('.tools button,.layerbar button,.ctrlcard button,#menuBtn,#addBtn,[data-sub],[data-add]');if(button&&!button.disabled)stopPlanTools(button.id);},true);
+function changeMeasurement(id,action){
+  const active=id==='current'?S.ruler:null,measure=active||(S.project.measurements||[]).find(m=>m.id===id);
+  if(!measure?.a||!measure.b||Math.hypot(measure.b[0]-measure.a[0],measure.b[1]-measure.a[1])<.001)return;
+  const savedId=active?(S.project.measurements||[]).find(m=>m.id===active.pinnedId)?.id:id;checkpoint();
+  if(savedId){S.project.measurements=(S.project.measurements||[]).filter(m=>m.id!==savedId);if(active)delete active.pinnedId;}
+  else if(action==='pin'){const saved={id:uid(),a:[...measure.a],b:[...measure.b]};(S.project.measurements||(S.project.measurements=[])).push(saved);active.pinnedId=saved.id;}
+  if(action==='delete'&&active)S.ruler={a:null,b:null};
+  save();renderPlan();
+}
 $('rulerBtn').onclick = () => { if(S.pop){S.pop=null;renderMenus();}setRuler(!S.ruler); if (S.ruler && S.view !== 'plan') setView('plan'); else if(S.ruler&&matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 520px)').matches&&(S.sel||S.multi.size)){setSel([]);renderAll(true);} };
 // линейка: касание/клик — точка начала, следующее — точка конца, третье — новый замер; протяжка двигает схему (и пальцем, и мышью)
 let RP = null;
@@ -15061,17 +15098,17 @@ plan.addEventListener('pointerup', (e) => { if (!S.ruler) return; const r = RP; 
   renderPlan(); }, true);
 plan.addEventListener('pointercancel', () => { RP = null; }, true);
 function wallSnap(w) {
-  // сначала притягиваемся к концам существующих стен/проёмов и точкам цепочки, иначе — к шагу 0,5 м
-  let best = null, bd = 0.25;
+  // Концы соединяются точно; остальные точки привязаны к общей сетке 20 см.
+  let best = null, bd = Math.min(WALL_STEP*.45,14/S.vp.s);
   const cand = []; objs().forEach(o => { if (o.x1 !== undefined) cand.push([o.x1, o.y1], [o.x2, o.y2]); }); (S.wallDraw ? S.wallDraw.pts : []).forEach(p => cand.push(p));
   cand.forEach(p => { const d = Math.hypot(p[0] - w[0], p[1] - w[1]); if (d < bd) { bd = d; best = p; } });
-  if(!best)objs().forEach(o=>{
+  if(!best){bd=.25;objs().forEach(o=>{
     if(o.type!=='wall')return;const sg=segOf(o);if(sg.len<.01)return;
     const along=(w[0]-o.x1)*sg.ux+(w[1]-o.y1)*sg.uy,off=Math.abs((w[0]-o.x1)*sg.nx+(w[1]-o.y1)*sg.ny);
     if(along<0||along>sg.len||off>=bd)return;
-    const t=Math.max(0,Math.min(sg.len,snap(along,WALL_STEP)));best=[o.x1+sg.ux*t,o.y1+sg.uy*t];bd=off;
-  });
-  return best ? [best[0], best[1]] : [snap(w[0], WALL_STEP), snap(w[1], WALL_STEP)];
+    const t=Math.max(0,Math.min(sg.len,Math.abs(sg.ux)>=Math.abs(sg.uy)?(snap(w[0],WALL_STEP)-o.x1)/sg.ux:(snap(w[1],WALL_STEP)-o.y1)/sg.uy));best=[o.x1+sg.ux*t,o.y1+sg.uy*t];bd=off;
+  });}
+  return best ? best.map(v=>+v.toFixed(6)) : [snap(w[0], WALL_STEP), snap(w[1], WALL_STEP)];
 }
 function wallPointOnSegment(p,w){
   const sg=segOf(w),t=(p[0]-w.x1)*sg.ux+(p[1]-w.y1)*sg.uy;
@@ -15098,7 +15135,7 @@ function endWallDraw() {
   renderAll(true);
 }
 let wallTap = null;   /* тап ставит точку только при отпускании и без сдвига: пинч и панорама точек не оставляют */
-const WALL_TAP_MS = 800, WALL_MOVE = 8, WALL_SAME = 0.3;
+const WALL_TAP_MS = 800, WALL_MOVE = 8, WALL_SAME = WALL_STEP*.45;
 function wallConfirm(W, p) {   /* подтверждённая стена: от последней точки цепочки до p */
   const P = W.pts, a = P[P.length - 1];
   if (Math.hypot(p[0] - a[0], p[1] - a[1]) < 0.01) return false;
@@ -15145,8 +15182,8 @@ plan.addEventListener('pointerup', (e) => {
   if (tap.touch) {
     /* тач: тап задаёт предварительную точку, повторный тап в неё же — создаёт стену */
     if (W.pend) {
-      /* повторный тап «в ту же точку» считаем по экрану: при шаге сетки 0,5 м точки могут разъехаться */
-      const near = (W.pendS && Math.hypot(e.clientX - W.pendS[0], e.clientY - W.pendS[1]) < 28) || Math.hypot(p[0] - W.pend[0], p[1] - W.pend[1]) < WALL_SAME;
+      /* Радиус подтверждения не захватывает соседний узел сетки. */
+      const near = (W.pendS && Math.hypot(e.clientX - W.pendS[0], e.clientY - W.pendS[1]) < Math.min(28,Math.max(6,WALL_STEP*S.vp.s*.45))) || Math.hypot(p[0] - W.pend[0], p[1] - W.pend[1]) < WALL_SAME;
       if (near) { W.pendS = null; wallConfirm(W, W.pend); }
       else { W.pend = p; W.pendS = [e.clientX, e.clientY]; renderAll(true); }
       return;
