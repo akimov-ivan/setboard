@@ -1571,17 +1571,18 @@ body:is([data-view="3d"],[data-view="cams"]) .ctrlcard :is(.exposure-control,.ex
 @media(max-width:700px) { :root { --toolbar-control-size:38px; } }
 
 /* The plan's view controls are a horizontal counterpart to the left rail. */
-body[data-view="plan"] .ctrlcard { padding:6px; gap:4px; border-radius:999px; }
-body[data-view="plan"] .ctrlcard .rtool.plan-only {
+body[data-view="plan"] .ctrlcard { padding:6px; gap:8px; border-radius:999px; }
+body[data-view="plan"] .ctrlcard :is(#lyGrid,#lyCones,#lyLight,#helpBtn,#zFit) {
   border:0; border-radius:50%; background:transparent; color:var(--muted); box-shadow:none;
   place-items:center; transition:background .16s ease,color .16s ease,box-shadow .16s ease;
 }
 body[data-view="plan"] .ctrlcard .rtool.plan-only svg { width:24px; height:24px; }
-body[data-view="plan"] .ctrlcard .rtool.plan-only[aria-pressed="true"] {
-  background:var(--toggle-on); color:var(--toggle-on-fg); box-shadow:none;
+body[data-view="plan"] .ctrlcard :is(#lyGrid,#lyCones,#lyLight)[aria-pressed="true"] {
+  background:var(--steel-lens); color:var(--steel-lens-fg);
+  box-shadow:inset 0 1px 1px var(--steel-rim);
 }
 @media(hover:hover) {
-  body[data-view="plan"] .ctrlcard .rtool.plan-only:not([aria-pressed="true"]):hover { background:var(--active); color:var(--fg); }
+  body[data-view="plan"] .ctrlcard :is(#lyGrid,#lyCones,#lyLight,#helpBtn,#zFit):not([aria-pressed="true"]):hover { background:var(--active); color:var(--fg); border-color:transparent; }
 }
 
 /* Project menu is an icon-only button in both toolbar positions. */
