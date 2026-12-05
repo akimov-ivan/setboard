@@ -3969,7 +3969,7 @@ Object.assign(LIGHTS, {
   p_candle: { name: 'Свеча', prac: true, cct: 2200, omni: true, len: 0.8, icon: `<path d="M9 10h6v11H9zM12 8V6M12 6c-2-2-1-4 0-5 2 3 2 4 0 5z" ${F}/>` }
 });
 // порядок в меню «Реквизит»: мебель → растения → мелкие предметы
-const PROP_ORDER = ['armchair', 'sofa', 'chair', 'ochair', 'trect', 'tround', 'tcoffee', 'cabinet', 'shelf', 'wardrobe', 'tv', 'carpet', 'curtain', 'plant', 'christmas_tree', 'mirror', 'picture', 'laptop', 'mic', 'monitor', 'books', 'cup'];
+const PROP_ORDER = ['armchair', 'sofa', 'chair', 'ochair', 'trect', 'tround', 'tcoffee', 'cabinet', 'shelf', 'wall_shelf', 'wardrobe', 'tv', 'carpet', 'curtain', 'plant', 'christmas_tree', 'mirror', 'picture', 'laptop', 'mic', 'monitor', 'books', 'cup'];
 const carpetHeight = o => o.rugTexture === 'pile' ? 0.035 : 0.016;
 const carpetSupportHeight = o => carpetHeight(o)*(o.rugTexture==='pile'?1.075:1.035);
 const PRAC_FIXED = ['p_desk', 'p_torch', 'p_floor', 'p_small', 'p_fabric', 'p_neon', 'p_candle'];
@@ -3999,6 +3999,7 @@ const PROPS = {
   trect: { name: 'Стол прямоуг.', w: 1.3, d: .8, h: .75, icon: `<rect x="3" y="7" width="18" height="10" rx="1" ${F}/>` },
   plant: { name: 'Цветок', w: 1.1, d: .9, h: 1.6, icon: `<circle cx="12" cy="12" r="10.8" fill="none" stroke="none"/><path d="M12 9.5Q15.6 4.68 12 1.2Q8.4 4.68 12 9.5z" ${F}/><path d="M12 8.3L12 2.7" stroke-width=".8"/><path d="M14.17 10.75Q19.56 11.79 20.31 7.2Q15.96 5.55 14.17 10.75z" ${F}/><path d="M15.2 10.15L19.01 7.95" stroke-width=".8"/><path d="M14.17 13.25Q16.53 18.78 21.35 17.4Q20.13 12.54 14.17 13.25z" ${F}/><path d="M15.2 13.85L20.05 16.65" stroke-width=".8"/><path d="M12 14.5Q8.4 18.66 12 21.6Q15.6 18.66 12 14.5z" ${F}/><path d="M12 15.7L12 20.1" stroke-width=".8"/><path d="M9.83 13.25Q3.87 12.54 2.65 17.4Q7.47 18.78 9.83 13.25z" ${F}/><path d="M8.8 13.85L3.95 16.65" stroke-width=".8"/><path d="M9.83 10.75Q8.04 5.55 3.69 7.2Q4.44 11.79 9.83 10.75z" ${F}/><path d="M8.8 10.15L4.99 7.95" stroke-width=".8"/><circle cx="12" cy="12" r="3.6" class="bgf"/><circle cx="12" cy="12" r="3.6" ${F}/><circle cx="12" cy="12" r="1" class="d"/>` },
   shelf: { name: 'Стеллаж', w: 1, d: .35, h: 1.8, icon: `<rect x="6" y="2.5" width="12" height="19" rx=".5" ${F}/><path d="M6 7.25h12M6 12h12M6 16.75h12"/>` },
+  wall_shelf: {name:'Полка',w:1,d:.2,h:.02,icon:`<path d="M3 9h18v6H3z" ${F}/><path d="M3 9V7m18 2V7M7 11h10"/>`},
   cabinet: { name: 'Тумба', w: .6, d: .45, h: .6, icon: `<rect x="6" y="6.5" width="12" height="11" rx="1" ${F}/><path d="M6 12h12M10.5 9.25h3M10.5 14.75h3"/>` },
   wardrobe: { name: 'Шкаф', w: 1.2, d: .6, h: 2.1, icon: `<rect x="5" y="2.5" width="14" height="19" rx=".5" ${F}/><path d="M12 2.5v19M10.5 11v2M13.5 11v2"/>` },
   tv: { name: 'Телевизор', w: 1.23, d: .25, h: .71, icon: `<rect x="2.5" y="10" width="19" height="2.2" rx=".8" ${F}/><rect x="9" y="12.2" width="6" height="3.5" rx=".8" ${F}/>` },
@@ -4016,6 +4017,9 @@ const PROPS = {
 const PROP_DIMS = { christmas_tree: ['h'], mirror: ['w','h'], flag: ['w', 'h'], reflector:['w','h'], ochair: [], mic: [], cup: ['h'], books: ['h'], carpet: ['w', 'd'], picture: ['w', 'h'], monitor: ['w', 'h'], tv: ['w', 'h'], curtain: ['w'], plant: [], shelf: ['w', 'd'] };
 PROPS.christmas_tree = { name: 'Новогодняя елка', w: 1.6, d: 1.6, h: 2.2, icon: `<path d="M12 1.5l3 5h-1.6L18 12h-2.5l5 7H3.5l5-7H6l4.6-5.5H9z" ${F}/><path d="M10 19v3h4v-3"/><circle cx="10" cy="11" r=".8"/><circle cx="14" cy="16" r=".8"/>` };
 const propDims = (o) => PROP_DIMS[o.kind] || ['w', 'd', 'h'];
+PROP_DIMS.wall_shelf=['w','d'];
+const wallShelfThickness=o=>(o.w||1)>1.5?.05:.02;
+const wallShelfMountHeight=(o,project=S.project)=>Math.max(0,Math.min((project?.wh||3)-wallShelfThickness(o),o.shelfMountH??1.4));
 const TV_DIAGONALS = [24,32,40,43,48,50,55,58,60,65,70,75,77,83,85,86,98,100,115,120];
 function tvDiagonalStep(current, direction) {
   return direction>0 ? (TV_DIAGONALS.find(n=>n>current)??120) : ([...TV_DIAGONALS].reverse().find(n=>n<current)??24);
@@ -4043,6 +4047,7 @@ const FURN_SIZE_LIMITS = {
   trect:    {w:[.7,3.5], d:[.5,1.4], h:[.65,.85]},
   tcoffee:  {w:[.45,1.6], d:[.35,1], h:[.25,.6]},
   shelf:    {w:[.6,2], d:[.3,.65]},
+  wall_shelf:{w:[.2,4],d:[.1,.6]},
   cabinet:  {w:[.35,2.4], d:[.3,.65], h:[.35,1.1]},
   wardrobe: {w:[.5,3], d:[.4,.75], h:[1.5,2.7]}
 };
@@ -4070,6 +4075,7 @@ function normalizePropSizes(o, project=S.project) {
     const p=PROPS.christmas_tree;o.h=propSize(o,'h',Number.isFinite(+o.h)?+o.h:p.h,project);
     o.w=+(o.h*p.w/p.h).toFixed(5);o.d=+(o.h*p.d/p.h).toFixed(5);
   }
+  if(o.kind==='wall_shelf'){o.h=wallShelfThickness(o);if(o.shelfMountH!=null)o.shelfMountH=wallShelfMountHeight(o,project);}
 }
 const CAM_ICON = (s) => `<rect x="3" y="7" width="12" height="10" rx="2" class="bgf"/><rect x="3" y="7" width="12" height="10" rx="2" ${F}/><path d="M15 10l6-3v10l-6-3z" ${F}/>` + (cameraSensor({model:s,sensor:s})[0]>=35 ? '<rect x="5.6" y="9.8" width="6.8" height="4.4" class="d"/>' : '<rect x="7.2" y="10.8" width="3.6" height="2.4" class="d"/>');
 // у своего цвета героя — тонкий контур цвета текста: белый/светлый не сливается со светлой схемой, чёрный — с тёмной
@@ -4077,12 +4083,16 @@ const HERO_EDGE = `<ellipse cx="12" cy="12.4" rx="9.6" ry="7.3" fill="none" stro
 const HERO_ICON = `<ellipse cx="12" cy="12.4" rx="9.6" ry="7.3" class="f2"/><circle cx="12" cy="12" r="4.1" class="d"/><path d="M10.3 7.3L12 4.3l1.7 3z" class="d"/>`;
 const ROOM = {
   wall: { name: 'Стена', len: 3, icon: '<rect x="2" y="10" width="20" height="4" class="f3"/>' },
+  door: { name: 'Дверь', len: 0.8, icon: '<rect x="2" y="16" width="4" height="4" class="f3"/><rect x="18" y="16" width="4" height="4" class="f3"/><path d="M6 18V6"/><path d="M6 6a12 12 0 0 1 12 12" stroke-dasharray="2 2"/>' },
+  window: { name: 'Окно', len: 1.2, icon: '<rect x="2" y="10" width="4" height="4" class="f3"/><rect x="18" y="10" width="4" height="4" class="f3"/><path d="M6 10.5h12M6 13.5h12"/>' },
   zone: { name: 'Зона', len: 3, icon: '<path d="M3 19L21 5" stroke-dasharray="3 3"/>' },
   column: { name: 'Колонна', icon: '<circle cx="12" cy="12" r="8" class="f3"/><path d="M8 5v14M12 4v16M16 5v14" stroke-opacity=".4"/>' },
-  window: { name: 'Окно', len: 1.2, icon: '<rect x="2" y="10" width="4" height="4" class="f3"/><rect x="18" y="10" width="4" height="4" class="f3"/><path d="M6 10.5h12M6 13.5h12"/>' },
-  door: { name: 'Дверь', len: 0.8, icon: '<rect x="2" y="16" width="4" height="4" class="f3"/><rect x="18" y="16" width="4" height="4" class="f3"/><path d="M6 18V6"/><path d="M6 6a12 12 0 0 1 12 12" stroke-dasharray="2 2"/>' },
   stage: {name:'Сцена',icon:PROPS.stage.icon}
 };
+const PENDANT_TYPES=[['shade','Плафон'],['globe','Шар'],['bulb','Лампа накаливания'],['cage','Металлический каркас']];
+const pendantType=o=>PENDANT_TYPES.some(([key])=>key===o.pendantType)?o.pendantType:'shade';
+const PENDANT_CORD_TOP=.25;
+const pendantCordTop=o=>pendantType(o)==='bulb'?.143:PENDANT_CORD_TOP;
 const ICO = (body, size, color, sw) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${sw || 1.5}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:${color}">${body.replace(/class="f"/g, 'fill="currentColor" fill-opacity=".25"').replace(/class="f2"/g, 'fill="currentColor" fill-opacity=".55" stroke="none"').replace(/class="f3"/g, 'fill="currentColor" fill-opacity=".35"').replace(/class="d"/g, 'fill="currentColor" stroke="none"').replace(/class="bgf"/g, 'fill="none" stroke="none"')}</svg>`;
 const columnSize=o=>Math.max(.1,Math.min(5,Number(o.w)||.5));
 const columnShape=o=>o.shape==='square'?'square':'round';
@@ -4262,7 +4272,7 @@ function toast(msg) { const t = document.createElement('div'); t.className = 'to
 // Крепление — свойство прибора; координаты опоры бума хранятся относительно его точки на схеме.
 const LIGHT_MOUNTS = [['stand','Стойка'],['boom','Бум'],['hang','Подвес']];
 const BOOM_MIN_REACH = .35, BOOM_MAX_REACH = 2.2;
-const practicalMaxHeight = o => Math.max(.15,Math.floor((WALL_H-stageElevation(o)-.13)*10)/10);
+const practicalMaxHeight = o => Math.max(.15,Math.floor((WALL_H-stageElevation(o)-pendantCordTop(o)-.04)*10)/10);
 function lightMountable(o) { return o?.type === 'light' && o.kind !== 'sun' && o.kind !== 'practical' && !PRAC_FIXED.includes(o.kind); }
 function lightMount(o) {
   if(o.kind==='practical')return 'hang';
@@ -4528,7 +4538,7 @@ function sunPlan(o, on) {
   return s;
 }
 // на что можно поставить мелкий предмет и на какой высоте его поверхность (null — по высоте самого предмета)
-const SUPPORT_H = { trect: null, tround: null, tcoffee: null, shelf: null, wardrobe: null, cabinet: 'cab', sofa: 0.49, armchair: 0.49, chair: 0.475, ochair: 0.5, carpet: 0.012 };
+const SUPPORT_H = { trect: null, tround: null, tcoffee: null, shelf: null, wall_shelf:null, wardrobe: null, cabinet: 'cab', sofa: 0.49, armchair: 0.49, chair: 0.475, ochair: 0.5, carpet: 0.012 };
 function stageCorners(o) {
   const a=(o.rot||0)*RAD,c=Math.cos(a),s=Math.sin(a);
   return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>[o.x+u*o.w/2*c-v*o.d/2*s,o.y+u*o.w/2*s+v*o.d/2*c]);
@@ -4601,7 +4611,7 @@ function stageOverlap(o,p) {
 function stageElevation(o,stages=objs().filter(isStage)) {
   if(!o||isStage(o)||!['prop','hero','camera','light'].includes(o.type)||o.kind==='sun'||!Number.isFinite(o.x)||!Number.isFinite(o.y))return 0;
   let h=0;for(const p of stages)if(stageContains(p,o.x,o.y)||(o.type==='prop'&&!o.wall&&o.w>0&&o.d>0&&stageOverlap(o,p)))h=Math.max(h,p.h||0);
-  const fixed=o.wall||['picture','curtain'].includes(o.kind)||(o.type==='light'&&lightMount(o)==='hang');
+  const fixed=o.wall||['picture','curtain','wall_shelf'].includes(o.kind)||(o.type==='light'&&lightMount(o)==='hang');
   if(o.kind!=='carpet'&&!fixed)for(const p of objs())if(p.type==='prop'&&p.kind==='carpet'&&(stageContains(p,o.x,o.y)||(o.type==='prop'&&o.w>0&&o.d>0&&stageOverlap(o,p))))h=Math.max(h,stageElevation(p,stages)+carpetSupportHeight(p));
   if(o.type==='hero'&&o.pose==='sit'){const seat=heroSeat(o);if(seat)h=Math.max(h,stageElevation(seat,stages));}
   return h;
@@ -4611,7 +4621,7 @@ function supportTop(o) {
   objs().forEach(p => {
     if (p.type !== 'prop' || p === o || SUPPORT_H[p.kind] === undefined) return;
     const a = (p.rot || 0) * RAD, dx = o.x - p.x, dy = o.y - p.y, lx = dx * Math.cos(a) + dy * Math.sin(a), ly = -dx * Math.sin(a) + dy * Math.cos(a);
-    if (Math.abs(lx) <= p.w / 2 && Math.abs(ly) <= p.d / 2) { const s = SUPPORT_H[p.kind],local=p.kind === 'carpet' ? carpetHeight(p) : s == null ? p.h : s === 'cab' ? p.h + 0.03 : s; top = Math.max(top,stageElevation(p)+local-base); }
+    if (Math.abs(lx) <= p.w / 2 && Math.abs(ly) <= p.d / 2) { const s = SUPPORT_H[p.kind],local=p.kind==='wall_shelf'?wallShelfMountHeight(p)+wallShelfThickness(p):p.kind === 'carpet' ? carpetHeight(p) : s == null ? p.h : s === 'cab' ? p.h + 0.03 : s; top = Math.max(top,stageElevation(p)+local-base); }
   });
   return top;
 }
@@ -6864,6 +6874,8 @@ function viewTex(kind) {
 }
 const DOOR_COLORS = [['#E8E6E1', 'Белый'], ['#B4B4B2', 'Светло-серый'], ['#8A8A88', 'Серый'], ['#4A4C50', 'Графит'], ['#232427', 'Чёрный'], ['#CDBFA6', 'Бежевый'], ['#6B4E38', 'Дерево'], ['#3D5778', 'Синий'], ['#3F5A4C', 'Зелёный']];
 const doorCol = (o) => o.dcol || '#E8E6E1';
+const WINDOW_FRAME_COLORS=[['#E9E5DD','Белый'],['#232427','Чёрный']];
+const windowFrameCol=o=>o.frameColor||WINDOW_FRAME_COLORS[0][0];
 const windowViewMask = new THREE.MeshBasicMaterial({
   transparent: true, colorWrite: false, depthWrite: false,
   stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp
@@ -6902,7 +6914,7 @@ function buildOpening(sc, o, lit, shadowCount=0) {
   const interior=interiorWindow(o),view=interior?'':o.view;
   const g = new THREE.Group(); g.position.set(cx, 0, cy); g.rotation.y = ang; sc.add(g); g.userData.id = o.id; T3.byId[o.id] = g;
   const [onx, onz] = outward(cx, cy, sg.nx, sg.ny); const side = (onx * sg.nx + onz * sg.ny) > 0 ? 1 : -1;
-  const frame = mat('frame', '#E9E5DD', { roughness: 0.6 });
+  const frameCol=windowFrameCol(o),frame=mat('window-frame|'+frameCol,frameCol,{roughness:.6});
   if (o.type === 'door') {
     const cw = mat('corridor', '#CFC8BC', { roughness: 0.95, emissive: c3('#CFC8BC'), emissiveIntensity: 0.18 });
     const W = sg.len + 0.8, D = 1.2; const corr = new THREE.Group(); g.add(corr); T3.corr.push(corr);
@@ -6923,8 +6935,8 @@ function buildOpening(sc, o, lit, shadowCount=0) {
     const sill = winSill(o), top = winTop(o), WH = top - sill, cy = sill + WH / 2, n = winPanes(sg.len);
     const gm = mbox(g, sg.len, WH, 0.01, glass, 0, cy, 0, true);
     if(interior){gm.name='interior-window-glass';gm.receiveShadow=false;}
-    if (view) {
-      gm.renderOrder = 1;
+    if(view)gm.renderOrder=1;
+    if (view||interior) {
       const pane = mesh(g, new THREE.PlaneGeometry(sg.len, WH), windowViewGlass, 0, cy, 0, true);
       pane.name = 'window-glass-overlay'; pane.receiveShadow = false; pane.renderOrder = 3;
     }
@@ -7431,6 +7443,8 @@ function buildProp(g, o) {
     fg.userData.shared = true;
   } else if (k === 'shelf') {
     buildShelfLoft(g, o);
+  } else if(k==='wall_shelf'){
+    buildWallShelf(g,o);
   } else if (k === 'curtain') {
     buildCurtain(g, o);
   } else if (k === 'tv') {
@@ -8104,6 +8118,21 @@ function buildColumn(g,o){
   if(wallFin(o)==='matte_metal')body.onBeforeRender=updateMetalRoomReflection;
   const points=columnFootprint(o);
   for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];WOCC.list.push({ax:a[0],az:a[1],bx:b[0],bz:b[1],y0:-.001,y1:height+.001});}
+}
+
+function buildWallShelf(g,o){
+  const w=o.w,d=o.d,t=wallShelfThickness(o),bottom=wallShelfMountHeight(o);
+  const map=finishTex('wall-shelf-oak','models/finishes/table-oak-top.jpg',true,true);
+  const wood=mat('wall-shelf-oak','#FFFFFF',{map,roughness:.65});
+  const board=rbox(g,w,t,d,wood,0,bottom+t/2,0,.0015);
+  // Metric UVs keep the grain scale and direction as the board is resized.
+  board.geometry=board.geometry.clone();board.userData.shared=false;
+  const p=board.geometry.attributes.position,n=board.geometry.attributes.normal,uv=board.geometry.attributes.uv;
+  for(let i=0;i<p.count;i++){
+    const end=Math.abs(n.getX(i))>.7,top=Math.abs(n.getY(i))>.7;
+    uv.setXY(i,end?p.getZ(i)/.6:p.getX(i)/1.8,top?p.getZ(i)/.6:p.getY(i)/.6);
+  }
+  uv.needsUpdate=true;board.name='wall-shelf-board';board.userData.bounce='#D9BD94';
 }
 
 // герои появляются только когда готовы и модель, и перекрашенные футболки — без «мигания» цвета
@@ -9520,6 +9549,7 @@ function fixtureHeadShadows(head,owner){
   });depth.userData.own=true;
   head.traverse(m=>{
     if(!m.isMesh)return;
+    if(m.userData.pendantClear){m.castShadow=false;return;}
     m.geometry.computeBoundingBox();const size=m.geometry.boundingBox.getSize(V(0,0,0)).toArray().sort((a,b)=>b-a);
     if(size[1]<.025)return; // ribs/trim do not add a second silhouette
     m.castShadow=true;m.userData.noMerge=true;m.userData.fixtureHeadOwner=owner;m.customDepthMaterial=depth;
@@ -9732,8 +9762,7 @@ function buildLight(sc, g, o, lit, shadowBudget) {
     cobBody(cobHead); head.userData.chinaPivot = cobHead.position.clone();
   }
   else if (k === 'practical') {
-    mesh(head, new THREE.CylinderGeometry(0.12, 0.22, 0.22, 28, 1, true), ownMat({ color: col, emissive: col, emissiveIntensity: lit ? 0.35 + 0.6 * I : 0.15, roughness: 0.9, side: THREE.DoubleSide }), 0, 0, 0, true);
-    msph(head, 0.045, emi, 0, -0.04, 0, true);
+    buildPendantModel(head,o,col,lit);
   }
   if (o.grid && k !== 'stripbox' && GRID_KINDS.includes(k)) {   // соты перед светящейся поверхностью
     if (k === 'softbox') { const fr = head.children.find(c => c.geometry && c.geometry.type === 'CircleGeometry'); if (fr) eggCrate(head, { r: softboxSize(o) / 200 }, fr.position.x, fr.position.y, fr.position.z - 0.004, 0.06, 0.035); }
@@ -9770,7 +9799,7 @@ function buildLight(sc, g, o, lit, shadowBudget) {
   if(mount==='boom'&&invertible)rollFixtureToBoom(head,o,mountPivot);
   else if(mount==='boom'&&k==='china')rollFixtureToBoom(head,o,head.userData.chinaPivot,true);
   if(k==='practical'){
-    const top=Math.min(WALL_H-g.position.y,Math.max(.11,h+.11));
+    const top=Math.min(WALL_H-g.position.y,h+pendantCordTop(o));
     const ceiling=Math.max(top,WALL_H-g.position.y);
     if(ceiling-top>.005)mrod(g,V(0,top,0),V(0,ceiling,0),.006,black,true);
     mcyl(g,.05,.05,.018,black,0,ceiling-.009,0,20,true);
@@ -9808,12 +9837,7 @@ function buildLight(sc, g, o, lit, shadowBudget) {
     sp.target.position.copy(head.localToWorld(V(0,-3,0))); sc.add(sp.target); sc.add(sp);
     const fill = new THREE.PointLight(col, 0.25 * I, 5, 1.5); fill.position.copy(head.localToWorld(V(0,-.2,0))); sc.add(fill);
   } else if (k === 'practical') {
-    // подвесной абажур: основной свет вниз из раструба, немного вверх на потолок и слабое свечение ткани
-    const dn = new THREE.SpotLight(col, 1.5 * I, 6, 65 * RAD, 1, 1.5); dn.position.copy(wp).add(V(0, 0.08, 0)); dn.target.position.copy(wp).add(V(0, -3, 0)); sc.add(dn.target);
-    if (hq && shadowOK(o, shadowBudget)) { shadowBudget.n--; dn.castShadow = true; const smp = shadowMapFor(k, hq, dn.angle); dn.shadow.mapSize.set(smp, smp); dn.shadow.radius = shadowRadiusFor(k, smp, dn.angle, 4); dn.shadow.bias = -0.002; dn.shadow.camera.near = 0.1; }
-    sc.add(dn);
-    const up = new THREE.SpotLight(col, 0.4 * I, 4, 40 * RAD, 1, 1.5); up.position.copy(wp); up.target.position.copy(wp).add(V(0, 3, 0)); sc.add(up.target); sc.add(up);
-    const gl = new THREE.PointLight(col, 0.25 * I, 3, 2); gl.position.copy(wp); sc.add(gl);
+    buildPendantLight(sc,o,col,wp,shadowBudget,hq);
   } else if (L.omni) {
     const pl = new THREE.PointLight(col, 1.8 * I, L.len * 3.2, 1.5); pl.position.copy(wp).add(V(0, -0.05, 0));
     if (hq && shadowOK(o, shadowBudget)) { shadowBudget.n--; pl.castShadow = true; const pmp = hq ? 1024 : 512; pl.shadow.mapSize.set(pmp, pmp); pl.shadow.radius = shadowRadiusFor(k, pmp, Math.PI / 4, 4); pl.shadow.bias = -0.002; pl.shadow.camera.near = 0.3; }
@@ -10062,6 +10086,80 @@ async function goboImageFile(file) {
     // WebP заметно компактнее PNG для фотографий; 1024 px достаточно для текстуры спотлайта.
     return { image: cv.toDataURL('image/webp', 0.94), gain: goboGain(cv), name: file.name };
   } finally { bmp.close(); }
+}
+
+// Original procedural models; reference links are in models/practicals/references.txt.
+// Every variant shares the light's centre; the cord meets its own socket.
+function buildPendantModel(head,o,col,lit){
+  const type=pendantType(o),on=lit&&lightEnabled(o),dark=mat('pendant-enamel','#24262A',{roughness:.36,metalness:.25});
+  const brass=mat('pendant-brass','#A68B60',{roughness:.32,metalness:.8});
+  const ring=(radius,tube,y,material)=>{
+    const m=cachedMesh(head,'pendant-ring|'+geoKey([radius,tube]),()=>new THREE.TorusGeometry(radius,tube,8,64),material,0,y,0,true);m.rotation.x=Math.PI/2;return m;
+  };
+  const lathe=(key,profile,material)=>cachedMesh(head,'pendant-'+key,()=>new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),64),material,0,0,0,true);
+  const collar=()=>{
+    mcyl(head,.021,.024,.062,dark,0,.209,0,32);
+    mcyl(head,.011,.014,.017,dark,0,.248,0,24);
+    ring(.022,.002,.181,brass);
+  };
+  const bulb=(scale=1)=>{
+    const b=new THREE.Group();b.scale.setScalar(scale);head.add(b);
+    // A pear-shaped glass envelope with a real neck and E27 screw base.
+    const glass=ownMat({color:c3('#E8DCC3'),roughness:.12,metalness:.05,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
+    glass.userData.glow=false;
+    const profile=[[0,-.106],[.013,-.104],[.028,-.095],[.038,-.079],[.042,-.059],[.041,-.039],[.035,-.016],[.025,.006],[.016,.031],[.014,.052]];
+    const shell=cachedMesh(b,'pendant-bulb-glass',()=>new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),48),glass,0,0,0,true);
+    shell.name='pendant-glass';shell.userData.pendantClear=true;shell.receiveShadow=false;
+    mcyl(b,.014,.014,.027,brass,0,.062,0,28);
+    for(let i=0;i<5;i++){const r=cachedMesh(b,'pendant-thread',()=>new THREE.TorusGeometry(.014,.0013,6,32),brass,0,.051+i*.005,0,true);r.rotation.x=Math.PI/2;}
+    const holder=mat('pendant-socket','#202124',{roughness:.48});
+    mcyl(b,.020,.019,.052,holder,0,.1,0,32);
+    mcyl(b,.012,.014,.017,holder,0,.134,0,24);
+    const wire=ownMat({color:c3('#FFDB9E'),emissive:col,emissiveIntensity:on?5:0,roughness:.55});
+    const support=mat('pendant-filament-support','#66605A',{roughness:.6,metalness:.7});
+    for(const x of [-.009,.009])mrod(b,V(x,.048,0),V(x,-.073,0),.00065,support,true);
+    const points=[];for(let i=0;i<=80;i++){const t=i/80;points.push(V(.009*Math.cos(t*Math.PI*8),-.073+t*.097,.009*Math.sin(t*Math.PI*8)));}
+    const filament=cachedMesh(b,'pendant-filament',()=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),96,.0008,5,false),wire,0,0,0,true);filament.name='pendant-filament';
+    return b;
+  };
+  if(type==='shade'){
+    const profile=[];for(let i=0;i<=28;i++){const a=i/28*1.45;profile.push([.225*Math.cos(a),-.055+.245*Math.sin(a)]);}
+    lathe('dome',profile,dark).name='pendant-shade';
+    const inner=ownMat({color:c3('#F2EEE6'),roughness:.72,side:THREE.BackSide});inner.userData.glow=false;
+    lathe('dome-inside',profile.map(([r,y])=>[r-.003,y-.002]),inner);
+    ring(.224,.003,-.055,dark);collar();
+    mcyl(head,.019,.019,.08,dark,0,.15,0,24);
+    const b=bulb(.78);b.position.y=.018;
+  }else if(type==='globe'){
+    const opal=ownMat({color:c3('#F4F1E9'),roughness:.36,emissive:col,emissiveIntensity:on?.85:0});
+    cachedMesh(head,'pendant-opal',()=>new THREE.SphereGeometry(.17,48,32),opal,0,0,0,true).name='pendant-globe';
+    mcyl(head,.033,.039,.025,brass,0,.171,0,40);collar();
+  }else if(type==='bulb'){
+    bulb();
+  }else{
+    bulb();collar();mcyl(head,.009,.009,.05,dark,0,.16,0,20);
+    // Twelve curved steel ribs and two open rings, without an opaque shell.
+    for(let i=0;i<12;i++){
+      const a=i/12*Math.PI*2,ca=Math.cos(a),sa=Math.sin(a),pts=[];
+      for(let j=0;j<=32;j++){const t=j/32,y=.185-t*.37,r=.026+.159*Math.sin(Math.PI*t);pts.push(V(ca*r,y,sa*r));}
+      cachedMesh(head,'pendant-cage-rib|'+i,()=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),32,.0025,6,false),dark,0,0,0,true);
+    }
+    ring(.026,.003,.185,dark);ring(.026,.003,-.185,dark);ring(.185,.0025,0,dark);
+    head.name='pendant-cage';
+  }
+  head.userData.pendantType=type;
+}
+function buildPendantLight(sc,o,col,wp,budget,hq){
+  const shade=pendantType(o)==='shade';
+  const l=shade?new THREE.SpotLight(col,1.5,6,65*RAD,1,1.5):new THREE.PointLight(col,1.8,7,1.5);
+  l.position.copy(wp).add(V(0,shade?-.025:0,0));
+  if(shade){l.target.position.copy(wp).add(V(0,-3,0));sc.add(l.target);}
+  if(hq&&shadowOK(o,budget)){
+    budget.n--;l.castShadow=true;const size=shade?shadowMapFor('practical',hq,l.angle):512;
+    l.shadow.mapSize.set(size,size);l.shadow.radius=shadowRadiusFor('practical',size,shade?l.angle:Math.PI/4,4);
+    l.shadow.bias=-.001;l.shadow.camera.near=.04;
+  }
+  sc.add(l);
 }
 
 // Студийный крепёж в масштабе помещения. Все координаты локальны группе прибора.
@@ -12664,6 +12762,7 @@ function renderInspector() {
   } else if (o.type === 'light') {
     h += `<div class="ins-head"><span class="kind">${typeName(o)}</span><button type="button" class="light-toggle" data-act="lightToggle" aria-label="Включить или выключить прибор" title="${lightEnabled(o)?'Выключить':'Включить'}" aria-pressed="${lightEnabled(o)}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9M7 5.8a8 8 0 1 0 10 0"/></svg></button></div>`;
     if (!NO_COLOR.includes(o.kind)) h += colorBlock(o);
+    if(o.kind==='practical')h+=`<h3 class="ins-section">Тип</h3><div class="plant-grid" role="group" aria-label="Тип подвесного практикала">${PENDANT_TYPES.map(([key,name])=>`<button class="plant-choice" data-act="pendanttype" data-v="${key}" aria-pressed="${pendantType(o)===key}" title="${name}"><img src="models/practicals/${key}.png" alt="" draggable="false"><span>${name}</span></button>`).join('')}</div>`;
     if (!LIGHTS[o.kind]?.prac) h += '<h3 class="ins-section">Положение</h3>';
     if (tiltable(o)) h += tiltBlock(o);
     if(o.kind==='astera')h += field('Высота', `<input type="number" id="inAH" step="0.1" min="${lightMount(o)==='stand'?0:.5}" max="8" value="${asteraBaseH(o)}"> м`);
@@ -12706,7 +12805,7 @@ function renderInspector() {
     if(o.kind==='tv') h += field('Диагональ', `<input type="number" id="inTvDiagonal" step="1" min="24" max="120" value="${tvDiagonal(o)}"> ″`);
     for (const [k,id,label] of [['w','inW','Ширина'],['d','inD','Глубина'],['h','inHH','Высота']]) if(dims.includes(k)) {
       const [min,max]=propSizeLimits(o,k);
-      h += field(isStage(o)?{w:'Ширина',d:'Длина',h:'Высота'}[k]:o.kind==='carpet'?{w:'Длина',d:'Ширина'}[k]:label, `<input type="number" id="${id}" data-prop-size="${k}"${FURN_KINDS.includes(o.kind)?' readonly title="Изменяется кнопками − и +"':''} step="${isFlagPanel(o)?.1:.05}" min="${min}" max="${max}" value="${isStage(o)&&k!=='h'?o[k]:propSize(o,k,o[k])}"> м`);
+      h += field(isStage(o)?{w:'Ширина',d:'Длина',h:'Высота'}[k]:['carpet','wall_shelf'].includes(o.kind)?{w:'Длина',d:'Ширина'}[k]:label, `<input type="number" id="${id}" data-prop-size="${k}"${FURN_KINDS.includes(o.kind)?' readonly title="Изменяется кнопками − и +"':''} step="${isFlagPanel(o)?.1:.05}" min="${min}" max="${max}" value="${isStage(o)&&k!=='h'?o[k]:propSize(o,k,o[k])}"> м`);
     }
     if (isStage(o)) {
       const col=floorCol(o).toUpperCase();h+='<h3 class="ins-section">Пол сцены</h3>';
@@ -12724,6 +12823,7 @@ function renderInspector() {
       h += '<input id="pictureFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>';
     }
     if (o.kind === 'shelf') h += field('Полки', `<input type="number" id="inShelfN" step="1" min="1" max="8" value="${shelfCount(o)}">`);
+    if(o.kind==='wall_shelf')h+=field('Высота от пола',`<input type="number" id="inWallShelfMountH" step=".05" min="0" max="${WALL_H-wallShelfThickness(o)}" value="${wallShelfMountHeight(o)}"> м`);
     if (o.kind === 'plant') {
       h += field('Высота', `<input type="number" id="inPlantH" data-prop-size="h" step="0.05" min="0.2" max="2" value="${propSize(o,'h',o.h)}"> м`);
       h += `<div class="plant-grid" role="group" aria-label="Вид растения">${PLANT_VARIANTS.map(([key, name]) => `<button class="plant-choice" data-act="plantvar" data-v="${key}" aria-pressed="${(o.plant || 'monstera') === key}" title="${name}"><img src="models/plants/${key}.png" alt="" draggable="false"><span>${name}</span></button>`).join('')}</div>`;
@@ -12758,6 +12858,10 @@ function renderInspector() {
     if (o.type === 'window') h += field('Высота', `<input type="number" id="inWH" step="0.05" min="0.3" max="${fx(winMaxH(o), 2).replace(',', '.')}" value="${o.h || 1.2}"> м`) + `<label class="chk solo"><input type="checkbox" id="inFloor" ${o.floor ? 'checked' : ''}> Окно в пол</label>`;
     if (o.type === 'window') h += field('Вид из окна', interiorWindow(o)?'<select id="inWView" disabled><option value="">Нет</option></select>':`<select id="inWView">${[['street', 'Улица'], ['park', 'Парк'], ['city', 'Город'], ['sunset', 'Закат'], ['night', 'Ночной город'], ['country', 'Загородный дом'], ['', 'Нет']].map(([v, n]) => `<option value="${v}" ${(o.view || '') === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`);
     if (o.type === 'window'&&!interiorWindow(o)) h += slider('inSkyPower', 'Свет из окна', 0, 100, 0.5, windowLightPercent(o), ' %', 'linear-gradient(90deg,#333,#fff)');
+    if(o.type==='window'){
+      const col=windowFrameCol(o).toUpperCase();
+      h+=field('Цвет рамы',`<span class="row" role="group" aria-label="Цвет рамы">${WINDOW_FRAME_COLORS.map(([v,n])=>`<button class="swatch fc" data-act="framecol" data-v="${v}" aria-label="${n}" title="${n}" aria-pressed="${col===v}" style="background:${v}"></button>`).join('')}${customSwatch('inFrameCol',col,!WINDOW_FRAME_COLORS.some(c=>c[0]===col))}</span>`);
+    }
     if (o.type === 'door') {
       const di = doorInfo(o);
       h += `<span class="seg" role="group" aria-label="Состояние двери"><button data-act="dstate" data-v="closed" aria-pressed="${o.open === false}">Закрыта</button><button data-act="dstate" data-v="open" aria-pressed="${o.open !== false}">Открыта</button></span>`;
@@ -12870,9 +12974,11 @@ $('inspector').addEventListener('click', (e) => {
   if (a === 'sbsize') o.size = softboxSize({ size: +b.dataset.v });
   if (a === 'stripboxsize') o.size = stripboxSize({ size: b.dataset.v });
   if (a === 'dcol') o.dcol = b.dataset.v;
+  if(a==='framecol'&&o.type==='window')o.frameColor=b.dataset.v;
   if (a === 'dstate' || a === 'curtain') o.open = b.dataset.v === 'open';
   if (a === 'cpanels') { o.single = b.dataset.v === 'single'; o.w = o.single ? 1.2 : 2.5; if (o.single) o.open = false; }
   if (a === 'plantvar') plantSetVariant(o, b.dataset.v);
+  if(a==='pendanttype'&&o.kind==='practical'){o.pendantType=PENDANT_TYPES.some(([key])=>key===b.dataset.v)?b.dataset.v:'shade';o.h=Math.min(o.h??1.6,practicalMaxHeight(o));}
   if (a === 'floorall') { let n = 0; floorFaces().forEach(f => { let fo = floorOfFace(f); if (fo === o) return; if (!fo) { const [fx, fy] = floorPoint(f); fo = { id: uid(), type: 'floor', x: fx, y: fy }; objs().push(fo); } n++; if (o.fin) fo.fin = o.fin; else delete fo.fin; if (o.wcol) fo.wcol = o.wcol; else delete fo.wcol; }); toast(`Пол применён ко всем секторам (${n + 1})`); }
   if (a === 'wallall') { let n = 0; objs().forEach(w => { if (w.type !== 'wall' || w === o) return; n++; if (o.fin) w.fin = o.fin; else delete w.fin; if (o.wcol) w.wcol = o.wcol; else delete w.wcol; }); toast(`Отделка применена ко всем стенам (${n + 1})`); }
   if (a === 'dswing') { const di = doorInfo(o); if (di.inward !== (b.dataset.v === 'in')) o.swing = -(o.swing || 1); }
@@ -12896,12 +13002,12 @@ function colorEdited(o, t) {
 let editCk = null;
 // свой цвет: значок запоминается вместе с объектом, для которого открыта палитра, и применяется к нему,
 // даже если палитру закрыли щелчком по другому объекту (выделение сменилось раньше, чем пришло change)
-const CUSTOM_COL = ['inWCol', 'inFCol', 'inHCol', 'inDCol', 'inSkirtCol'];
+const CUSTOM_COL = ['inWCol', 'inFCol', 'inHCol', 'inDCol', 'inSkirtCol', 'inFrameCol'];
 let colorPending = null;
 function commitColor() {
   const p = colorPending; colorPending = null; if (!p) return false; const o = byId(p.oid); if (!o) return false;
-  const cur = p.id === 'inSkirtCol' ? (S.project.skirtCol || '#F2F0EA') : p.id === 'inWCol' ? o.wcol : p.id === 'inFCol' ? o.fc : p.id === 'inDCol' ? o.dcol : o.hcol; if (cur === p.v) return false;
-  checkpoint(); if (p.id === 'inSkirtCol') S.project.skirtCol = p.v; else if (p.id === 'inWCol') o.wcol = p.v; else if (p.id === 'inFCol') o.fc = p.v; else if (p.id === 'inDCol') o.dcol = p.v; else o.hcol = p.v;
+  const cur = p.id === 'inSkirtCol' ? (S.project.skirtCol || '#F2F0EA') : p.id === 'inFrameCol' ? o.frameColor : p.id === 'inWCol' ? o.wcol : p.id === 'inFCol' ? o.fc : p.id === 'inDCol' ? o.dcol : o.hcol; if (cur === p.v) return false;
+  checkpoint(); if (p.id === 'inSkirtCol') S.project.skirtCol = p.v; else if(p.id==='inFrameCol')o.frameColor=p.v; else if (p.id === 'inWCol') o.wcol = p.v; else if (p.id === 'inFCol') o.fc = p.v; else if (p.id === 'inDCol') o.dcol = p.v; else o.hcol = p.v;
   save(); return true;
 }
 async function goboUpload(input) {
@@ -12961,6 +13067,7 @@ $('inspector').addEventListener('keydown', (e) => { if(e.key==='Enter'&&e.target
 $('inspector').addEventListener('input', (e) => {
   if (CUSTOM_COL.includes(e.target.id)) { colorPending = { oid: (colorPending && colorPending.oid) || S.sel, id: e.target.id, v: e.target.value.toUpperCase() }; return; }   // свой цвет — применяется по change или при смене выделения
   const o = byId(S.sel); if (!o) return; const t = e.target; const num = parseFloat(t.value);
+  const shelfOriginal=o.kind==='wall_shelf'?{...o}:null;
   const readout=t.dataset.pair&&document.getElementById(t.dataset.pair);
   if(readout?.tagName==='OUTPUT')readout.value=t.value;
   // A series of steps, slider inputs or typed digits is one visual update.
@@ -12996,6 +13103,7 @@ $('inspector').addEventListener('input', (e) => {
     case 'inHH': if (ok && num > 0) {if(o.kind==='picture'&&pictureImageData(o)){pictureResizeFrame(o,'h',num);const paired=$('inW');if(paired)paired.value=o.w;}else {o.h=propSize(o,'h',num);if(o.kind==='christmas_tree')normalizePropSizes(o);}} break;
     case 'inPlantH': if (ok) plantSetHeight(o, num); break;
     case 'inShelfN': if (ok) shelfSetCount(o, num); break;
+    case 'inWallShelfMountH':if(ok)o.shelfMountH=wallShelfMountHeight({...o,shelfMountH:num});break;
     case 'inElev': case 'inElevN': if(ok){o.elev=Math.max(5,Math.min(85,num));const pair=$(t.dataset.pair);if(pair&&document.activeElement!==pair)pair.value=o.elev;const v=$('inElevV');if(v)v.innerHTML=sunElevSvg(o.elev);}break;
     case 'inWallH': if (ok) { const v = Math.max(WALL_H_MIN, Math.min(10, num)); if (Math.abs(v - 3) < 0.001) delete S.project.wh; else S.project.wh = v; WALL_H = v; objs().filter(isStage).forEach(p=>normalizePropSizes(p)); } break;
     case 'inTvH': if (ok) o.tvh = Math.max(0.3, Math.min(1.8, num)); break;
@@ -13048,6 +13156,7 @@ $('inspector').addEventListener('input', (e) => {
     case 'inALen': if (ok && num > 0) { o.alen = Math.max(0.3, Math.min(2.5, num)); o.h = asteraH(o); } break;
     case 'inLen': if (ok && num > 0) { const sg = segOf(o); const [cx, cy] = centerOf(o); o.x1 = cx - sg.ux * num / 2; o.y1 = cy - sg.uy * num / 2; o.x2 = cx + sg.ux * num / 2; o.y2 = cy + sg.uy * num / 2; } break;
   }
+  if(shelfOriginal){resizeWallShelf(o,shelfOriginal);for(const [id,key]of [['inW','w'],['inD','d']]){const input=$(id);if(input)input.value=o[key];}}
   renderPlanSoon(); save();
 });
 function duplicate(o) {
@@ -13118,7 +13227,7 @@ function renderMenus() {
   }
   if (S.pop && S.pop.startsWith('add')) {
     const propGroups = [
-      ['Мебель', ['chair', 'ochair', 'sofa', 'armchair', 'trect', 'tround', 'tcoffee', 'cabinet', 'shelf', 'wardrobe']],
+      ['Мебель', ['chair', 'ochair', 'sofa', 'armchair', 'trect', 'tround', 'tcoffee', 'cabinet', 'shelf', 'wall_shelf', 'wardrobe']],
       ['Техника', ['tv', 'laptop', 'mic', 'monitor']],
     ];
     const propTile = k => `<button class="tile" role="menuitem" data-add="prop" data-v="${k}">${ICO(PROPS[k].icon, 36, 'var(--prop)')}${PROPS[k].name}</button>`;
@@ -13225,7 +13334,7 @@ function ghostCss(id, shown) {
   st.textContent = id ? `#plan [data-id="${id}"], #plan [data-lbl="${id}"] { opacity: ${shown ? .6 : 0}; pointer-events: none; }` : '';
 }
 // предметы, которые вешают на стену: при поднесении к стене (ближе 0,3 м) прилипают к ней задней стороной и разворачиваются вдоль
-const WALL_HUNG = ['picture', 'tv', 'curtain', 'p_neon'];
+const WALL_HUNG = ['picture', 'tv', 'curtain', 'p_neon', 'wall_shelf'];
 function hangSnap(o, x, y) {
   if (!WALL_HUNG.includes(o.kind) || (o.type !== 'prop' && o.kind !== 'p_neon')) return false;
   let best = null, bd = 0.3;
@@ -13242,6 +13351,20 @@ function hangSnap(o, x, y) {
   o.rot = Math.round((((tv ? Math.atan2(nx, -ny) : Math.atan2(-nx, ny)) / RAD) % 360 + 360) % 360);
   if (tv || o.kind === 'p_neon') o.wall = true;
   return true;
+}
+function resizeWallShelf(o,original){
+  const attachment=keyboardWallAttachments(original)[0];
+  if(attachment){
+    const {sg}=attachment,span=attachment.max-attachment.min+original.w;
+    o.w=Math.min(o.w,span);
+    const along=attachment.along+(o.x-original.x)*sg.ux+(o.y-original.y)*sg.uy;
+    const halfChange=(o.w-original.w)/2,min=attachment.min+halfChange,max=attachment.max-halfChange;
+    const shift=Math.max(min,Math.min(max,along))-attachment.along;
+    const a=(original.rot||0)*RAD,depth=(o.d-original.d)/2;
+    o.x=original.x+shift*sg.ux-Math.sin(a)*depth;
+    o.y=original.y+shift*sg.uy+Math.cos(a)*depth;
+  }
+  normalizePropSizes(o);
 }
 function placeAt(o, w) {
   if (!canPlace(o, w[0], w[1])) return false;
@@ -13762,6 +13885,7 @@ plan.addEventListener('pointermove', (e) => {
     if (o.type === 'prop') { const dims=propDims(o); if(drag.sx&&dims.includes('w'))nw=propSize(o,'w',nw); if(drag.sy&&dims.includes('d'))nd=propSize(o,'d',nd); }
     if(o.kind==='picture'&&drag.sx&&pictureImageData(o)){pictureResizeFrame(o,'w',nw);nw=o.w;}
     const [c0, c1] = R(drag.sx * nw / 2, drag.sy * nd / 2); o.w = nw; o.d = nd; o.x = Fx + c0; o.y = Fy + c1;
+    if(o.kind==='wall_shelf')resizeWallShelf(o,O);
   } else if (drag.mode === 'rot') {
     drag.moved = true; let deg = (Math.atan2(w[0] - o.x, -(w[1] - o.y)) / RAD + 360) % 360;
     if (backRot(o)) deg = (deg + 180) % 360;
