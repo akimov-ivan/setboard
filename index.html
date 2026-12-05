@@ -137,8 +137,8 @@ button { cursor: pointer; }
 .tool svg { width: 18px; height: 18px; }
 .tool[aria-pressed="true"] .tl, .tool[aria-expanded="true"] .tl { color: var(--fg); }
 #plan.placing { cursor: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='24'%20height='24'%3E%3Cpath%20d='M12%202v20M2%2012h20'%20stroke='white'%20stroke-width='4'%20stroke-linecap='round'/%3E%3Cpath%20d='M12%202v20M2%2012h20'%20stroke='%23111'%20stroke-width='1.6'%20stroke-linecap='round'/%3E%3C/svg%3E") 12 12, crosshair; }   /* тёмный крестик с белой обводкой — виден на любом фоне */
-#viewLoading { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px; background: transparent; pointer-events:none; cursor: auto; }
-.view-loading[data-preview="true"] { background: transparent; backdrop-filter: none; pointer-events: none; cursor: auto; }
+#viewLoading { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px; background: rgba(8,12,16,.12); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); pointer-events:none; cursor: auto; }
+.view-loading[data-preview="true"] { pointer-events: none; cursor: auto; }
 #saveWarning:not([hidden]) { position:fixed; z-index:450; bottom:16px; left:50%; transform:translateX(-50%); width:max-content; max-width:95vw; background:var(--surface); color:var(--fg); padding:12px; border:1px solid currentColor; border-radius:8px; }
 .view-loading[hidden] { display: none; }
 .view-load-card { width: min(360px, 100%); box-sizing: border-box; padding: 22px 24px 20px; border: 1px solid var(--hair); border-radius: 16px; background: var(--surface); box-shadow: var(--card-shadow); color: var(--fg); }
@@ -7312,7 +7312,7 @@ function t3bounds() {
 }
 // Main-thread side: only project snapshots, input and finished bitmaps live here.
 const RENDER_WORKER={worker:null,next:0,pending:new Map(),ready:false,error:null,frames:0,cache:new Map(),inflight:new Map()};
-function renderWorkerEnabled(){return !window.__SETBOARD_RENDER_WORKER__&&!window.__SETBOARD_DISABLE_RENDER_WORKER__&&typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined';}
+function renderWorkerEnabled(){return !window.__SETBOARD_RENDER_WORKER__&&!window.__SETBOARD_DISABLE_RENDER_WORKER__&&t3TouchDevice()&&typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined';}
 function renderWorkerStart(){
   if(RENDER_WORKER.worker)return;
   RENDER_WORKER.sceneSent=null;
@@ -7334,19 +7334,20 @@ function renderWorkerRequest(kind,width,height,details={}){
     environment:{base:document.baseURI,screenWidth:screen.width,screenHeight:screen.height,touch:t3TouchDevice()}};
   const promise=new Promise((resolve,reject)=>RENDER_WORKER.pending.set(id,{resolve,reject}));RENDER_WORKER.worker.postMessage(job);return promise;
 }
-function renderWorkerFrameKey(cv,cam,options={}){return [S.pid,camFrameKey(cam.id),JSON.stringify(cam),cv.width,cv.height,options.lit??true,!!options.dof,!!options.thumbnail].join('|');}
+function renderWorkerFrameKey(cv,cam,options={}){return [S.pid,camFrameKey(cam.id),JSON.stringify(cam),cv.width,cv.height,options.lit??true,!!options.dof,!!options.thumbnail,!!options.planMotion].join('|');}
 function renderWorkerFrame(cv,cam,options={}){
   const key=renderWorkerFrameKey(cv,cam,options);
-  const cached=RENDER_WORKER.cache.get(key);if(cached){if(cv!==cached)cv.getContext('2d').drawImage(cached,0,0,cv.width,cv.height);cv._workerKey=key;return true;}
+  const cached=RENDER_WORKER.cache.get(key);if(cached){if(cv!==cached)cv.getContext('2d').drawImage(cached,0,0,cv.width,cv.height);cv._workerKey=key;cv._workerHasFrame=true;return true;}
   if(cv._workerKey===key)return true;
-  if(cv._workerPending===key)return false;
+  if(cv._workerPending)return false;
   cv._workerPending=key;
+  const frameKey=(options.planMotion?'motion|':'')+camFrameKey(cam.id);
   let pending=RENDER_WORKER.inflight.get(key);
-  if(!pending){pending=renderWorkerRequest('camera',cv.width,cv.height,{priority:options.background?0:options.thumbnail?1:2,camera:JSON.parse(JSON.stringify(cam)),options:{dof:!!options.dof,thumbnail:!!options.thumbnail,directThumbnail:!!options.directThumbnail,planFinal:!!options.planFinal},lit:options.lit??true}).then(bitmap=>{const image=document.createElement('canvas');image.width=bitmap.width;image.height=bitmap.height;image.getContext('2d').drawImage(bitmap,0,0);bitmap.close();RENDER_WORKER.cache.set(key,image);while(RENDER_WORKER.cache.size>24)RENDER_WORKER.cache.delete(RENDER_WORKER.cache.keys().next().value);return image;}).finally(()=>RENDER_WORKER.inflight.delete(key));RENDER_WORKER.inflight.set(key,pending);}
+  if(!pending){pending=renderWorkerRequest('camera',cv.width,cv.height,{priority:options.background?0:options.thumbnail?1:2,moving:!!options.planMotion,camera:JSON.parse(JSON.stringify(cam)),options:{dof:!!options.dof,thumbnail:!!options.thumbnail,directThumbnail:!!options.directThumbnail,planFinal:!!options.planFinal},lit:options.lit??true}).then(bitmap=>{const image=document.createElement('canvas');image.width=bitmap.width;image.height=bitmap.height;image.getContext('2d').drawImage(bitmap,0,0);bitmap.close();RENDER_WORKER.cache.set(key,image);while(RENDER_WORKER.cache.size>24)RENDER_WORKER.cache.delete(RENDER_WORKER.cache.keys().next().value);return image;}).finally(()=>RENDER_WORKER.inflight.delete(key));RENDER_WORKER.inflight.set(key,pending);}
   pending.then(image=>{
     if(cv._workerPending!==key)return;
-    cv._workerPending=null;cv._workerKey=key;stopLoadingFrame(cv);cv.getContext('2d').drawImage(image,0,0,cv.width,cv.height);
-    cv._frameKey=camFrameKey(cam.id);if(S.view==='plan'){positionPreview();schedPipDraw();}else if(S.view==='cams')renderCams();
+    cv._workerPending=null;cv._workerKey=key;stopLoadingFrame(cv);cv.getContext('2d').drawImage(image,0,0,cv.width,cv.height);cv._workerHasFrame=true;
+    cv._frameKey=frameKey;if(S.view==='plan'){positionPreview();schedPipDraw();}else if(S.view==='cams')renderCams();
   }).catch(e=>{cv._workerPending=null;stopLoadingFrame(cv);if(e.name!=='AbortError')console.warn('Background camera:',e.message);});return false;
 }
 function renderWorkerPrewarmCams(){
@@ -7359,20 +7360,23 @@ function renderWorkerPrewarmCams(){
   }
 }
 function renderWorkerOrbit(){
-  if(V3.workerPending)return;
   const rect=$('v3wrap').getBoundingClientRect(),moving=!!V3.drag||V3.motionUntil>performance.now(),pixels=moving?V3_PHONE_PIXELS:V3_MOBILE_FINAL_PIXELS;
+  if(V3.workerPending&&(!moving||V3.workerMoving))return;
   const ratio=moving?Math.min(1,Math.sqrt(pixels/(rect.width*rect.height))):Math.min(devicePixelRatio||1,Math.sqrt(pixels/(rect.width*rect.height)));
   const width=Math.max(50,Math.floor(rect.width*ratio)),height=Math.max(50,Math.floor(rect.height*ratio));
-  const key=[S.pid,sceneKeys().full,JSON.stringify(objs().filter(o=>o.type==='light')),exposureCompensation(),T3.quality,width,height,V3.az,V3.el,V3.dist,V3.tgt.toArray(),V3.lit].join('|');
-  if(V3.workerKey===key){V3.dirty=false;return;}V3.workerPending=key;V3.dirty=false;
+  const key=[S.pid,sceneKeys().full,JSON.stringify(objs().filter(o=>o.type==='light')),exposureCompensation(),T3.quality,width,height,moving,V3.az,V3.el,V3.dist,V3.tgt.toArray(),V3.lit].join('|');
+  if(V3.workerKey===key){V3.dirty=false;return;}V3.workerPending=key;V3.workerMoving=moving;V3.dirty=false;
   const poseToken=[V3.az,V3.el,V3.dist,V3.tgt.toArray()].join('|'),project=S.project,sceneToken=frameSceneKey();
   renderWorkerRequest('orbit',width,height,{moving,lit:V3.lit,pose:{az:V3.az,el:V3.el,dist:V3.dist,tgt:V3.tgt.toArray()}}).then(bitmap=>{
-    V3.workerPending=null;
-    if(S.view==='3d'&&S.project===project&&frameSceneKey()===sceneToken&&poseToken===[V3.az,V3.el,V3.dist,V3.tgt.toArray()].join('|')){
-      const cv=V3.r.domElement;cv.width=width;cv.height=height;cv.getContext('2d').drawImage(bitmap,0,0);V3.workerKey=key;V3.mobileFinal=!moving;V3.fullFrame=true;viewLoadFinish('3d');
+    if(V3.workerPending===key)V3.workerPending=null;
+    if(S.view==='3d'&&S.project===project&&frameSceneKey()===sceneToken&&(moving||poseToken===[V3.az,V3.el,V3.dist,V3.tgt.toArray()].join('|'))){
+      const cv=V3.r.domElement;if(cv.width!==bitmap.width)cv.width=bitmap.width;if(cv.height!==bitmap.height)cv.height=bitmap.height;
+      cv.getContext('2d').drawImage(bitmap,0,0);
+      V3.workerPresented=(V3.workerPresented||0)+1;V3.workerMotionPresented=(V3.workerMotionPresented||0)+(moving?1:0);
+      V3.workerKey=key;V3.mobileFinal=!moving;V3.fullFrame=true;viewLoadFinish('3d');
     }
     bitmap.close();V3.dirty=true;
-  }).catch(e=>{V3.workerPending=null;if(e.name==='AbortError')V3.dirty=true;else v3FailLoad(e.message);});
+  }).catch(e=>{if(V3.workerPending===key)V3.workerPending=null;if(e.name==='AbortError')V3.dirty=true;else v3FailLoad(e.message);});
 }
 // ----- builders -----
 const WIN_SILL = 0.9, winSill = (o) => o.floor ? 0 : WIN_SILL, winMaxH = (o) => WALL_H - 0.1 - winSill(o), winTop = (o) => Math.min(WALL_H - 0.1, winSill(o) + (o.h || 1.2)),   // «окно в пол» — без подоконника
@@ -14012,6 +14016,7 @@ function draw3(quiet) {
 let firstFrameDone = false;   /* кольцо загрузки показываем только до первого готового кадра сцены */
 /* заглушка в кадрах, пока нет текстур: просто вращающееся кольцо */
 function loadingFrame(cv) {
+  if(cv._workerHasFrame)return;
   if (cv._lk) return;
   cv._lk = true;
   const ctx = cv.getContext('2d'), t0 = performance.now();
@@ -14063,6 +14068,7 @@ function deferPlanPreview(delay=120){
   planPreviewSettleTimer=setTimeout(()=>{if(S.project===project&&S.view==='plan'){positionPreview();schedPipDraw();}},delay+15);
 }
 function planPreviewCanMove(){
+  if(renderWorkerEnabled())return RENDER_WORKER.frames>0&&(!drag||!['pan','box','lbl','draw'].includes(drag.mode));
   return !!(T3.scene&&T3.lit&&(!drag||!['pan','box','lbl','draw'].includes(drag.mode)));
 }
 function planPreviewOptions(cv){
@@ -14348,6 +14354,7 @@ function renderInspector() {
 }
 function setInspectorContent(el, content, summary, key) {
   const previousCanvas=el.querySelector('#insCanvas');if(previousCanvas)stopLoadingFrame(previousCanvas);
+  const preservePreview=previousCanvas&&el.dataset.insKey===key&&previousCanvas._workerHasFrame;
   const scroll = el.dataset.insKey === key ? el.querySelector('.ins-body')?.scrollTop || 0 : 0;
   el.dataset.insKey = key;
   el.innerHTML = INS_CHROME() + summary + content;
@@ -14363,6 +14370,8 @@ function setInspectorContent(el, content, summary, key) {
   const body = document.createElement('div'); body.className = 'ins-body';
   while (el.firstChild) body.append(el.firstChild);
   el.append(toolbar,body); el.hidden = false; body.scrollTop = scroll;
+  const canvas=el.querySelector('#insCanvas');
+  if(preservePreview&&canvas){canvas.width=previousCanvas.width;canvas.height=previousCanvas.height;canvas.style.cssText=previousCanvas.style.cssText;canvas._w=previousCanvas._w;canvas._h=previousCanvas._h;canvas._workerHasFrame=true;canvas._workerKey=previousCanvas._workerKey;canvas.getContext('2d').drawImage(previousCanvas,0,0);}
 }
 let insSheetDrag=null,insSheetClickUntil=0;
 $('inspector').addEventListener('pointerdown',e=>{
@@ -16052,12 +16061,13 @@ function pipDraw() {
   const P = S.project.pip, el = $('pip'); if (!P || !el || el.hidden) return; const cam = byId(P.cam); if (!cam) return;
   const cv = el.querySelector('canvas');
   const motion=planPreviewMotion();
-  if (humansPending()) { if(!motion)loadingFrame(cv); return; }
+  if (!renderWorkerEnabled()&&humansPending()) { if(!motion)loadingFrame(cv); return; }
   if(motion&&!planPreviewCanMove())return; // стены/размеры/размещение: сохраняем последний кадр до подтверждения
   const base = (motion?'motion|':'')+camFrameKey(P.cam), k = base + '|' + cv._w + 'x' + cv._h; if (cv._k === k) return;
   const ins = document.getElementById('insCanvas');
-  if (S.sel === P.cam && ins && ins._frameKey === base && ins.width >= cv.width && ins.height >= cv.height) {
-    const ctx = cv.getContext('2d'); ctx.clearRect(0, 0, cv.width, cv.height); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(ins, 0, 0, cv.width, cv.height); cv._k=k;stopLoadingFrame(cv); return;
+  const liveWorkerPreview=renderWorkerEnabled()&&ins?ins._workerHasFrame&&ins.getClientRects().length>0:false;
+  if (S.sel === P.cam && ins && (ins._frameKey === base||liveWorkerPreview) && ins.width >= cv.width && ins.height >= cv.height) {
+    const ctx = cv.getContext('2d'); ctx.clearRect(0, 0, cv.width, cv.height); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(ins, 0, 0, cv.width, cv.height); cv._k=ins._frameKey===base?k:'stale|'+ins._frameKey;cv._workerHasFrame=true;stopLoadingFrame(cv); return;
   }
   const opts=planPreviewOptions(cv);if(!opts)return;
   try {
