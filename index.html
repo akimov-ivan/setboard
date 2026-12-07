@@ -1169,7 +1169,7 @@ body[data-view="cams"] .ctrlcard {display:flex !important;}
   --fg:#25323e; --muted:#596b79; --ink:#fff; --brand:#506580; --accent:#43566d; --accent-ink:#fff; --focus-ring:#506580;
   --hair:#dbe1e6; --hair2:#c6d0d8; --line:#e1e6eb; --line2:#d4dde4; --line3:#a6b3bf;
   --canvas:#f3f5f7; --room:#fdfefe; --gridline:#cbd2d94d; --wall:#70808d; --propfill:#e2e7eb; --prop:#596a77; --propline:#8795a0;
-  --cam:#536f81; --light:#b17a43; --light-label:#82613c; --glass:#80a1ae;
+  --cam:#356fad; --light:#b17a43; --light-label:#82613c; --glass:#80a1ae;
   --steel-shell:#eff2f5; --steel-dock:#fffffff9; --steel-tint:#e7edf3f8; --steel-edge:#fff; --steel-rim:#ffffffef; --steel-shadow:#293d561c;
   --steel-well:#b7c2ce30; --steel-lens:linear-gradient(165deg,#fff,#edf1f5); --steel-lens-fg:#344d64;
   --steel-action:linear-gradient(150deg,#6e8299f9,#43566ef8); --steel-action-edge:#7e91a4; --steel-action-fg:#fff;
@@ -1180,7 +1180,7 @@ body[data-view="cams"] .ctrlcard {display:flex !important;}
   --fg:#edf1f4; --muted:#a9b5c1; --ink:#141b23; --brand:#a4b7c8; --accent:#c2d0dc; --accent-ink:#17212b; --focus-ring:#b9cddd;
   --hair:#46525d; --hair2:#526372; --line:#3d4853; --line2:#495967; --line3:#758493;
   --canvas:#14191e; --room:#1e252c; --gridline:#74849320; --wall:#92a0ad; --propfill:#323d47; --prop:#9aaab6; --propline:#708391;
-  --cam:#a1bbce; --light:#d5a467; --light-label:#e0b986; --glass:#7593a1;
+  --cam:#8bc4ce; --light:#d5a467; --light-label:#e0b986; --glass:#7593a1;
   --steel-shell:#20262d; --steel-dock:#38434dfc; --steel-tint:#232d37fa; --steel-edge:#65717f; --steel-rim:#c8d6e371; --steel-shadow:#0007;
   --steel-well:#11182080; --steel-lens:linear-gradient(165deg,#647785,#3e4e5e); --steel-lens-fg:#fff;
   --steel-action:linear-gradient(150deg,#6e8299fc,#43566efa); --steel-action-edge:#8a9baa; --steel-action-fg:#fff;
@@ -1195,7 +1195,7 @@ body[data-view="cams"] .ctrlcard {display:flex !important;}
   --steel-inspector:var(--steel-panel);
 }
 body { background:var(--steel-shell); }
-.room-size-form label { display:flex; align-items:center; justify-content:space-between; gap:6px; white-space:nowrap; }
+.room-size-form label { display:flex; align-items:center; justify-content:center; gap:8px; white-space:nowrap; }
 .room-size-form input { flex:0 1 52px; width:52px; min-width:0; min-height:32px; height:32px; padding:0 6px; text-align:center; font-size:var(--type-body); }
 /* Reserve pinch gestures for the plan/3D controls, even when JS is busy.
    Panel scrolling stays native; touch-action:none on canvases stays in force. */
@@ -1210,7 +1210,13 @@ html { -webkit-tap-highlight-color:transparent; }
 .v3-load-error .btn { margin:3px; }
 body[data-view="plan"] { background:var(--canvas); }
 #planView .stagewrap { inset:0; border:0; border-radius:0; background:var(--canvas); box-shadow:none; }
-.top { height:74px; gap:12px; padding:12px 22px; background:var(--steel-shell); border-bottom:1px solid var(--hair); }
+.project-drop-overlay { position:absolute; inset:0; z-index:90; display:grid; place-items:center; pointer-events:none; background:color-mix(in srgb,var(--canvas) 28%,transparent); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+.project-drop-overlay[hidden] { display:none; }
+.project-drop-card { display:flex; flex-direction:column; align-items:center; gap:10px; padding:24px; color:var(--fg); text-align:center; }
+.project-drop-icon { width:80px; height:80px; display:grid; place-items:center; margin-bottom:4px; border:1px solid var(--steel-edge); border-radius:50%; background:var(--steel-panel); box-shadow:var(--card-shadow); }
+.project-drop-card strong { font-size:var(--type-title); font-weight:var(--type-medium); }
+.project-drop-card > span:last-child { font-size:var(--type-small); color:var(--muted); }
+.top { height:58px; gap:12px; padding:8px 22px; background:var(--steel-shell); border-bottom:1px solid var(--hair); }
 .brand { letter-spacing:-.6px; font-size:21px; }
 .brand svg { color:var(--fg); }
 .top .tabs,.inspector .seg { padding:4px; gap:3px; border:1px solid var(--hair); border-radius:999px; background:var(--steel-well); box-shadow:inset 0 1px 4px #0001; }
@@ -1298,7 +1304,8 @@ body[data-view="plan"] { background:var(--canvas); }
 .catalog-group { color:var(--muted); padding:10px 4px 6px; }
 .ctrlcard .rtool { border-radius:50%; background:var(--steel-tile); color:var(--fg); border:1px solid var(--steel-edge); box-shadow:inset 0 1px 1px var(--steel-rim); }
 .ctrlcard .rtool[aria-pressed="true"] { background:var(--steel-lens); color:var(--steel-lens-fg); border-color:var(--steel-input-border); }
-body:is([data-view="3d"],[data-view="cams"]) :is(#v3wrap,.camview .frame) { border-radius:26px; overflow:hidden; }
+#v3wrap { inset:0; border:0; border-radius:0; box-shadow:none; overflow:hidden; }
+body[data-view="cams"] .camview .frame { border-radius:26px; overflow:hidden; }
 body:is([data-view="3d"],[data-view="cams"]) .ctrlcard { --fg:#f0f5ff; --muted:#e0e8f7; --hair:#dbe5ff30; --brand:#91a5b8; --ink:#fff; background:linear-gradient(145deg,#596d83fc,#35485cfa); border:1px solid #a1b0c28c; border-radius:26px; box-shadow:0 10px 24px #0004,inset 0 1px 1px #fff7; }
 .view-light-switch { background:#778492; }
 #v3Lit[aria-pressed="true"] .view-light-switch::after { background:#fff; }
@@ -1320,7 +1327,6 @@ body:is([data-view="3d"],[data-view="cams"]) .ctrlcard { --fg:#f0f5ff; --muted:#
   .tools .rsep { width:30px; margin-block:4px; }
   .inspector { top:15px; right:22px; max-height:calc(100% - 30px); }
   .camview { padding:16px 12px 12px; gap:16px; }
-  #v3wrap { inset:0 12px 12px; }
   #menus .menu.grid6 { max-height:min(76dvh,640px); }
 }
 @media(min-width:701px) and (max-width:1000px), (min-width:701px) and (max-height:620px) {
@@ -1571,6 +1577,7 @@ body:is([data-view="3d"],[data-view="cams"]) .ctrlcard :is(.exposure-control,.ex
 
 /* Header and plan actions use the project-name field's control height. */
 :root { --toolbar-control-size:40px; }
+@media(min-width:701px) and (pointer:fine) { .top { --toolbar-control-size:36px; } }
 .top .pfield,.top #exportBtn,.top .tab {
   box-sizing:border-box; height:var(--toolbar-control-size); min-height:var(--toolbar-control-size);
 }
@@ -1697,6 +1704,13 @@ body[data-view="plan"] .ctrlcard :is(#lyGrid,#lyCones,#lyLight)[aria-pressed="tr
         </section>
         <svg id="plan" role="application" aria-label="Схема площадки. W, A, S, D — перемещение обзора; стрелки — сдвиг объекта на 5 см (с Shift — 50 см), Delete — удалить"></svg>
         <div class="inspector" id="inspector" hidden></div>
+        <div class="project-drop-overlay" id="projectDropOverlay" role="status" aria-live="polite" hidden>
+          <div class="project-drop-card">
+            <span class="project-drop-icon" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 3H8a2 2 0 0 0-2 2v22a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V10zM19 3v7h7M16 13v10m-4-4 4 4 4-4"/></svg></span>
+            <strong>Импорт проекта</strong>
+            <span>Отпустите файл, чтобы открыть проект</span>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -5742,7 +5756,8 @@ const PROPS = {
 };
 const PROP_DIMS = { christmas_tree: ['h'], mirror: ['w','h'], flag: ['w', 'h'], reflector:['w','h'], ochair: [], mic: [], cup: ['h'], books: ['h'], carpet: ['w', 'd'], picture: ['w', 'h'], monitor: ['w', 'h'], tv: ['w', 'h'], curtain: ['w'], plant: [], shelf: ['w', 'd'] };
 PROPS.christmas_tree = { name: 'Новогодняя елка', w: 1.6, d: 1.6, h: 2.2, icon: `<path d="M12 1.5l3 5h-1.6L18 12h-2.5l5 7H3.5l5-7H6l4.6-5.5H9z" ${F}/><path d="M10 19v3h4v-3"/><circle cx="10" cy="11" r=".8"/><circle cx="14" cy="16" r=".8"/>` };
-const propDims = (o) => PROP_DIMS[o.kind] || ['w', 'd', 'h'];
+const coffeeRound=o=>o.kind==='tcoffee'&&o.tableShape==='round';
+const propDims = (o) => coffeeRound(o)?['w','h']:PROP_DIMS[o.kind] || ['w', 'd', 'h'];
 PROP_DIMS.wall_shelf=['w','d'];
 const wallShelfThickness=o=>(o.w||1)>1.5?.05:.02;
 const wallShelfMountHeight=(o,project=S.project)=>Math.max(0,Math.min((project?.wh||3)-wallShelfThickness(o),o.shelfMountH??1.4));
@@ -5778,6 +5793,7 @@ const FURN_SIZE_LIMITS = {
   wardrobe: {w:[.5,3], d:[.4,.75], h:[1.5,2.7]}
 };
 function propSizeLimits(o, k, project=S.project) {
+  if(coffeeRound(o)&&k==='d')return FURN_SIZE_LIMITS.tcoffee.w;
   if(o.kind==='christmas_tree'&&k==='h')return [1,3];
   if(isFlagPanel(o))return [.1,k==='h'?5:20];
   if(isStage(o)&&k==='h')return [.05,stageMaxHeight(project)];
@@ -5797,6 +5813,7 @@ function normalizePropSizes(o, project=S.project) {
   if(isStage(o))o.rot=0;
   const dims=o.kind==='plant'?['h']:propDims(o);
   for(const k of dims)if(Number.isFinite(+o[k])&&+o[k]>0)o[k]=isStage(o)&&k!=='h'?Math.max(.05,Math.min(20,+Number(o[k]).toFixed(5))):propSize(o,k,o[k],project);
+  if(coffeeRound(o))o.d=o.w;
   if(o.kind==='christmas_tree'){
     const p=PROPS.christmas_tree;o.h=propSize(o,'h',Number.isFinite(+o.h)?+o.h:p.h,project);
     o.w=+(o.h*p.w/p.h).toFixed(5);o.d=+(o.h*p.d/p.h).toFixed(5);
@@ -5815,7 +5832,7 @@ const ROOM = {
   column: { name: 'Колонна', icon: '<circle cx="12" cy="12" r="8" class="f3"/><path d="M8 5v14M12 4v16M16 5v14" stroke-opacity=".4"/>' },
   stage: {name:'Сцена',icon:PROPS.stage.icon}
 };
-const PENDANT_TYPES=[['shade','Плафон'],['globe','Шар'],['bulb','Лампа накаливания'],['cage','Металлический каркас']];
+const PENDANT_TYPES=[['shade','Плафон'],['globe','Шар'],['bulb','Лампа'],['cage','Лофт']];
 const pendantType=o=>PENDANT_TYPES.some(([key])=>key===o.pendantType)?o.pendantType:'shade';
 const PENDANT_CORD_TOP=.25;
 const pendantCordTop=o=>pendantType(o)==='bulb'?.143:PENDANT_CORD_TOP;
@@ -6349,7 +6366,7 @@ function supportTop(o) {
   objs().forEach(p => {
     if (p.type !== 'prop' || p === o || SUPPORT_H[p.kind] === undefined) return;
     const a = (p.rot || 0) * RAD, dx = o.x - p.x, dy = o.y - p.y, lx = dx * Math.cos(a) + dy * Math.sin(a), ly = -dx * Math.sin(a) + dy * Math.cos(a);
-    if (Math.abs(lx) <= p.w / 2 && Math.abs(ly) <= p.d / 2) { const s = SUPPORT_H[p.kind],local=p.kind==='wall_shelf'?wallShelfMountHeight(p)+wallShelfThickness(p):p.kind === 'carpet' ? carpetHeight(p) : s == null ? p.h : s === 'cab' ? p.h + 0.03 : s; top = Math.max(top,stageElevation(p)+local-base); }
+    if (coffeeRound(p)?Math.hypot(lx,ly)<=p.w/2:Math.abs(lx) <= p.w / 2 && Math.abs(ly) <= p.d / 2) { const s = SUPPORT_H[p.kind],local=p.kind==='wall_shelf'?wallShelfMountHeight(p)+wallShelfThickness(p):p.kind === 'carpet' ? carpetHeight(p) : s == null ? p.h : s === 'cab' ? p.h + 0.03 : s; top = Math.max(top,stageElevation(p)+local-base); }
   });
   return top;
 }
@@ -6564,7 +6581,7 @@ function renderPlan(layout=null,viewOnly=false) {
       const sin=Math.abs(Math.sin(flagTilt(o)*RAD)),length=o.h*sin,offset=FLAG_PIN*sin,hw=Math.max(o.w,28/s),hd=Math.max(length+offset,28/s);
       geo+=`<g data-id="${o.id}" class="${g}" style="color:var(--prop)" transform="translate(${o.x} ${o.y}) rotate(${o.rot||0}) scale(1,${Math.sign(flagTilt(o))})"><rect x="${-hw/2}" y="${-hd}" width="${hw}" height="${hd+14/s}" fill="transparent"/><rect x="${-o.w/2}" y="${-offset-length}" width="${o.w}" height="${Math.max(.01,length)}" rx=".008" fill="var(--propfill)" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/><path d="M0 ${-offset}V0M0 0L-.08 .07M0 0L.08 .07M0 0V-.08" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/><circle r=".025" fill="currentColor"/></g>`;
     } else if (o.type === 'prop') {
-      const P = PROPS[o.kind] || PROPS.cabinet; const bb = iconBox(P.icon);
+      const P = coffeeRound(o)?{icon:`<circle cx="12" cy="12" r="9" class="f"/>`}:PROPS[o.kind] || PROPS.cabinet; const bb = iconBox(P.icon);
       // зона захвата не меньше ~28 px, чтобы тонкие предметы (картина, ТВ) можно было сразу тащить
       const hw = Math.max(o.w, 28 / s), hd = Math.max(o.d, 28 / s);
       geo += `<g data-id="${o.id}" class="${g}" style="color:var(--prop)" transform="translate(${o.x} ${o.y}) rotate(${o.kind === 'mic' || o.kind === 'christmas_tree' ? 0 : o.rot})"><rect x="${-hw / 2}" y="${-hd / 2}" width="${hw}" height="${hd}" fill="transparent"/><g class="glyph" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" transform="scale(${o.w / bb.w} ${o.d / bb.h}) translate(${-bb.x - bb.w / 2} ${-bb.y - bb.h / 2})">${propPaint(P.icon, o.kind === 'carpet')}</g></g>`;
@@ -6577,7 +6594,12 @@ function renderPlan(layout=null,viewOnly=false) {
         top += `<g data-boom="${o.id}" class="${g} boom-handle" style="color:${col};cursor:grab" transform="translate(${bx} ${by})"><title>Стойка бума · перетащите для перемещения</title><circle r="${Math.max(r,22/s)}" fill="transparent"/><circle r="${r}" fill="var(--canvas)" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/>${legs}<circle r="${r*.21}" fill="currentColor"/></g>`;
       }
       let ix = o.x, iy = o.y; if (o.kind === 'p_neon' && o.wall) { const [fx, fy] = dirOf(o.rot), off = neonDims(o).h / 2 + 0.04; ix -= fx * off; iy -= fy * off; }
-      const lsz = lightSize(o.kind, o); geo += `<g data-id="${o.id}" class="${g}" style="color:${lightCss(o) || 'var(--light)'}"><circle cx="${ix}" cy="${iy}" r="${Math.max(0.2, lsz * 0.35)}" fill="transparent"/>${o.kind === 'p_neon' ? neonGlyph(o, ix, iy, o.rot) : glyph(lightIcon(o), ix, iy, ((L.omni && !L.rotIcon && o.kind !== 'china') || o.kind === 'sun' || L.prac) ? 0 : ((o.rot || 0) + (o.kind === 'china' ? 180 : 0)), lsz, (lightCss(o) || 'var(--light)'))}</g>`;
+      const lsz = lightSize(o.kind, o);
+      // Wide LED panels stay thin on the plan; a width-sized circle would
+      // intercept clicks on objects far outside their visible silhouette.
+      const hit=o.kind==='panel'?`<rect x="${ix-panelW(o)*.85/2}" y="${iy-Math.max(.1581,12/s)/2}" width="${panelW(o)*.85}" height="${Math.max(.1581,12/s)}" transform="rotate(${o.rot||0} ${ix} ${iy})" fill="transparent"/>`:
+        `<circle cx="${ix}" cy="${iy}" r="${Math.max(0.2, lsz * 0.35)}" fill="transparent"/>`;
+      geo += `<g data-id="${o.id}" class="${g}" style="color:${lightCss(o) || 'var(--light)'}">${hit}${o.kind === 'p_neon' ? neonGlyph(o, ix, iy, o.rot) : glyph(lightIcon(o), ix, iy, ((L.omni && !L.rotIcon && o.kind !== 'china') || o.kind === 'sun' || L.prac) ? 0 : ((o.rot || 0) + (o.kind === 'china' ? 180 : 0)), lsz, (lightCss(o) || 'var(--light)'))}</g>`;
     } else if (o.type === 'hero') {
       geo += `<g data-id="${o.id}" class="${g}" style="color:${heroCss(o)}"><ellipse cx="${o.x}" cy="${o.y}" rx=".18" ry=".14" transform="rotate(${o.rot} ${o.x} ${o.y})" fill="transparent"/>${glyph(o.hcol ? HERO_ICON + HERO_EDGE : HERO_ICON, o.x, o.y, o.rot, 0.46, heroCss(o))}</g>`;
     } else if (o.type === 'camera') {
@@ -6590,6 +6612,7 @@ function renderPlan(layout=null,viewOnly=false) {
     }
   };
   list.filter(isRoom).forEach(drawObj);
+  geo+=cycloramaPlan();
   geo += beams + cones;
   list.filter(o => !isRoom(o)).forEach(drawObj);
   if (S.wallDraw) {   // построение стен по точкам: точки цепочки + «резинка» до курсора
@@ -6603,11 +6626,17 @@ function renderPlan(layout=null,viewOnly=false) {
   // --- раскладка подписей: для каждой пробуем снизу / сверху / справа / слева и берём место с наименьшими наложениями ---
   const dragIds = (typeof drag !== 'undefined' && drag && drag.moved && (drag.mode === 'move' || drag.mode === 'gmove')) ? new Set(drag.ids || [drag.id]) : null;
   const iconR = (o) => o.type === 'camera' ? 0.3 : o.type === 'hero' ? 0.24 : o.type === 'light' ? lightSize(o.kind, o) * 0.45 : 0;
+  const cameraLabelBounds=o=>{
+    const [cx,cy]=W2S(...cameraPlanIconCenter(o)),a=((o.rot||0)-90)*RAD;
+    const half=CAMERA_PLAN_SIZE/2*(Math.abs(Math.cos(a))+Math.abs(Math.sin(a)))*s;
+    return {id:o.id,x0:cx-half,y0:cy-half,x1:cx+half,y1:cy+half};
+  };
   const hard = [], soft = [], segs = [];
   objs().forEach(o => {
     if (o.x1 !== undefined) { segs.push([W2S(o.x1, o.y1), W2S(o.x2, o.y2)]); return; }
     if (o.type === 'prop') { if (o.kind === 'carpet'||isStage(o)) return; const a = (o.rot || 0) * RAD, hx = (Math.abs(o.w * Math.cos(a)) + Math.abs(o.d * Math.sin(a))) / 2 * s, hy = (Math.abs(o.w * Math.sin(a)) + Math.abs(o.d * Math.cos(a))) / 2 * s; const [x, y] = W2S(o.x, o.y); soft.push({ id: o.id, x0: x - hx, y0: y - hy, x1: x + hx, y1: y + hy }); return; }
-    if (['camera', 'hero', 'light'].includes(o.type)) { const [x, y] = W2S(o.x, o.y), r = iconR(o) * s; hard.push({ id: o.id, x0: x - r, y0: y - r, x1: x + r, y1: y + r }); }
+    if(o.type==='camera')hard.push(cameraLabelBounds(o));
+    else if (['hero', 'light'].includes(o.type)) { const [x, y] = W2S(o.x, o.y), r = iconR(o) * s; hard.push({ id: o.id, x0: x - r, y0: y - r, x1: x + r, y1: y + r }); }
     if(lightMountable(o)&&lightMount(o)==='boom'){const [x,y]=W2S(...boomBase(o)),r=boomIconRadius(o)*s;hard.push({id:o.id+'-boom',x0:x-r,y0:y-r,x1:x+r,y1:y+r});}
   });
   const ov = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
@@ -6620,14 +6649,19 @@ function renderPlan(layout=null,viewOnly=false) {
       const room = o.x1 !== undefined; const [x, y] = room ? W2S((o.x1 + o.x2) / 2, (o.y1 + o.y2) / 2) : W2S(o.x, o.y);
       // отступ подписи = край иконки (в метрах × масштаб) + постоянный зазор в пикселях
       const rr = (room ? 0.1 : o.type === 'camera' ? 0.2 : o.type === 'hero' ? 0.25 : o.type === 'prop' ? Math.max(o.w, o.d) / 2 : lightSize(o.kind, o) * 0.42) * s;
-      const by = y + rr + 13;
+      const cameraBounds=o.type==='camera'?cameraLabelBounds(o):null;
+      // Camera glyphs are offset behind the lens and rotate around their own
+      // centre. Place automatic labels outside that actual footprint.
+      const by = cameraBounds&&!o.lbl?cameraBounds.y1+20:y + rr + 13;
       const lines = txt.split('\n'), LH = 16, tw = Math.max(...lines.map(l => l.length)) * 7.5 + 6, th = lines.length * LH;
       const rect = (lx, ly) => ({ x0: lx - tw / 2, y0: ly - 12, x1: lx + tw / 2, y1: ly - 12 + th });
       let lx, ly, off;
       if (o.lbl) { off = o.lbl; lx = x + off.dx * s; ly = by + off.dy * s; }
       else if (dragIds && !dragIds.has(o.id) && LBLPOS[o.id]) { off = LBLPOS[o.id]; lx = x + off.dx * s; ly = by + off.dy * s; }   // во время перетаскивания остальные подписи не пересчитываем
       else {
-        const cands = [[x, by], [x, y - rr - 5 - (lines.length - 1) * LH], [x + rr + 8 + tw / 2, y + 4 - (lines.length - 1) * LH / 2], [x - rr - 8 - tw / 2, y + 4 - (lines.length - 1) * LH / 2]];
+        const cands = cameraBounds?
+          [[x,by],[x,cameraBounds.y0-12-(lines.length-1)*LH],[cameraBounds.x1+8+tw/2,y+4-(lines.length-1)*LH/2],[cameraBounds.x0-8-tw/2,y+4-(lines.length-1)*LH/2]]:
+          [[x, by], [x, y - rr - 5 - (lines.length - 1) * LH], [x + rr + 8 + tw / 2, y + 4 - (lines.length - 1) * LH / 2], [x - rr - 8 - tw / 2, y + 4 - (lines.length - 1) * LH / 2]];
         let best = null;
         cands.forEach(([cx, cy], i) => {
           const R = rect(cx, cy); let sc = i * 8;
@@ -6681,10 +6715,10 @@ function renderPlan(layout=null,viewOnly=false) {
     if(['wall','window','door'].includes(so.type)&&['p1','p2'].includes(drag.mode)){
       const sg=segOf(so),sign=sg.ny<0?-1:1;
       scr+=lengthText('length',sg.len,[(so.x1+so.x2)/2,(so.y1+so.y2)/2],[sg.nx*sign,sg.ny*sign]);
-    }else if(isStage(so)&&drag.mode==='rs'){
+    }else if(so.type==='prop'&&drag.mode==='rs'){
       const angle=(so.rot||0)*RAD,c=Math.cos(angle),sn=Math.sin(angle);
       const dimension=(key,nx,ny)=>lengthText(key,so[key],[so.x+(nx*c*so.w-ny*sn*so.d)/2,so.y+(nx*sn*so.w+ny*c*so.d)/2],[nx*c-ny*sn,nx*sn+ny*c]);
-      if(drag.sx)scr+=dimension('w',0,drag.sy||1);if(drag.sy)scr+=dimension('d',drag.sx||1,0);
+      if(drag.sx)scr+=dimension('w',0,drag.sy||1);if(drag.sy&&!coffeeRound(so))scr+=dimension('d',drag.sx||1,0);
     }
   }
   if (so) {
@@ -6746,7 +6780,7 @@ function renderPlan(layout=null,viewOnly=false) {
 // дверь: куда открывается (внутрь/наружу помещения) и с какой стороны петли (если смотреть изнутри)
 function inPoly(x, y, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; }
 const inClosedRoom = (x, y) => roomFaces(objs().filter(o => o.x1 !== undefined)).some(f => f.area > 0.05 && inPoly(x, y, f.poly));
-const canPlace = (o, x, y) => !(o.type === 'light' && o.kind === 'sun' && inClosedRoom(x, y));
+const canPlace = (o, x, y) => !(o.type === 'light' && o.kind === 'sun' && inClosedRoom(x, y))&&!cycloramaBlocked(o,x,y);
 function doorInfo(o) {
   const sg = segOf(o), mx = (o.x1 + o.x2) / 2, my = (o.y1 + o.y2) / 2, sw = o.swing || 1;
   const faces = roomFaces(objs().filter(x => x.x1 !== undefined)).filter(f => f.area > 0.05);
@@ -7032,8 +7066,12 @@ function t3lightUpdate(o, quiet) {
   if (sp) { const info = goboInfo(o); sp.map = info ? info.texture : null; sp.userData.goboGain = info ? info.gain : 1; sp.userData.goboKey = info ? info.key : 'none'; syncGoboProjection(sp); V3.dirty = true; }
   const g = T3.byId[o.id];
   if (g) g.traverse(m => { const mm = m.material; if (!mm) return; (Array.isArray(mm) ? mm : [mm]).forEach(x => {
-    if(x.userData?.pendantHalo!=null){x.color.copy(col);x.opacity=x.userData.pendantHalo*Math.sqrt(intensity);}
-    if (x.userData && x.userData.own && x.emissive && x.userData.glow !== false) { x.emissive.copy(col); if (x.userData.ei != null) x.emissiveIntensity = lightEnabled(o)?x.userData.ei * (o.kind==='practical'?intensity:0.12 + 0.88 * intensity):0; }
+    // Visible incandescent radiance is independent of illumination: the prior
+    // 100x visible gain is increased another 50x. Scene lights keep their power.
+    const glowIntensity=x.userData?.pendantIncandescent?5000*intensity:intensity;
+    if(x.userData?.pendantHalo!=null){x.color.copy(col).multiplyScalar(x.userData.pendantHaloGain||1);x.opacity=Math.min(1,x.userData.pendantHalo*Math.sqrt(glowIntensity));}
+    if(x.userData?.pendantEnvelope)x.opacity=.18+.78*(1-Math.exp(-6*glowIntensity));
+    if (x.userData && x.userData.own && x.emissive && x.userData.glow !== false) { x.emissive.copy(col); if (x.userData.ei != null) x.emissiveIntensity = lightEnabled(o)?x.userData.ei * (o.kind==='practical'?glowIntensity:0.12 + 0.88 * intensity):0; }
   }); });
   if (quiet) return true;
   T3.bounceDirty=!!T3.lit;
@@ -7729,11 +7767,12 @@ float flagFillVis(const in vec3 p,const in vec3 normal) {
     vec4 sbWindowVis=vec4(1.);
     vec3 sbWorldP=(wallIV*vec4(geometryPosition,1.)).xyz;
     vec3 sbWorldNormal=normalize((wallIV*vec4(nonPerturbedNormal,0.)).xyz);
+    sbCycNormalY=abs(sbWorldNormal.y);
     if(sbShadowCapture>.5){
       vec3 n=sbWorldNormal/(abs(sbWorldNormal.x)+abs(sbWorldNormal.y)+abs(sbWorldNormal.z));
       vec2 oct=n.z>=0.?n.xy:(1.-abs(n.yx))*mix(vec2(-1.),vec2(1.),step(vec2(0.),n.xy));
       vec2 encoded=floor((oct*.5+.5)*255.+.5);
-      float flags=step(.5,sbPlanarReceiver)+2.*step(.01,sbReceiverBias)+8.*step(1.5,sbPlanarReceiver);
+      float flags=step(.5,sbPlanarReceiver)+2.*step(.01,sbReceiverBias)+8.*step(1.5,sbPlanarReceiver)+16.*(1.-step(-.5,sbPlanarReceiver));
       #ifdef USE_SHADOWMAP
         flags+=receiveShadow?4.:0.;
       #endif
@@ -7845,7 +7884,7 @@ float flagFillVis(const in vec3 p,const in vec3 normal) {
   // Один компактный шейдер на оба этапа. Число пар меняется uniform-ом,
   // поэтому для уточнения теней не требуется новая компиляция.
   const pairs = [[1, .154], [-.294, -.994], [-.097, .567], [.908, .819], [-1, .697], [.482, .426], [-.610, .274], [.481, -1]];
-  C.shadowmap_pars_fragment = 'uniform float sbMotionShadow; uniform int sbShadowPairs; uniform float sbReceiverBias; uniform float sbPlanarReceiver; uniform float sbShadowPhase;\n'+source.slice(0, start) + `#if defined( SHADOWMAP_TYPE_PCF )
+  C.shadowmap_pars_fragment = 'uniform float sbMotionShadow; uniform int sbShadowPairs; uniform float sbReceiverBias; uniform float sbPlanarReceiver; uniform float sbShadowPhase; float sbCycNormalY;\n'+source.slice(0, start) + `#if defined( SHADOWMAP_TYPE_PCF )
     // A negative radius opts into receiver-plane correction for wide China balls.
     vec2 sbRadius = vec2(1.0) / shadowMapSize * abs(shadowRadius);
     vec2 sbDepthSlope = vec2(0.0);
@@ -7873,6 +7912,45 @@ float flagFillVis(const in vec3 p,const in vec3 normal) {
     }
     shadow=sbSum/float(1+2*sbCount);
     ` + source.slice(end);
+  // Finite spherical emitter. Keep ordinary point lights on Three's fast path.
+  C.shadowmap_pars_fragment=C.shadowmap_pars_fragment.replace('vec2 offset = vec2( - 1, 1 ) * shadowRadius * texelSize.y;',`
+    if(shadowRadius<0.){
+      vec3 axis=abs(bd3D.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.);
+      vec3 tangent=normalize(cross(bd3D,axis)),bitangent=cross(bd3D,tangent);
+      vec3 planeNormal=cross(dFdx(lightToPosition),dFdy(lightToPosition));
+      float planeDistance=dot(planeNormal,lightToPosition);
+      float emitter=-shadowRadius,blockerSum=0.,blockerCount=0.;
+      float search=min(.35,emitter/max(.2,lightToPositionLength*.35));
+      int searchTaps=sbMotionShadow>.5?4:12;
+      for(int j=0;j<searchTaps;j++){
+        float angle=float(j)*2.39996323+sbShadowPhase;
+        vec2 disk=vec2(cos(angle),sin(angle))*sqrt((float(j)+.5)/float(searchTaps));
+        vec3 ray=normalize(bd3D+(tangent*disk.x+bitangent*disk.y)*search);
+        float depth=unpackRGBAToDepth(texture2D(shadowMap,cubeToUV(ray,texelSize.y)));
+        float worldDepth=mix(shadowCameraNear,shadowCameraFar,depth);
+        float denom=dot(planeNormal,ray);
+        float receiver=abs(denom)>1e-8?planeDistance/denom:lightToPositionLength;
+        if(worldDepth<receiver-.015){blockerSum+=worldDepth;blockerCount+=1.;}
+      }
+      float centerDepth=unpackRGBAToDepth(texture2D(shadowMap,cubeToUV(bd3D,texelSize.y)));
+      float centerWorld=mix(shadowCameraNear,shadowCameraFar,centerDepth);
+      if(centerWorld<lightToPositionLength-.015){blockerSum+=centerWorld;blockerCount+=1.;}
+      float blocker=blockerCount>0.?blockerSum/blockerCount:lightToPositionLength*.7;
+      float spread=clamp(emitter*max(0.,lightToPositionLength-blocker)/max(.01,blocker*lightToPositionLength),texelSize.y,.3);
+      int taps=sbMotionShadow>.5?8:32;float visibility=0.;
+      for(int j=0;j<taps;j++){
+        float angle=float(j)*2.39996323+sbShadowPhase;
+        vec2 disk=vec2(cos(angle),sin(angle))*sqrt((float(j)+.5)/float(taps));
+        vec3 ray=normalize(bd3D+(tangent*disk.x+bitangent*disk.y)*spread);
+        float denom=dot(planeNormal,ray);
+        float receiver=abs(denom)>1e-8?planeDistance/denom:lightToPositionLength;
+        float probe=(receiver-shadowCameraNear)/(shadowCameraFar-shadowCameraNear)+shadowBias;
+        visibility+=texture2DCompare(shadowMap,cubeToUV(ray,texelSize.y),probe);
+      }
+      return mix(1.,visibility/float(taps),shadowIntensity);
+    }
+    vec2 offset = vec2( - 1, 1 ) * shadowRadius * texelSize.y;
+  `);
   C.shadowmap_pars_fragment += `
 #if defined(USE_SHADOWMAP)
 float sbLinearShadowDepth(float z,vec2 nf){return nf.x*nf.y/max(.0001,nf.y-z*(nf.y-nf.x));}
@@ -7893,7 +7971,11 @@ float sbPcssShadow(sampler2D map,vec2 mapSize,float intensity,float bias,float r
   // Extrapolating one triangle's depth across it creates faceted light leaks.
   // Use plane correction only for explicit flat receivers and local PCF.
   vec2 receiverSlope=abs(det)>1e-12?vec2(dx.z*dy.y-dx.y*dy.z,dx.x*dy.z-dx.z*dy.x)/det:vec2(0.);
-  vec2 slope=(!finiteSource||sbPlanarReceiver>.5)?receiverSlope:vec2(0.);
+  // One continuous receiver model across a cyclorama's vertical-to-curved
+  // tangent. A material switch at y=.5 used to change the complete PCSS
+  // search/filter there, even though the surface normal was still identical.
+  float planeWeight=sbPlanarReceiver<0.?1.-smoothstep(0.,.45,sbCycNormalY):step(.5,sbPlanarReceiver);
+  vec2 slope=receiverSlope*(finiteSource?planeWeight:1.);
   // The rasterized depth represents a texel footprint, not an exact point.
   // On a sloping receiver its own depth can be several millimetres nearer
   // than the projected sample. A fixed 4 mm test poisoned the harmonic
@@ -7905,7 +7987,7 @@ float sbPcssShadow(sampler2D map,vec2 mapSize,float intensity,float bias,float r
   float footprintGap=receiver-sbLinearShadowDepth(max(0.,q.z-footprintDepth),pcss.xy);
   // Floor/stage decks do not cast shadows: their nearby blockers really are
   // shoes, furniture or carpet, so retain the original contact-scale test.
-  float blockerTolerance=sbPlanarReceiver>1.5?.004:max(max(.004,sbReceiverBias),min(sbPlanarReceiver>.5?.12:.03,footprintGap));
+  float blockerTolerance=sbPlanarReceiver>1.5?.004:max(max(.004,sbReceiverBias),min(mix(.03,.12,planeWeight),footprintGap));
   // Keep nearby fragments coherent: per-texel random rotation makes walls grainy.
   float phi=0.85+0.55*sin(q.x*17.+q.y*11.)+sbShadowPhase;
   vec2 initialDir=vec2(cos(phi),sin(phi));
@@ -7922,10 +8004,10 @@ float sbPcssShadow(sampler2D map,vec2 mapSize,float intensity,float bias,float r
     // Spend the same search budget near the projected ray as well as across
     // the broad emitter. Uniform-area search missed nearby shins entirely.
     float ring=(float(i)*stride+.5)/48.;
-    vec2 off=direction*(sbPlanarReceiver>.5?ring:sqrt(ring))*search,uv=q.xy+off;
+    vec2 off=direction*mix(sqrt(ring),ring,planeWeight)*search,uv=q.xy+off;
     direction=rotationStep*direction;
     if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))continue;
-    if(finiteSource&&sbPlanarReceiver>.5){uv=(floor(uv*mapSize)+.5)*texel;off=uv-q.xy;}
+    if(finiteSource&&planeWeight>0.){uv=mix(uv,(floor(uv*mapSize)+.5)*texel,planeWeight);off=uv-q.xy;}
     float z=unpackRGBAToDepth(texture2D(map,uv));
     float probe=q.z+bias+(finiteSource?dot(slope,off):-abs(dot(slope,off)));
     if(z<probe){
@@ -7934,7 +8016,7 @@ float sbPcssShadow(sampler2D map,vec2 mapSize,float intensity,float bias,float r
       // Reject the receiver's own raster/normal-bias error instead of
       // averaging floor samples in as near-contact blockers.
       if(gap>blockerTolerance){
-        sum+=sbPlanarReceiver>.5?receiver-gap:depth;count+=1.;
+        sum+=mix(depth,receiver-gap,planeWeight);count+=1.;
         float weight=1./(.04+dot(off/search,off/search));
         localWeight+=weight;inverseGap+=weight/max(.012,gap);
       }
@@ -7942,7 +8024,7 @@ float sbPcssShadow(sampler2D map,vec2 mapSize,float intensity,float bias,float r
   }
   // Rotate the sub-texel centre together with the temporal disk so contact
   // hardening cannot expose the same nearest-depth texel edge in all samples.
-  vec2 centerUv=(finiteSource&&sbPlanarReceiver>.5)?(floor((q.xy+initialDir*texel*.48)*mapSize)+.5)*texel:q.xy;
+  vec2 centerUv=finiteSource?mix(q.xy,(floor((q.xy+initialDir*texel*.48)*mapSize)+.5)*texel,planeWeight):q.xy;
   float centerProbe=q.z+bias+(finiteSource?dot(slope,centerUv-q.xy):0.);
   float center=unpackRGBAToDepth(texture2D(map,centerUv));
   float centerGap=finiteSource?max(0.,sbLinearShadowDepth(centerProbe,pcss.xy)-sbLinearShadowDepth(center,pcss.xy)):0.;
@@ -7951,7 +8033,7 @@ float sbPcssShadow(sampler2D map,vec2 mapSize,float intensity,float bias,float r
   if(finiteSource){
     if(center<centerProbe){
       float depth=sbLinearShadowDepth(center,pcss.xy),gap=sbLinearShadowDepth(centerProbe,pcss.xy)-depth;
-      if(gap>blockerTolerance){sum+=sbPlanarReceiver>.5?receiver-gap:depth;count+=1.;localWeight+=25.;inverseGap+=25./max(.012,gap);}
+      if(gap>blockerTolerance){sum+=mix(depth,receiver-gap,planeWeight);count+=1.;localWeight+=25.;inverseGap+=25./max(.012,gap);}
     }
     // A thin tripod leg can fall between all blocker-search taps. Returning
     // fully lit there clipped the penumbra to a hard silhouette. On flat
@@ -7961,14 +8043,16 @@ float sbPcssShadow(sampler2D map,vec2 mapSize,float intensity,float bias,float r
     // centre comparison and a narrow contact filter rather than replacing
     // it with the broad fallback used for missed distant silhouettes.
     bool contactBlocker=sparseBlocker&&center<centerProbe;
-    if(sparseBlocker&&!contactBlocker&&sbPlanarReceiver<.5)return 1.;
+    // Broad cyclorama receivers still need a penumbra when the blocker search
+    // misses a thin chair leg/edge. The character-only shortcut erased it.
+    if(sparseBlocker&&!contactBlocker&&sbPlanarReceiver>=0.&&sbPlanarReceiver<.5)return 1.;
     float blocker=max(pcss.x,sparseBlocker?(contactBlocker?receiver-centerGap:receiver*.7):sum/count);
     // For a planar receiver follow the local piece of the silhouette: ankle,
     // calf, then torso. Averaging their depths made the ankle's cast shadow as
     // broad and pale as the torso's. There is no shoe-only distance cutoff.
     // A weighted harmonic mean favours nearby blockers without switching
     // abruptly between unrelated depths at shadow-map texel boundaries.
-    if(sbPlanarReceiver>.5&&localWeight>0.)blocker=max(pcss.x,receiver-localWeight/inverseGap);
+    if(planeWeight>0.&&localWeight>0.)blocker=mix(blocker,max(pcss.x,receiver-localWeight/inverseGap),planeWeight);
     penumbra=clamp(pcss.zw*max(0.,receiver-blocker)/max(.001,blocker*receiver)*1.35,texel*.75,texel*96.);
   }
   // Rotated stratified disk: avoid a few repeated full silhouettes.
@@ -7978,7 +8062,7 @@ float sbPcssShadow(sampler2D map,vec2 mapSize,float intensity,float bias,float r
   float vis=step(centerProbe,center);
   for(int i=0;i<taps;i++){vec2 off=direction*sqrt((float(i)*stride+.5)/48.)*penumbra,uv=q.xy+off;
     direction=rotationStep*direction;
-    if(finiteSource&&sbPlanarReceiver>.5){uv=(floor(uv*mapSize)+.5)*texel;off=uv-q.xy;}
+    if(finiteSource&&planeWeight>0.){uv=mix(uv,(floor(uv*mapSize)+.5)*texel,planeWeight);off=uv-q.xy;}
     float z=q.z+bias+(finiteSource?dot(slope,off):-abs(dot(slope,off)));
     vis+=(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))||z<0.)?1.:texture2DCompare(map,uv,z);
   }
@@ -8044,7 +8128,7 @@ const WALL_FIN = {
   stone: { name: 'Камень', col: '#CDBFA6', sx: 1.6, sy: 1.6, rough: 0.97, bump: 0.017 },
   concrete: { name: 'Бетон', col: '#8A8A88', sx: 2.4, sy: 1.2, rough: 0.9 },
   brick: { name: 'Кирпич', col: '#8D6D62', sx: 2.4, sy: 1.2, rough: 1 },
-  wood: { name: 'Дерево', col: '#C2A27C', sx: 2.4, sy: 3, rough: 0.92, px: 1024 },
+  wood: { name: 'Дерево', col: '#C2A27C', sx: 1.92, sy: 1.92, rough: 1 },
   laminate: { name: 'Ламинат', col: '#FBF3E4', sx: 1.8, sy: 1.5, rough: 0.96, px: 1280 },   // повтор рисунка не чаще чем через 3,6 × 3 м — сучки не выстраиваются в линию
   matte_metal: { name: 'Матовый металл', col: '#B9BDC1', sx: 1, sy: 1, rough: .20 },
   porcelain: { name: 'Керамогранит', col: '#C6C7C3', sx: 2.4, sy: 1.2, rough: 0.32, px: 1024 }
@@ -8066,7 +8150,7 @@ const FLOOR_FIN = {
 };
 const FLOOR_TEX = {   // текстуры, которые есть только у пола
   herringbone: { sx: 1.6971, sy: 1.6971, px: 1024 },
-  tile: { sx: 1.2, sy: 1.2 },
+  tile: { sx: 3.6, sy: 3.6 },
   micro: { sx: 2.4, sy: 2.4 },
   carpetf: { sx: 1, sy: 1 },
   solid: { sx: 3, sy: 3 },
@@ -8084,10 +8168,20 @@ function finishTex(key, path, srgb, repeat) {
   t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   T3.tex[key] = t; return t;
 }
+const FINISH_RELIEF={wood:['wood-natural',.6],herringbone:['herringbone',.5],porcelain:['porcelain',.3],tile:['tile',.55]};
+function finishRelief(fin,opt){
+  const maps=FINISH_RELIEF[fin];if(!maps)return;
+  const [name,strength]=maps;
+  opt.normalMap=finishTex(name+'-normal','models/finishes/'+name+'-normal.webp',false,true);
+  opt.normalScale=new THREE.Vector2(strength,strength);
+  opt.roughnessMap=finishTex(name+'-roughness','models/finishes/'+name+'-roughness.webp',false,true);
+  opt.roughness=1; // Roughness is calibrated in the map, not multiplied twice.
+}
 function floorMat(o) {
   const fin = floorFin(o), F = FLOOR_FIN[fin], T = WALL_FIN[F.tex] || FLOOR_TEX[F.tex], col = floorCol(o);
   const opt = Object.assign({ roughness: F.rough, map: fin === 'laminate' ? laminateBaseMap(col) : wallTex(F.tex) }, T.bump ? { bumpMap: wallBump(F.tex), bumpScale: T.bump } : {});
   if(fin==='matte_metal')opt.metalness=.88;
+  finishRelief(F.tex,opt);
 
   if (fin === 'laminate') {
     opt.roughnessMap = finishTex('laminate-roughness', 'models/finishes/laminate-roughness.webp', false, true);
@@ -8178,7 +8272,7 @@ function marbleTiles(x, w, h, cols, rows) {
   }
   x.putImageData(im, 0, 0);
 }
-const BAKED_FINISH_TEX = { brick: 'models/finishes/brick.webp', laminate: 'models/finishes/laminate.webp', wood: 'models/finishes/wood.webp', solid: 'models/finishes/solid.webp' };
+const BAKED_FINISH_TEX = { brick: 'models/finishes/brick.webp', laminate: 'models/finishes/laminate.webp', wood: 'models/finishes/wood-natural.webp', herringbone:'models/finishes/herringbone.webp',porcelain:'models/finishes/porcelain.webp',tile:'models/finishes/tile.webp',solid: 'models/finishes/solid.webp' };
 function wallTex(fin) {
   const key = 'wall2_' + fin, baked = BAKED_FINISH_TEX[fin];
   if (baked) return finishTex(key, baked, true, true);
@@ -8310,6 +8404,7 @@ function wallMat(o) {
   const fin = wallFin(o), F = WALL_FIN[fin], col = wallCol(o);
   const opt = Object.assign({ roughness: F.rough, map: fin === 'laminate' ? laminateBaseMap(col) : wallTex(fin) }, F.bump ? { bumpMap: wallBump(fin), bumpScale: F.bump } : {});
   if(fin==='matte_metal')opt.metalness=.88;
+  finishRelief(fin,opt);
 
   if (fin === 'brick') {
     opt.normalMap = finishTex('brick-normal', 'models/finishes/brick-normal.webp', false, true);
@@ -8320,7 +8415,12 @@ function wallMat(o) {
     opt.roughnessMap = finishTex('laminate-roughness', 'models/finishes/laminate-roughness.webp', false, true);
     opt.normalMap = finishTex('laminate-normal', 'models/finishes/laminate-normal.webp', false, true); opt.normalScale = new THREE.Vector2(0.65, 0.65);
   }
-  const material=mat('wall|' + fin + '|' + col, col, opt);
+  const key='wall|' + fin + '|' + col;
+  // Halve the brick's dielectric reflection while retaining the existing
+  // roughness distribution, albedo and normal relief.
+  const material=fin==='brick'
+    ? MAT[key]||(MAT[key]=new THREE.MeshPhysicalMaterial(Object.assign({color:c3(col),specularIntensity:.5},opt)))
+    : mat(key,col,opt);
   // The scanned albedo already contains the default clay colour and neutral mortar.
   if(fin==='brick'){
     const tint=c3(col), base=c3(F.col);
@@ -8359,10 +8459,12 @@ function buildWalls(sc) {
   const rooms = roomFaces(objs().filter(o => o.x1 !== undefined)).filter(f => f.area > 0.05), inRoom = (x, y) => rooms.some(f => ptInPoly(f.poly, x, y));
   T3.roomPolygons=rooms.map(f=>f.poly);
   const walls = objs().filter(o => o.type === 'wall');
+  const cyc=cycloramaLayout();
   walls.forEach(w => {
     const sg = segOf(w); if (sg.len < 0.02) return;
     const mxw = (w.x1 + w.x2) / 2, myw = (w.y1 + w.y2) / 2, part = inRoom(mxw + sg.nx * 0.15, myw + sg.ny * 0.15) && inRoom(mxw - sg.nx * 0.15, myw - sg.ny * 0.15);   /* перегородка: с обеих сторон внутри помещений */
     const wm = wallMat(w), WF = WALL_FIN[wallFin(w)], H = wallH(w);
+    const cycEntry=cyc.entries.find(e=>e.w===w);
     wm.onBeforeCompile=wallShadowCompile;
     const P = (t) => [w.x1 + sg.ux * t, w.y1 + sg.uy * t];
     const iv = [];
@@ -8375,7 +8477,13 @@ function buildWalls(sc) {
     });
     iv.sort((p, q) => p[0] - q[0]);
     const piece = (t0, t1, y0, y1) => {
+      if(cycEntry){t0=Math.max(t0,cycEntry.start);t1=Math.min(t1,cycEntry.end);}
       if (y1 > H) y1 = H; if (t1 - t0 < 0.005 || y1 - y0 < 0.005) return;
+      if(cycEntry){
+        const {nx,ny}=cycEntry,points=[t0,t1].map(t=>({x:w.x1+sg.ux*t+nx*WALL_T/2,y:w.y1+sg.uy*t+ny*WALL_T/2,nx,ny}));
+        cycloramaMesh(sc,{wall:w,points,part,baseY:y0,textureOffset:t0},y1-y0,y0===0);
+        const [ax,az]=P(t0),[bx,bz]=P(t1);WOCC.list.push({ax,az,bx,bz,y0,y1});return;
+      }
       const e0 = t0 <= 0.001 ? -WALL_T / 2 : 0, e1 = t1 >= sg.len - 0.001 ? WALL_T / 2 : 0;
       const [ax, ay] = P(t0 + e0), [bx, by] = P(t1 + e1);
       const len = Math.hypot(bx - ax, by - ay), mx = (ax + bx) / 2, mz = (ay + by) / 2;
@@ -8423,6 +8531,182 @@ function buildWalls(sc) {
     });
     if (t < sg.len) piece(t, sg.len, 0, H);
   });
+  cyc.joins.forEach(join=>{
+    const H=Math.min(wallH(join.wall),wallH(join.other));cycloramaMesh(sc,join,H,true);
+    join.points.slice(1).forEach((b,i)=>{const a=join.points[i];WOCC.list.push({ax:a.x,az:a.y,bx:b.x,bz:b.y,y0:0,y1:H});});
+  });
+}
+const CYC_RADIUS=.5;
+const isCyclorama=w=>w?.type==='wall'&&w.wallType==='cyclorama';
+let CYC_CACHE={key:null,value:null};
+function cycloramaLayout(){
+  const walls=objs().filter(w=>w.type==='wall'),openings=objs().filter(w=>w.type==='window'||w.type==='door');
+  if(!walls.some(isCyclorama))return {entries:[],joins:[],paths:[],zones:[]};
+  const key=JSON.stringify([...walls,...openings].map(w=>[w.id,w.type,w.x1,w.y1,w.x2,w.y2,w.wallType,w.cycSide,w.floor]));
+  if(CYC_CACHE.key===key&&CYC_CACHE.project===S.project)return CYC_CACHE.value;
+  const faces=roomFaces([...walls,...openings]),inside=(x,y)=>faces.some(f=>ptInPoly(f.poly,x,y));
+  const entries=walls.filter(isCyclorama).map(w=>{
+    const s=segOf(w),x=(w.x1+w.x2)/2,y=(w.y1+w.y2)/2;
+    const plus=inside(x+s.nx*.15,y+s.ny*.15),minus=inside(x-s.nx*.15,y-s.ny*.15);
+    const sign=(minus&&!plus?-1:1)*(w.cycSide==='out'?-1:1),nx=s.nx*sign,ny=s.ny*sign;
+    return {w,s,nx,ny,start:0,end:s.len};
+  }),joins=[];
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
+  for(let i=0;i<entries.length;i++)for(let j=i+1;j<entries.length;j++){
+    const a=entries[i],b=entries[j];let ends=null;
+    for(const ea of [0,1])for(const eb of [0,1])if(Math.hypot(a.w[ea?'x2':'x1']-b.w[eb?'x2':'x1'],a.w[ea?'y2':'y1']-b.w[eb?'y2':'y1'])<.005)ends=[ea,eb];
+    if(!ends)continue;
+    const vertex=[a.w[ends[0]?'x2':'x1'],a.w[ends[0]?'y2':'y1']];
+    if(walls.filter(w=>[1,2].some(k=>Math.hypot(w['x'+k]-vertex[0],w['y'+k]-vertex[1])<.005)).length!==2)continue;
+    const den=a.s.ux*b.s.uy-a.s.uy*b.s.ux,dotN=a.nx*b.nx+a.ny*b.ny;
+    if(Math.abs(den)<.01||dotN<-.95)continue;
+    const ax=a.w.x1+a.nx*WALL_T/2,ay=a.w.y1+a.ny*WALL_T/2,bx=b.w.x1+b.nx*WALL_T/2,by=b.w.y1+b.ny*WALL_T/2;
+    const along=((bx-ax)*b.s.uy-(by-ay)*b.s.ux)/den,cx=ax+a.s.ux*along,cy=ay+a.s.uy*along;
+    for(const side of [-1,1]){
+      const ox=cx-side*(a.nx+b.nx)*CYC_RADIUS/(1+dotN),oy=cy-side*(a.ny+b.ny)*CYC_RADIUS/(1+dotN);
+      const pa=[ox+side*a.nx*CYC_RADIUS,oy+side*a.ny*CYC_RADIUS],pb=[ox+side*b.nx*CYC_RADIUS,oy+side*b.ny*CYC_RADIUS];
+      const ta=dot([pa[0]-ax,pa[1]-ay],[a.s.ux,a.s.uy]),tb=dot([pb[0]-bx,pb[1]-by],[b.s.ux,b.s.uy]);
+      if(ta<.01||ta>a.s.len-.01||tb<.01||tb>b.s.len-.01)continue;
+      if(ta<a.start+.005||ta>a.end-.005||tb<b.start+.005||tb>b.end-.005)continue;
+      if((ends[0]?ta<a.s.len*.5:ta>a.s.len*.5)||(ends[1]?tb<b.s.len*.5:tb>b.s.len*.5))continue;
+      const blocked=(e,t,end)=>openings.some(op=>{
+        const u=(op.x1-e.w.x1)*e.s.ux+(op.y1-e.w.y1)*e.s.uy,v=(op.x2-e.w.x1)*e.s.ux+(op.y2-e.w.y1)*e.s.uy;
+        return Math.abs((op.x1-e.w.x1)*e.s.nx+(op.y1-e.w.y1)*e.s.ny)<.12&&Math.max(Math.min(u,v),end?t:0)<Math.min(Math.max(u,v),end?e.s.len:t);
+      });
+      if(blocked(a,ta,ends[0])||blocked(b,tb,ends[1]))continue;
+      if(ends[0])a.end=Math.min(a.end,ta);else a.start=Math.max(a.start,ta);
+      if(ends[1])b.end=Math.min(b.end,tb);else b.start=Math.max(b.start,tb);
+      const first=Math.atan2(side*a.ny,side*a.nx),last=Math.atan2(side*b.ny,side*b.nx),turn=Math.atan2(Math.sin(last-first),Math.cos(last-first)),points=[];
+      const n=Math.max(12,Math.ceil(Math.abs(turn)*24));
+      for(let k=0;k<=n;k++){const angle=first+turn*k/n,x=Math.cos(angle),y=Math.sin(angle);points.push({x:ox+x*CYC_RADIUS,y:oy+y*CYC_RADIUS,nx:side*x,ny:side*y});}
+      joins.push({wall:a.w,other:b.w,points,side,corner:[cx,cy],center:[ox,oy]});break;
+    }
+  }
+  const paths=entries.flatMap(e=>{
+    let spans=[[e.start,e.end]];
+    for(const op of openings){
+      if(op.type==='window'&&!op.floor)continue;
+      if([1,2].some(k=>Math.abs((op['x'+k]-e.w.x1)*e.s.nx+(op['y'+k]-e.w.y1)*e.s.ny)>.12))continue;
+      const ts=[1,2].map(k=>(op['x'+k]-e.w.x1)*e.s.ux+(op['y'+k]-e.w.y1)*e.s.uy).sort((a,b)=>a-b),next=[];
+      for(const [a,b]of spans){if(ts[1]<=a||ts[0]>=b)next.push([a,b]);else{if(ts[0]>a)next.push([a,ts[0]]);if(ts[1]<b)next.push([ts[1],b]);}}spans=next;
+    }
+    return spans.filter(([a,b])=>b>a+.005).map(span=>({wall:e.w,entry:e,points:span.map(t=>({x:e.w.x1+e.s.ux*t+e.nx*WALL_T/2,y:e.w.y1+e.s.uy*t+e.ny*WALL_T/2,nx:e.nx,ny:e.ny}))}));
+  }).concat(joins);
+  const zones=paths.flatMap(p=>p.points.slice(1).map((b,i)=>{const a=p.points[i];return [[a.x,a.y],[b.x,b.y],[b.x+b.nx*CYC_RADIUS,b.y+b.ny*CYC_RADIUS],[a.x+a.nx*CYC_RADIUS,a.y+a.ny*CYC_RADIUS]];}));
+  joins.filter(p=>p.side<0).forEach(p=>{const a=p.points[0],b=p.points.at(-1);zones.push([p.corner,[a.x,a.y],p.center,[b.x,b.y]]);});
+  zones.forEach(p=>{p.bounds=[Math.min(...p.map(v=>v[0])),Math.min(...p.map(v=>v[1])),Math.max(...p.map(v=>v[0])),Math.max(...p.map(v=>v[1]))];});
+  const value={entries,joins,paths,zones};CYC_CACHE={key,value,project:S.project};return value;
+}
+function cycloramaBlocked(o,x=o.x,y=o.y){
+  if(o.type!=='hero'&&!(o.type==='prop'&&(isStage(o)||FURN_KINDS.includes(o.kind))))return false;
+  if(o.kind==='curtain'||o.kind==='cup')return false;
+  const zones=cycloramaLayout().zones;if(!zones.length)return false;
+  const angle=(o.rot||0)*RAD,c=Math.cos(angle),s=Math.sin(angle),hw=o.type==='hero'?.2:(o.w||.1)/2,hd=o.type==='hero'?.2:(o.d||.1)/2;
+  const poly=[[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]].map(([u,v])=>[x+u*c-v*s,y+u*s+v*c]);
+  const bounds=[Math.min(...poly.map(v=>v[0])),Math.min(...poly.map(v=>v[1])),Math.max(...poly.map(v=>v[0])),Math.max(...poly.map(v=>v[1]))];
+  return zones.some(zone=>{
+    const b=zone.bounds;if(b&&(bounds[2]<=b[0]||bounds[0]>=b[2]||bounds[3]<=b[1]||bounds[1]>=b[3]))return false;
+    for(const p of [poly,zone])for(let i=0;i<p.length;i++){
+      const q=p[(i+1)%p.length],nx=q[1]-p[i][1],ny=p[i][0]-q[0];if(Math.hypot(nx,ny)<1e-8)continue;
+      const a=poly.map(v=>v[0]*nx+v[1]*ny),b=zone.map(v=>v[0]*nx+v[1]*ny);
+      if(Math.max(...a)<=Math.min(...b)+1e-7||Math.max(...b)<=Math.min(...a)+1e-7)return false;
+    }return true;
+  });
+}
+function cycloramaSlide(o,x,y,startX=o.x,startY=o.y){
+  if(canPlace(o,x,y))return [x,y];
+  if(!cycloramaBlocked(o,x,y)||!canPlace(o,startX,startY))return null;
+  const clip=(ax,ay,bx,by)=>{
+    if(canPlace(o,bx,by))return [bx,by];let lo=0,hi=1;
+    for(let i=0;i<24;i++){const t=(lo+hi)/2;if(canPlace(o,ax+(bx-ax)*t,ay+(by-ay)*t))lo=t;else hi=t;}
+    return [ax+(bx-ax)*lo,ay+(by-ay)*lo];
+  };
+  let best=[startX,startY],score=(x-startX)**2+(y-startY)**2;
+  const consider=p=>{const d=(p[0]-x)**2+(p[1]-y)**2;if(d<score-1e-12){score=d;best=p;}};
+  consider(clip(startX,startY,x,y));
+  for(let pass=0;pass<2;pass++){
+    const [ax,ay]=best;consider(clip(ax,ay,x,ay));consider(clip(ax,ay,ax,y));
+    for(const path of cycloramaLayout().paths){
+      const p=path.points.reduce((best,p)=>(p.x-ax)**2+(p.y-ay)**2<(best.x-ax)**2+(best.y-ay)**2?p:best);
+      const tx=-p.ny,ty=p.nx,d=(x-ax)*tx+(y-ay)*ty;
+      consider(clip(ax,ay,ax+tx*d,ay+ty*d));
+    }
+  }
+  return best;
+}
+function cycloramaPlan(){
+  const paths=cycloramaLayout().paths;if(!paths.length)return '';
+  return `<defs><pattern id="cyc-hatch" patternUnits="userSpaceOnUse" width=".12" height=".12" patternTransform="rotate(45)"><path d="M0 0V.12" stroke="var(--muted)" stroke-opacity=".4" stroke-width=".015"/></pattern></defs>`+paths.map(p=>{
+    const poly=[...p.points.map(v=>[v.x,v.y]),...p.points.slice().reverse().map(v=>[v.x+v.nx*CYC_RADIUS,v.y+v.ny*CYC_RADIUS])];
+    return `<polygon data-cyclorama="${esc(p.wall.id)}" points="${poly.map(v=>v.join(',')).join(' ')}" fill="url(#cyc-hatch)" stroke="var(--muted)" stroke-opacity=".5" stroke-width="1" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
+  }).join('')+paths.filter(p=>p.side<0).map(p=>`<polygon points="${[p.corner,...p.points.map(v=>[v.x,v.y])].map(v=>v.join(',')).join(' ')}" fill="url(#cyc-hatch)" pointer-events="none"/>`).join('');
+}
+// Sweep a closed wall/floor cross-section along a straight wall or rounded
+// corner. At an inside corner the floor blend becomes a spherical octant.
+function cycloramaLightingCompile(shader){
+  shader.uniforms.sbCycPreview={value:T3.lit===false?1:0};
+  shader.vertexShader='attribute vec3 cycWallNormal;varying vec3 vCycWallNormal;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvCycWallNormal=normalize(mat3(modelMatrix)*cycWallNormal);');
+  const lighting=THREE.ShaderChunk.lights_fragment_begin
+    .replace('vec3 geometryNormal = normal;',`vec3 geometryNormal = normal;
+      vec3 sbCycRoomNormal=normalize((viewMatrix*vec4(vCycWallNormal,0.)).xyz);
+      if(sbCycPreview>.5)geometryNormal=sbCycRoomNormal;`)
+    // The usual wall-only atlas offset switches off at |normal.xz|=.8.
+    // A cove crosses that threshold mid-arc: retain its continuous horizontal
+    // normal component so visibility cannot jump at one particular tilt.
+    .replace('float sbLenN=length(sbWorldN);sbWorldN=sbLenN>.8?sbWorldN/sbLenN:vec2(0.);','float sbLenN=length(sbWorldN);')
+    .replace('getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )','getHemisphereLightIrradiance( hemisphereLights[ i ], sbCycRoomNormal )');
+  shader.fragmentShader='uniform float sbCycPreview;varying vec3 vCycWallNormal;\n'+shader.fragmentShader.replace('#include <lights_fragment_begin>',lighting);
+}
+function cycloramaShadowCompile(shader){wallShadowCompile.call(this,shader);shader.uniforms.sbPlanarReceiver={value:-1};cycloramaLightingCompile(shader);}
+// Bias the stored caster depth by a shadow texel's depth footprint. A fixed
+// receiver bias cannot cover grazing walls without detaching object shadows.
+function cycloramaCasterCompile(shader){
+  for(const depth of ['fragCoordZ','dist'])shader.fragmentShader=shader.fragmentShader.replace(
+    'packDepthToRGBA( '+depth+' )',
+    'packDepthToRGBA( min(1.,'+depth+' + .75 * max(abs(dFdx('+depth+')),abs(dFdy('+depth+'))) + .000002) )');
+}
+function cycloramaMesh(sc,path,height,base=true){
+  const R=CYC_RADIUS,steps=96,points=path.points,section=[[-WALL_T,height],[0,height],[0,base?R:0]];
+  if(base)for(let i=1;i<=steps;i++){const a=i/steps*Math.PI/2;section.push([R*(1-Math.cos(a)),R*(1-Math.sin(a))]);}
+  section.push([-WALL_T,0]);
+  const vertices=[],uv=[],indices=[],normals=[],wallNormals=[],curvedTriangles=new Set(),baseY=path.baseY||0;
+  const add=(p,q,y,nx,ny,nz,u,v)=>{vertices.push(p.x+p.nx*q,y,p.y+p.ny*q);normals.push(nx,ny,nz);wallNormals.push(p.nx,0,p.ny);uv.push(u,v);return vertices.length/3-1;};
+  let along=path.textureOffset||0;
+  for(let k=0;k<points.length-1;k++){
+    const a=points[k],b=points[k+1],length=Math.hypot(b.x-a.x,b.y-a.y);
+    for(let j=0;j<section.length;j++){
+      const next=(j+1)%section.length,[q0,y0]=section[j],[q1,y1]=section[next],dq=q1-q0,dy=y1-y0,len=Math.hypot(dq,dy)||1;
+      let n0=[-dy/len,dq/len],n1=n0;
+      if(base&&j>=2&&j<steps+2){const t0=(j-2)/steps*Math.PI/2,t1=(j-1)/steps*Math.PI/2;n0=[Math.cos(t0),Math.sin(t0)];n1=[Math.cos(t1),Math.sin(t1)];}
+      // Continue the wall texture down the arc by surface distance, rather
+      // than squeezing the last texels into a horizontal strip at the floor.
+      const textureY=(q,y)=>base&&q>=0&&y<=R?baseY+R-R*Math.atan2(R-y,R-q):baseY+y;
+      const v0=textureY(q0,y0),v1=textureY(q1,y1);
+      const first=add(a,q0,y0,a.nx*n0[0],n0[1],a.ny*n0[0],along,v0);
+      add(b,q0,y0,b.nx*n0[0],n0[1],b.ny*n0[0],along+length,v0);add(b,q1,y1,b.nx*n1[0],n1[1],b.ny*n1[0],along+length,v1);add(a,q1,y1,a.nx*n1[0],n1[1],a.ny*n1[0],along,v1);
+      if(base&&j>=2&&j<steps+2||points.length>2&&(j===1||j===section.length-1)){curvedTriangles.add(indices.length);curvedTriangles.add(indices.length+3);}
+      indices.push(first,first+1,first+2,first,first+2,first+3);
+    }along+=length;
+  }
+  const cap=THREE.ShapeUtils.triangulateShape(section.map(([x,y])=>new THREE.Vector2(x,y)),[]);
+  for(const end of [0,points.length-1]){const p=points[end],other=points[end?end-1:1],dx=p.x-other.x,dy=p.y-other.y,len=Math.hypot(dx,dy)||1,offset=vertices.length/3;for(const [q,y]of section)add(p,q,y,dx/len,0,dy/len,q,y);for(const tri of cap)indices.push(...tri.map(i=>offset+i));}
+  // Wall endpoint order may run either way. Match winding to the analytic
+  // smooth normals so DoubleSide never flips the visible inward surface.
+  for(let i=0;i<indices.length;i+=3){
+    const a=indices[i]*3,b=indices[i+1]*3,c=indices[i+2]*3,ux=vertices[b]-vertices[a],uy=vertices[b+1]-vertices[a+1],uz=vertices[b+2]-vertices[a+2],vx=vertices[c]-vertices[a],vy=vertices[c+1]-vertices[a+1],vz=vertices[c+2]-vertices[a+2];
+    if((uy*vz-uz*vy)*normals[a]+(uz*vx-ux*vz)*normals[a+1]+(ux*vy-uy*vx)*normals[a+2]<0)[indices[i+1],indices[i+2]]=[indices[i+2],indices[i+1]];
+  }
+  const finish=WALL_FIN[wallFin(path.wall)];for(let i=0;i<uv.length;i+=2){uv[i]/=finish.sx;uv[i+1]/=finish.sy;}
+  const flat=[],curved=[];for(let i=0;i<indices.length;i+=3)(curvedTriangles.has(i)?curved:flat).push(indices[i],indices[i+1],indices[i+2]);
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));geo.setAttribute('cycWallNormal',new THREE.Float32BufferAttribute(wallNormals,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex([...flat,...curved]);geo.addGroup(0,flat.length,0);if(curved.length)geo.addGroup(flat.length,curved.length,1);
+  const material=wallMat(path.wall).clone();material.userData.own=true;material.side=THREE.DoubleSide;material.shadowSide=THREE.DoubleSide;material.onBeforeCompile=cycloramaShadowCompile;material.customProgramCacheKey=()=> 'cyclorama-continuous-shadow-v1|'+wallFin(path.wall)+'|'+!!T3.compatLighting;
+  const bend=material.clone();bend.userData.own=true;bend.onBeforeCompile=cycloramaShadowCompile;bend.customProgramCacheKey=material.customProgramCacheKey;
+  const m=mesh(sc,geo,[material,bend],0,baseY,0);m.name='cyclorama-'+path.wall.id;m.userData.bounce=wallCol(path.wall);
+  m.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});
+  m.customDistanceMaterial=new THREE.MeshDistanceMaterial({side:THREE.DoubleSide});
+  for(const caster of [m.customDepthMaterial,m.customDistanceMaterial]){caster.userData.own=true;caster.onBeforeCompile=cycloramaCasterCompile;caster.customProgramCacheKey=()=> 'cyclorama-caster-slope-v1';}
+  if(wallFin(path.wall)==='matte_metal')m.onBeforeRender=updateMetalRoomReflection;
+  const mid=points.length===2?{x:(points[0].x+points[1].x)/2,y:(points[0].y+points[1].y)/2,nx:points[0].nx,ny:points[0].ny}:points[Math.floor(points.length/2)],[nx,nz]=outward(mid.x,mid.y,mid.nx,mid.ny);cutTag(m,mid.x,mid.y,nx,nz,null,!!path.part);return m;
 }
 function drawWindowScene(x, w, h, kind) {
   let seed = 937;
@@ -8876,6 +9160,7 @@ function christmasTreeLoad() {
     t3mergeStatic(model);
     model.traverse(m => { if (m.isMesh) { m.userData.shared = true; m.userData.noMerge = true; } });
     loadPlantLod(new THREE.GLTFLoader(),'models/christmas-tree-lod.glb',model,low=>{
+      const glow=christmasTreeGlow(model);if(low&&glow)low.add(glow.clone());
       CHRISTMAS_TREE.model=model;CHRISTMAS_TREE.lod=low;CHRISTMAS_TREE.state='ready';modelsChanged();
     });
   }, undefined, e => { CHRISTMAS_TREE.state = 'failed'; console.error('Christmas tree GLB', e); modelsChanged(); });
@@ -9066,6 +9351,7 @@ async function pictureImageFile(file) {
     }
   } finally { bmp.close(); }
 }
+const FURN_FOOTPRINTS=new Map();
 function buildProp(g, o) {
   if (isFlagPanel(o)) {
     const pose=flagPose(o),pivot=V(0,pose.pivotY,0),head=new THREE.Group();head.position.copy(pivot);head.rotation.x=-pose.angle;g.add(head);
@@ -9091,6 +9377,10 @@ function buildProp(g, o) {
     const deck=mesh(g,geo,floorMat(o),0,h,0,true);deck.rotation.x=-Math.PI/2;deck.userData.bounce=floorCol(o);deck.userData.bounceFactor=floorFin(o)==='laminate'?.52:.82;deck.name='stage-deck';
     return;
   }
+  const outer=g;
+  // Measure upholstery before applying its world placement/rotation. Tilted
+  // backs must fit the same centred footprint shown by the plan and handles.
+  if(o.kind==='armchair'||o.kind==='sofa')g=new THREE.Group();
   const w = o.w, d = o.d, h = o.h, hw = w / 2, hd = d / 2, k = o.kind;
   let wood = mat('wood', '#7A5A40', { roughness: 0.55 }), light = mat('lwood', '#B89770', { roughness: 0.6 });
   let fabric = upholsteryMat('fabric', '#5D6878', 0.95), cushion = upholsteryMat('cushion', '#6B7788', 0.95); const dark = mat('dark', '#2A2D33', { roughness: 0.5 });
@@ -9217,8 +9507,13 @@ function buildProp(g, o) {
     rbox(bk, Math.min(w, 0.48), Math.max(0.3, h - 0.55), 0.07, fabric, 0, Math.max(0.3, h - 0.55) / 2 + 0.05, 0, 0.03); mrod(g, V(0, 0.46, -0.2), V(0, 0.62, -0.26), 0.015, blk);
     [-1, 1].forEach(sx => { mrod(g, V(sx * 0.24, 0.48, 0), V(sx * 0.25, 0.66, 0.02), 0.012, blk); rbox(g, 0.06, 0.03, 0.24, blk, sx * 0.25, 0.67, 0.02, 0.012); });
   } else if (k === 'tcoffee') {   // журнальный столик: толстая скруглённая столешница на точёных ножках
-    rbox(g, w, 0.05, d, tableTopMat(o), 0, h - 0.025, 0, 0.02);
-    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => mrod(g, V(sx * (hw - 0.07), h - 0.05, sz * (hd - 0.07)), V(sx * (hw - 0.04), 0, sz * (hd - 0.04)), 0.016, mat('table-leg-black', '#1B1C1F', { roughness: 0.45, metalness: 0.25 })));
+    const round=coffeeRound(o),topMat=tableTopMat(o);
+    if(round){
+      const r=hw,profile=[[0,0],[r-.01,0],[r-.003,.004],[r,.012],[r,.038],[r-.003,.046],[r-.01,.05],[0,.05]].map(([x,y])=>new THREE.Vector2(x,y));
+      const top=cachedMesh(g,'coffee-round-top|'+geoKey([w]),()=>new THREE.LatheGeometry(profile,64),topMat,0,h-.05,0);top.name='coffee-round-top';
+    }else rbox(g, w, 0.05, d, topMat, 0, h - 0.025, 0, 0.02);
+    const legs=round?[0,1,2].map(i=>[Math.cos(i*Math.PI*2/3),Math.sin(i*Math.PI*2/3)]):[[-1,-1],[1,-1],[1,1],[-1,1]];
+    legs.forEach(([sx,sz])=>mrod(g,V(sx*(round?hw*.62:hw-.07),h-.05,sz*(round?hw*.62:hd-.07)),V(sx*(round?hw*.72:hw-.04),0,sz*(round?hw*.72:hd-.04)),.016,mat('table-leg-black','#1B1C1F',{roughness:.45,metalness:.25})));
   } else if (k === 'laptop') {   // ноутбук: корпус и раскрытый экран (шарнир сзади, экран смотрит вперёд)
     buildMacbook(g,o);
   } else if (k === 'mic') {
@@ -9275,6 +9570,11 @@ function buildProp(g, o) {
       const nd = Math.max(1, Math.round(w / 0.6));
       for (let i = 0; i < nd; i++) { const x = -hw + (i + 0.5) * w / nd; mbox(g, 0.12, 0.015, 0.025, handle, x, h * 0.8, hd + 0.015); if (i > 0) mbox(g, 0.006, h * 0.64, 0.005, dark, -hw + i * w / nd, h * 0.32, hd + 0.002, true); }
     }
+  }
+  if(g!==outer){
+    const key=k+'|'+geoKey([w,d,h]);let fit=FURN_FOOTPRINTS.get(key);
+    if(!fit){const box=new THREE.Box3().setFromObject(g,true),size=box.getSize(V()),center=box.getCenter(V());fit={sx:w/size.x,sz:d/size.z,cx:center.x,cz:center.z};FURN_FOOTPRINTS.set(key,fit);}
+    g.scale.set(fit.sx,1,fit.sz);g.position.set(-fit.cx*fit.sx,0,-fit.cz*fit.sz);outer.add(g);
   }
 }
 function limb(p, a, b, ra, rb, m) {
@@ -9717,6 +10017,15 @@ function updateMetalRoomReflection(r,sc,view){
   }
 }
 // MacBook Pro 16-inch proportions. The lid and lower enclosure share an outline.
+function macbookShadowCompile(shader){
+  THREE.Material.prototype.onBeforeCompile.call(this,shader);
+  // The enclosure, screen and decals are flat receivers. Correct soft-shadow
+  // depth along their planes instead of treating them as curved upholstery.
+  shader.uniforms.sbPlanarReceiver={value:1};
+}
+function macbookSurfaceMat(key,color,options){
+  const m=mat(key,color,options);m.onBeforeCompile=macbookShadowCompile;return m;
+}
 function macbookPlate(parent,w,h,thickness,material,x,y,z,radius,horizontal=false,notch=false){
   const key='macbook-plate|'+geoKey([w,h,thickness,radius,+notch]);
   const plate=cachedMesh(parent,key,()=>{
@@ -9768,24 +10077,24 @@ function macbookKeyboard(){
 }
 function buildMacbook(g,o){
   const w=o.w,d=o.d,top=.014,corner=Math.min(w,d)*.045;
-  const aluminium=mat('macbook-silver','#ADB1B6',{roughness:.31,metalness:.82});
-  const edge=mat('macbook-edge','#737980',{roughness:.26,metalness:.8});
+  const aluminium=macbookSurfaceMat('macbook-silver','#ADB1B6',{roughness:.31,metalness:.82});
+  const edge=macbookSurfaceMat('macbook-edge','#737980',{roughness:.26,metalness:.8});
   const black=mat('macbook-black','#101214',{roughness:.7,metalness:.06});
-  const glass=mat('macbook-glass','#080B0E',{roughness:.17,metalness:.12});
+  const glass=macbookSurfaceMat('macbook-glass','#080B0E',{roughness:.17,metalness:.12});
   macbookPlate(g,w-.001,d-.001,.0035,edge,0,.004,0,corner,true);
   macbookPlate(g,w,d,.009,aluminium,0,top-.0045,0,corner,true,true).name='macbook-base';
   for(const x of [-w*.37,w*.37])for(const z of [-d*.34,d*.34])
     mcyl(g,.010,.010,.0025,black,x,.00125,z,24);
 
   const keyboardDepth=d*.44,keyboardZ=-d*.15;
-  const keyboardMaterial=mat('macbook-keys','#FFFFFF',{map:macbookKeyboard(),roughness:.66});
+  const keyboardMaterial=macbookSurfaceMat('macbook-keys','#FFFFFF',{map:macbookKeyboard(),roughness:.66});
   const keys=mesh(g,new THREE.PlaneGeometry(w*.75,keyboardDepth),keyboardMaterial,0,top+.00035,keyboardZ,true);
   keys.rotation.x=-Math.PI/2;
   const grille=canvasTex('macbook-speaker-grille',128,512,(ctx,w,h)=>{
     ctx.fillStyle='#ADB1B6';ctx.fillRect(0,0,w,h);ctx.fillStyle='#363B41';
     for(let y=5;y<h;y+=9)for(let x=6;x<w;x+=9){ctx.beginPath();ctx.arc(x,y,1.8,0,Math.PI*2);ctx.fill();}
   });
-  const speakerMaterial=mat('macbook-speakers','#FFFFFF',{map:grille,roughness:.31,metalness:.82});
+  const speakerMaterial=macbookSurfaceMat('macbook-speakers','#FFFFFF',{map:grille,roughness:.31,metalness:.82});
   for(const x of [-w*.439,w*.439]){
     const speaker=mesh(g,new THREE.PlaneGeometry(w*.071,keyboardDepth),speakerMaterial,x,top+.00025,keyboardZ,true);
     speaker.rotation.x=-Math.PI/2;
@@ -9796,7 +10105,10 @@ function buildMacbook(g,o){
   trackpadFrame.castShadow=false;trackpad.castShadow=false;
   // Continuous clutch cover closes the opening between the two hinge barrels.
   // It overlaps both the deck and the lower lid edge, including the bevels.
-  rbox(g,w*.88,.012,.014,black,0,top-.001,-d/2+.006,.003).name='macbook-hinge-cover';
+  // Fill the complete rear strip up to the keyboard, including the corners.
+  // A short central barrel left a bright slit along and beside the hinge.
+  const clutchDepth=Math.max(.018,d*.14);
+  rbox(g,w-.004,.012,clutchDepth,black,0,top-.001,-d/2+clutchDepth/2-.001,.003).name='macbook-hinge-cover';
   for(const x of [-w*.31,w*.31]){
     const hinge=mcyl(g,.0045,.0045,w*.22,black,x,top-.001,-d/2+.006,20);
     hinge.rotation.z=Math.PI/2;
@@ -9813,7 +10125,7 @@ function buildMacbook(g,o){
   macbookPlate(lid,w,d,.004,aluminium,0,d/2,0,corner).name='macbook-lid';
   macbookPlate(lid,w-.005,d-.005,.001,glass,0,d/2,.0027,corner-.0015).castShadow=false;
   const screenW=w-.012,screenH=d-.016;
-  const screenMaterial=mat('macbook-display','#FFFFFF',{map:obsTex(),emissive:c3('#FFFFFF'),emissiveMap:obsTex(),emissiveIntensity:.28,roughness:.18,metalness:.03});
+  const screenMaterial=macbookSurfaceMat('macbook-display','#FFFFFF',{map:obsTex(),emissive:c3('#FFFFFF'),emissiveMap:obsTex(),emissiveIntensity:.28,roughness:.18,metalness:.03});
   macbookPlate(lid,screenW,screenH,.0005,screenMaterial,0,d/2+.002,.0035,corner*.55).castShadow=false;
   macbookPlate(lid,w*.071,.0032,.0005,black,0,d-.012,.004,.0015);
   msph(lid,.00085,mat('macbook-camera','#163544',{roughness:.1,metalness:.4}),0,d-.012,.0045,true);
@@ -9847,7 +10159,10 @@ function buildWallShelf(g,o){
   // remains unaffected, so the oak stays light when a fixture actually hits it.
   const ao=canvasTex('wall-shelf-ambient',1,1,ctx=>{ctx.fillStyle='#777777';ctx.fillRect(0,0,1,1);},false);
   ao.colorSpace=THREE.NoColorSpace;
-  const wood=mat('wall-shelf-oak','#FFFFFF',{map,roughness:.65,aoMap:ao,aoMapIntensity:1,emissive:c3('#000000'),emissiveIntensity:0});
+  // This tabletop image averages ~0.91/0.66/0.40 in linear RGB: it is much
+  // brighter than a timber reflectance map. Neutral 0.50 attenuation brings
+  // it to ~0.46/0.33/0.20 without changing the oak hue or hiding its grain.
+  const wood=mat('wall-shelf-oak-v2','#BCBCBC',{map,roughness:.84,metalness:0,aoMap:ao,aoMapIntensity:1,emissive:c3('#000000'),emissiveIntensity:0});
   const board=rbox(g,w,t,d,wood,0,bottom+t/2,0,.0015);
   // Metric UVs keep the grain scale and direction as the board is resized.
   board.geometry=board.geometry.clone();board.userData.shared=false;
@@ -9856,7 +10171,68 @@ function buildWallShelf(g,o){
     const end=Math.abs(n.getX(i))>.7,top=Math.abs(n.getY(i))>.7;
     uv.setXY(i,end?p.getZ(i)/.6:p.getX(i)/1.8,top?p.getZ(i)/.6:p.getY(i)/.6);
   }
-  uv.needsUpdate=true;board.name='wall-shelf-board';board.userData.bounce='#D9BD94';
+  uv.needsUpdate=true;board.name='wall-shelf-board';
+  // Match bounced energy to the calibrated albedo rather than the old pale tint.
+  board.userData.bounce='#B49C7C';board.userData.bounceFactor=.7;
+}
+// Recover actual bulb locations from the model's emissive atlas. One batched
+// point layer keeps tiny LEDs legible without hundreds of lights or sprites.
+function christmasTreeGlow(root){
+  if(root.getObjectByName('christmas-garland-glow'))return null;
+  root.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(root),height=box.max.y-box.min.y;
+  const radius=Math.max(height*.0035,.0001),cells=new Map(),bulbs=[],images=new Map(),inverse=root.matrixWorld.clone().invert();
+  function pixels(texture){
+    if(images.has(texture))return images.get(texture);
+    const image=texture.image;if(!image?.width||!image?.height)return null;
+    const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
+    const data={bytes:ctx.getImageData(0,0,canvas.width,canvas.height).data,w:canvas.width,h:canvas.height};images.set(texture,data);return data;
+  }
+  const key=(x,y,z)=>x+','+y+','+z;
+  root.traverse(mesh=>{
+    if(!mesh.isMesh||Array.isArray(mesh.material))return;
+    const material=mesh.material,texture=material.emissiveMap;
+    if(!texture||!material.emissive?.getHex()||material.emissiveIntensity<=0)return;
+    const image=pixels(texture),geometry=mesh.geometry,p=geometry.attributes.position,uv=geometry.attributes.uv,index=geometry.index;
+    if(!image||!uv)return;
+    const transform=inverse.clone().multiply(mesh.matrixWorld),point=V(),coord=new THREE.Vector2();
+    const count=index?index.count:p.count;
+    for(let i=0;i<count;i+=3){
+      const ids=[0,1,2].map(j=>index?index.getX(i+j):i+j);
+      coord.set(ids.reduce((s,j)=>s+uv.getX(j),0)/3,ids.reduce((s,j)=>s+uv.getY(j),0)/3);texture.transformUv(coord);
+      const x=Math.min(image.w-1,Math.floor(coord.x*image.w)),y=Math.min(image.h-1,Math.floor(coord.y*image.h)),offset=(y*image.w+x)*4;
+      const color=[image.bytes[offset],image.bytes[offset+1],image.bytes[offset+2]],max=Math.max(...color);
+      if(max<80)continue;
+      point.set(ids.reduce((s,j)=>s+p.getX(j),0)/3,ids.reduce((s,j)=>s+p.getY(j),0)/3,ids.reduce((s,j)=>s+p.getZ(j),0)/3).applyMatrix4(transform);
+      const cell=point.toArray().map(v=>Math.floor(v/radius));let found=null;
+      for(let dx=-1;dx<=1&&!found;dx++)for(let dy=-1;dy<=1&&!found;dy++)for(let dz=-1;dz<=1&&!found;dz++){
+        for(const candidate of cells.get(key(cell[0]+dx,cell[1]+dy,cell[2]+dz))||[])if(candidate.anchor.distanceToSquared(point)<radius*radius){found=candidate;break;}
+      }
+      if(found){found.sum.add(point);found.count++;continue;}
+      const bulb={anchor:point.clone(),sum:point.clone(),count:1,color};bulbs.push(bulb);
+      const k=key(...cell);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(bulb);
+    }
+  });
+  if(!bulbs.length)return null;
+  const positions=[],colors=[];
+  for(const bulb of bulbs){positions.push(...bulb.sum.multiplyScalar(1/bulb.count).toArray());const c=new THREE.Color().setRGB(...bulb.color.map(v=>v/255)).convertSRGBToLinear();c.multiplyScalar(2/Math.max(c.r,c.g,c.b,.001));colors.push(c.r,c.g,c.b);}
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  const map=canvasTex('christmas-garland-halo',64,64,(ctx,w,h)=>{
+    const gradient=ctx.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);gradient.addColorStop(0,'rgba(255,255,255,1)');gradient.addColorStop(.3,'rgba(255,255,255,.8)');gradient.addColorStop(.65,'rgba(255,255,255,.12)');gradient.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
+  },false);
+  const material=new THREE.PointsMaterial({map,vertexColors:true,size:height*.025,transparent:true,opacity:.9,depthWrite:false,depthTest:true,blending:THREE.AdditiveBlending,toneMapped:false});
+  // PointsMaterial does not scale point size with its object's transform.
+  // The imported tree is resized at instancing time, so include that scale.
+  material.onBeforeCompile=function(shader){
+    THREE.Material.prototype.onBeforeCompile.call(this,shader);
+    shader.vertexShader=shader.vertexShader.replace('gl_PointSize = size;','gl_PointSize = size * length( modelMatrix[1].xyz );');
+    // Keep the halo in front of its own tiny opaque bulb, while preserving
+    // depth occlusion by branches and room geometry farther in front.
+    shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nmvPosition.z += size * length(modelMatrix[1].xyz) * .2;\ngl_Position = projectionMatrix * mvPosition;');
+  };
+  material.customProgramCacheKey=()=> 'christmas-garland-scaled-v1';
+  const glow=new THREE.Points(geometry,material);glow.name='christmas-garland-glow';glow.userData.shared=true;glow.userData.bulbCount=bulbs.length;root.add(glow);return glow;
 }
 // герои появляются только когда готовы и модель, и перекрашенные футболки — без «мигания» цвета
 const HUMAN = { m: null, f: null, state: 'idle', fState: 'idle' };
@@ -11261,20 +11637,32 @@ function cobBody(head) {
   return { AY, z0, gry, dk };
 }
 function fixtureHeadShadows(head,owner){
+  const skipFixture={value:0};
   const depth=new THREE.ShaderMaterial({side:THREE.DoubleSide,
-    uniforms:{skipFixture:{value:0}},
+    uniforms:{skipFixture},
     vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'#include <packing>\nuniform float skipFixture;void main(){if(skipFixture>.5)discard;gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}'
   });depth.userData.own=true;
+  // Point lights use radial distance maps, not customDepthMaterial. Match
+  // their native packing while excluding only this fixture's own emitter.
+  const distance=new THREE.ShaderMaterial({side:THREE.DoubleSide,
+    uniforms:{skipFixture,shadowOrigin:{value:V()},shadowNear:{value:.04},shadowFar:{value:7}},
+    vertexShader:'varying vec3 fixtureWorld;void main(){fixtureWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'#include <packing>\nuniform float skipFixture;uniform vec3 shadowOrigin;uniform float shadowNear;uniform float shadowFar;varying vec3 fixtureWorld;void main(){if(skipFixture>.5)discard;float distanceToLight=clamp((length(fixtureWorld-shadowOrigin)-shadowNear)/max(.0001,shadowFar-shadowNear),0.,1.);gl_FragColor=packDepthToRGBA(distanceToLight);}'
+  });distance.userData.own=true;
   head.traverse(m=>{
     if(!m.isMesh)return;
     if(m.userData.pendantClear){m.castShadow=false;return;}
     m.geometry.computeBoundingBox();const size=m.geometry.boundingBox.getSize(V(0,0,0)).toArray().sort((a,b)=>b-a);
     if(size[1]<.025)return; // ribs/trim do not add a second silhouette
-    m.castShadow=true;m.userData.noMerge=true;m.userData.fixtureHeadOwner=owner;m.customDepthMaterial=depth;
+    m.castShadow=true;m.userData.noMerge=true;m.userData.fixtureHeadOwner=owner;m.customDepthMaterial=depth;m.customDistanceMaterial=distance;
     m.onBeforeShadow=(_r,_o,_camera,shadowCamera)=>{
-      depth.uniforms.skipFixture.value=shadowCamera.userData.fixtureOwner===owner?1:0;
+      skipFixture.value=shadowCamera.userData.fixtureOwner===owner?1:0;
+      shadowCamera.getWorldPosition(distance.uniforms.shadowOrigin.value);
+      distance.uniforms.shadowNear.value=shadowCamera.near;
+      distance.uniforms.shadowFar.value=shadowCamera.far;
       depth.uniformsNeedUpdate=true;
+      distance.uniformsNeedUpdate=true;
     };
   });
 }
@@ -11822,7 +12210,9 @@ function buildPendantModel(head,o,col,lit){
   const bulb=(scale=1)=>{
     const b=new THREE.Group();b.scale.setScalar(scale);head.add(b);
     // A pear-shaped glass envelope with a real neck and E27 screw base.
-    const glass=ownMat({color:c3('#E8DCC3'),emissive:col,emissiveIntensity:lit?4.5:0,roughness:.12,metalness:.05,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
+    const glass=ownMat({color:c3('#E8DCC3'),emissive:col,emissiveIntensity:lit?.24:0,roughness:.12,metalness:.05,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide,toneMapped:false});
+    glass.userData.pendantEnvelope=lit;
+    glass.userData.pendantIncandescent=true;
     const profile=[[0,-.106],[.013,-.104],[.028,-.095],[.038,-.079],[.042,-.059],[.041,-.039],[.035,-.016],[.025,.006],[.016,.031],[.014,.052]];
     const shell=cachedMesh(b,'pendant-bulb-glass',()=>new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),48),glass,0,0,0,true);
     shell.name='pendant-glass';shell.userData.pendantClear=true;shell.receiveShadow=false;
@@ -11831,7 +12221,8 @@ function buildPendantModel(head,o,col,lit){
     const holder=mat('pendant-socket','#202124',{roughness:.48});
     mcyl(b,.020,.019,.052,holder,0,.1,0,32);
     mcyl(b,.012,.014,.017,holder,0,.134,0,24);
-    const wire=ownMat({color:c3('#FFDB9E'),emissive:col,emissiveIntensity:lit?18:0,roughness:.55,toneMapped:false});
+    const wire=ownMat({color:c3('#FFDB9E'),emissive:col,emissiveIntensity:lit?72:0,roughness:.55,toneMapped:false});
+    wire.userData.pendantIncandescent=true;
     const support=mat('pendant-filament-support','#66605A',{roughness:.6,metalness:.7});
     for(const x of [-.009,.009])mrod(b,V(x,.048,0),V(x,-.073,0),.00065,support,true);
     const points=[];for(let i=0;i<=80;i++){const t=i/80;points.push(V(.009*Math.cos(t*Math.PI*8),-.073+t*.097,.009*Math.sin(t*Math.PI*8)));}
@@ -11846,8 +12237,9 @@ function buildPendantModel(head,o,col,lit){
       gradient.addColorStop(1,'rgba(255,255,255,0)');
       ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
     });
-    const haloMaterial=new THREE.SpriteMaterial({map:haloMap,color:col,transparent:true,opacity:on?.45:0,depthTest:true,depthWrite:false,toneMapped:false,blending:THREE.AdditiveBlending});
-    haloMaterial.userData.own=true;haloMaterial.userData.pendantHalo=lit?.45:0;
+    const haloMaterial=new THREE.SpriteMaterial({map:haloMap,color:col.clone().multiplyScalar(4),transparent:true,opacity:on?1:0,depthTest:true,depthWrite:false,toneMapped:false,blending:THREE.AdditiveBlending});
+    haloMaterial.userData.own=true;haloMaterial.userData.pendantHalo=lit?1:0;haloMaterial.userData.pendantHaloGain=4;
+    haloMaterial.userData.pendantIncandescent=true;
     const halo=new THREE.Sprite(haloMaterial);halo.name='pendant-halo';halo.position.y=-.035;halo.scale.set(.18,.22,1);b.add(halo);
     return b;
   };
@@ -11886,6 +12278,8 @@ function buildPendantLight(sc,o,col,wp,budget,hq){
   if(hq&&shadowOK(o,budget)){
     budget.n--;l.castShadow=true;const size=shade?shadowMapFor('practical',hq,l.angle):512;
     l.shadow.mapSize.set(size,size);l.shadow.radius=shadowRadiusFor('practical',size,shade?l.angle:Math.PI/4,4);
+    // Negative point radius encodes the physical emitter radius in metres.
+    if(pendantType(o)==='globe')l.shadow.radius=-.17;
     l.shadow.bias=-.001;l.shadow.camera.near=.04;
   }
   sc.add(l);
@@ -12274,7 +12668,7 @@ function t3build(lit, sync, directOnly=false) {
       const ce=new THREE.Mesh(new THREE.ShapeGeometry(shape),material);ce.name='ceiling-sector';ce.rotation.x=Math.PI/2;ce.position.y=WALL_H;ce.receiveShadow=true;ce.castShadow=false;ce.userData.bounce=color;sc.add(ce);T3.ceil.push(ce);
     }); }
   T3.refl = [];
-  if (lit) sc.add(new THREE.HemisphereLight(c3('#C9D3E2'), c3('#3A2E24'), 0.28));
+  if (lit) sc.add(new THREE.HemisphereLight(c3('#C9D3E2'), c3('#3A2E24'), .28/6));
   else { sc.add(new THREE.HemisphereLight(0xffffff, c3('#6A5E52'), 0.95)); const dl = new THREE.DirectionalLight(0xffffff, 0.45); dl.position.set(cx + 3, 7, cz + 5); sc.add(dl); }
   buildWalls(sc);
   const budget = { n: fixtureShadowLimit(T3.quality === 'high') };
@@ -12458,8 +12852,8 @@ function draftBounce(sc){
   for(const o of objects.filter(isReflector)){const rf=reflectorPose(o),col=new THREE.Color(0,0,0);for(const l of sources){if(l.userData.sun)continue;const d=rf.c.clone().sub(l.position),dist=d.length();if(dist<.06)continue;d.divideScalar(dist);if(wallHit(l.position,d,dist-.08)||panelHit(l.position,d,dist))continue;const E=energy(l,rf.c,rf.n,true)*.576;col.r+=l.color.r*E;col.g+=l.color.g*E;col.b+=l.color.b*E;}const power=Math.min(1.32,Math.max(col.r,col.g,col.b)),area=Math.min(2,4*rf.hw*rf.hh);if(power>.001)candidates.push({p:rf.c.clone().addScaledVector(rf.n,.07),n:rf.n,col,power,area,weight:power*area});}
   candidates.sort((a,b)=>b.weight-a.weight);const chosen=candidates.slice(0,areas.length),total=chosen.reduce((s,c)=>s+c.weight,0),scale=Math.min(1,1.68/Math.max(.001,total));
   chosen.forEach((c,i)=>{const {l,index}=areas[i];l.color.copy(c.col).multiplyScalar(1/Math.max(.001,Math.max(c.col.r,c.col.g,c.col.b)));l.intensity=c.power*scale;l.width=l.height=Math.sqrt(c.area);l.position.copy(c.p);l.lookAt(c.p.clone().add(c.n));if(index<16)WOCC.raReach[index]=((l.width+l.height)/2+Math.sqrt(l.intensity*c.area/.004))**2;});
-  if(hemi&&candidates.length){const tint=new THREE.Color(0,0,0);for(const c of candidates){tint.r+=c.col.r*c.area;tint.g+=c.col.g*c.area;tint.b+=c.col.b*c.area;}const roomArea=Math.max(15,(bounds.maxx-bounds.minx)*(bounds.maxy-bounds.miny)*2+walls.reduce((s,w)=>s+Math.hypot(w.x2-w.x1,w.y2-w.y1)*WALL_H,0));tint.multiplyScalar((areas.length?.6:1.8)/roomArea);tint.r=Math.min(.25,tint.r);tint.g=Math.min(.25,tint.g);tint.b=Math.min(.25,tint.b);hemi[0].color.add(tint);hemi[0].groundColor.add(tint);}
   T3.draftBounceCount=chosen.length;
+  if(hemi&&candidates.length){const tint=new THREE.Color(0,0,0);for(const c of candidates){tint.r+=c.col.r*c.area;tint.g+=c.col.g*c.area;tint.b+=c.col.b*c.area;}const roomArea=Math.max(15,(bounds.maxx-bounds.minx)*(bounds.maxy-bounds.miny)*2+walls.reduce((s,w)=>s+Math.hypot(w.x2-w.x1,w.y2-w.y1)*WALL_H,0));tint.multiplyScalar((areas.length?.6:1.8)/roomArea);tint.r=Math.min(.25,tint.r);tint.g=Math.min(.25,tint.g);tint.b=Math.min(.25,tint.b);hemi[0].color.add(tint);hemi[0].groundColor.add(tint);}
   return ()=>{for(const [l,intensity,col,p,q,w,h] of saved){l.intensity=intensity;l.color.copy(col);l.position.copy(p);l.quaternion.copy(q);if(l.isRectAreaLight){l.width=w;l.height=h;}l.updateMatrixWorld(true);}if(hemi){hemi[0].color.copy(hemi[1]);hemi[0].groundColor.copy(hemi[2]);}WOCC.raReach.set(reachSaved);};
 }
 function t3bounceRun(sc) {
@@ -12592,26 +12986,16 @@ function t3bounceRun(sc) {
       }
     }
   }
-  // The first bounce illuminates other surfaces in turn. Approximate that
-  // low-frequency room radiosity using the existing hemisphere light rather
-  // than adding more per-fragment lights. Its energy and tint follow the
-  // total reflected flux and average albedo of the enclosing room.
+  // Room fill/radiosity at one sixth of its original total energy.
   const hemi=sc.children.find(l=>l.isHemisphereLight);
   if(hemi){
     const albedo=new THREE.Color(0,0,0),flux=new THREE.Color(0,0,0);let surfaceArea=0;
-    const accumulate=(col,area,textureFactor=1)=>{
-      const c=c3(col).multiplyScalar(area*textureFactor);albedo.r+=c.r;albedo.g+=c.g;albedo.b+=c.b;surfaceArea+=area;
-    };
+    const accumulate=(col,area,textureFactor=1)=>{const c=c3(col).multiplyScalar(area*textureFactor);albedo.r+=c.r;albedo.g+=c.g;albedo.b+=c.b;surfaceArea+=area;};
     for(const o of objs().filter(o=>o.type==='wall'))accumulate(wallCol(o),segOf(o).len*WALL_H);
-    const faces=floorFaces();
-    for(const f of faces){const fo=floorOfFace(f);accumulate(floorCol(fo),f.area,floorFin(fo)==='laminate'?.52:.82);accumulate(ceilingCol(fo),f.area);}
+    for(const f of floorFaces()){const fo=floorOfFace(f);accumulate(floorCol(fo),f.area,floorFin(fo)==='laminate'?.52:.82);accumulate(ceilingCol(fo),f.area);}
     for(const b of patches.values()){flux.r+=b.flux.r;flux.g+=b.flux.g;flux.b+=b.flux.b;}
-    const base=.28,sky=c3('#C9D3E2').multiplyScalar(base),ground=c3('#3A2E24').multiplyScalar(base);
-    if(surfaceArea>0){
-      albedo.multiplyScalar(1/surfaceArea);
-      const higher=new THREE.Color(...['r','g','b'].map(k=>Math.min(.12,.55*flux[k]*albedo[k]/(surfaceArea*Math.max(.35,1-albedo[k])))));
-      sky.add(higher);ground.add(higher);
-    }
+    const base=.28/6,sky=c3('#C9D3E2').multiplyScalar(base),ground=c3('#3A2E24').multiplyScalar(base);
+    if(surfaceArea>0){albedo.multiplyScalar(1/surfaceArea);const higher=new THREE.Color(...['r','g','b'].map(k=>Math.min(.12,.55*flux[k]*albedo[k]/(surfaceArea*Math.max(.35,1-albedo[k])))/6));sky.add(higher);ground.add(higher);}
     hemi.intensity=base;hemi.color.copy(sky).multiplyScalar(1/base);hemi.groundColor.copy(ground).multiplyScalar(1/base);
   }
   // Merge the strongest local patches into a fixed budget. No extra shadow
@@ -13189,6 +13573,7 @@ function cameraFocusDistance(pc, pixels, size) {
     return { depth: (pixels[i] * 256 + pixels[i + 1]) / 65535 * pc.far, light: pixels[i + 2] / 255 };
   };
   pc.updateMatrixWorld();
+  const cameraPosition=pc.getWorldPosition(V(0,0,0));
   const candidates = [];
   for (const o of objs()) {
     if (o.type !== 'hero') continue;
@@ -13196,6 +13581,11 @@ function cameraFocusDistance(pc, pixels, size) {
     if (!actor?.visible || !actor.meterHead) continue;
     const head = actor.meterHead.getWorldPosition(V(0, 0, 0));
     const [dx, dz] = dirOf(o.rot || 0);
+    const toCamera=V(cameraPosition.x-head.x,0,cameraPosition.z-head.z).normalize();
+    const facing=dx*toCamera.x+dz*toCamera.z;
+    // Visible faces take precedence over a closer, brighter back. Preserve
+    // distance/light/composition ranking between people in the same tier.
+    const facePriority=facing>.25?2:facing>-.25?1:0;
     head.add(V(dx * 0.07, 0.09, dz * 0.07));
     // Если лицо за границей кадра, фокусируемся на видимой части корпуса.
     for (const point of [head, head.clone().add(V(0, -0.38, 0))]) {
@@ -13210,14 +13600,14 @@ function cameraFocusDistance(pc, pixels, size) {
       if (!visible.length) continue;
       const light = visible.reduce((sum, s) => sum + s.light, 0) / visible.length;
       const center = Math.max(0, 1 - Math.hypot(p.x, p.y) / Math.SQRT2);
-      candidates.push({ distance, light, center });
+      candidates.push({ distance, light, center, facePriority });
       break;
     }
   }
   if (candidates.length) {
     const nearest = Math.min(...candidates.map(c => c.distance));
     candidates.forEach(c => c.score = 0.45 * nearest / c.distance + 0.30 * c.light + 0.25 * c.center);
-    candidates.sort((a, b) => b.score - a.score);
+    candidates.sort((a, b) => b.facePriority-a.facePriority || b.score-a.score);
     return candidates[0].distance;
   }
   const center = sample(0.5, 0.5).depth;
@@ -13443,9 +13833,9 @@ function renderCameraDof(r, sc, pc, cam, W, H, BH, thumbnail) {
   }
 }
 const VIEW_LOAD = { active: false, view: null, progress: 0, gen: 0, hideT: 0, phraseT: 0, phraseIndex: -1 };
+const VIEW_LOAD_PHRASE_MS = 3000;
 const VIEW_LOAD_PHRASES = [
-  'Убираем отражение оператора…',
-  'Выбиваем дополнительный съёмочный день…',
+  'Убираем отражение оператора в кадре…',
   'Рассчитываем переработки осветителей…',
   'Выключаем дежурный свет…',
   'Ищем мультитул…',
@@ -13453,60 +13843,44 @@ const VIEW_LOAD_PHRASES = [
   'Выясняем, на каком автомате чайник…',
   'Ждём, пока пролетит самолёт…',
   'Ожидаем утверждения от клиента…',
-  'Оператор ждёт облако...',
   'Механик протирает объектив футболкой...',
   'Вешаем мусорные мешки на окна...',
   'Гафер рассказывает анекдот в интеркоме...',
-  'Кто-то унёс последний удлинитель...',
-  'Наводим резкость на уши...',
   'Актёр снова не попал в метку...',
   'Ищем заряженный аккумулятор...',
   'Тащим сендбэги на этаж без лифта...',
   'Убираем бум из кадра...',
-  'Звукорежиссёр договаривается с соседями...',
-  'Проверяем горизонт…',
   'Балансируем стаб после открытия монитора…',
   'Откручиваем то, что закрутили плоскогубцами…',
   'Выясняем, где списки на въезд…',
   'Объясняем ренталу, где разгружаться...',
   'Уточняем по парковке...',
   'Объявляем текущий обед...',
-  'Меняем оптику обратно…',
-  'Проверяем, почему пропала картинка…',
   'Обновляем прошивку камеры перед сменой…',
   'Отогреваем аккумуляторы в карманах…',
   'Выясняем, кто потратил половину тейпа...',
-  'Заклеиваем светящиеся кнопки приборов…',
-  'Заклеиваем надписи на стойках…',
-  'Заклеиваем надписи на приборе…',
+  'Заклеиваем надписи на приборах…',
   'Ждём, пока остынет прибор…',
   'Осветители ищут свои перчатки…',
   'Осветители освобождают проход...',
   'Переносим тележку через порог…',
-  'Уговариваем строителей сделать перерыв…',
+  'Просим строителей сделать перерыв…',
   'Просим актёра снять цепочку…',
   'Выясняем, кто оставил телефон на вибрации…',
-  'Выясняем, где грузовой лифт…',
   'Согласовываем отключение пожарной сигнализации…',
-  'Переписываем вызывной на завтра…',
-  'Просим переставить машину из кадра…',
   'Выясняем, до скольки оплачена локация…',
   'Обсуждаем кадр, которого нет в раскадровке…',
-  'Выясняем, какой рукой актёр держал кружку…',
-  'Объясняем, почему нельзя снять обе стороны одновременно…',
   'Прячем офисные провода за мебелью…',
-  'Отклеиваем этикетки с бутылок…',
   'Ищем удлинитель для отпаривателя…',
   'Ждём, пока все вернутся с перекура…',
-  'Выясняем, в каком кейсе переходники…',
-  'Допиваем утренний кофе после обеда…',
+  'Допиваем утренний кофе…',
   'Слушаем историю гафера с прошлой смены…'
 ];
 function viewLoadPhrase() {
   const count=VIEW_LOAD_PHRASES.length;
   VIEW_LOAD.phraseIndex=VIEW_LOAD.phraseIndex<0?Math.floor(Math.random()*count):(VIEW_LOAD.phraseIndex+1+Math.floor(Math.random()*(count-1)))%count;
   const sub=$('viewLoading')?.querySelector('.view-load-sub');
-  if(sub){const accessible=sub.querySelector('.view-load-phrase-a11y');if(accessible&&VIEW_LOAD.phrases)accessible.textContent=VIEW_LOAD.phrases[Math.floor((performance.now()-VIEW_LOAD.phraseStarted)/2000)%VIEW_LOAD.phrases.length];else sub.textContent=VIEW_LOAD_PHRASES[VIEW_LOAD.phraseIndex];}
+  if(sub){const accessible=sub.querySelector('.view-load-phrase-a11y');if(accessible&&VIEW_LOAD.phrases)accessible.textContent=VIEW_LOAD.phrases[Math.floor((performance.now()-VIEW_LOAD.phraseStarted)/VIEW_LOAD_PHRASE_MS)%VIEW_LOAD.phrases.length];else sub.textContent=VIEW_LOAD_PHRASES[VIEW_LOAD.phraseIndex];}
 }
 function viewLoadPhraseReel() {
   const sub=$('viewLoading')?.querySelector('.view-load-sub');if(!sub)return;
@@ -13520,7 +13894,7 @@ function viewLoadPhraseReel() {
   sub.replaceChildren();
   const accessible=document.createElement('span');accessible.className='view-load-phrase-a11y';accessible.textContent=phrases[0];sub.append(accessible);
   const reel=document.createElement('span');reel.className='view-load-phrase-reel';reel.setAttribute('aria-hidden','true');
-  reel.style.setProperty('--phrase-count',count);reel.style.setProperty('--phrase-duration',`${count*2}s`);
+  reel.style.setProperty('--phrase-count',count);reel.style.setProperty('--phrase-duration',`${count*VIEW_LOAD_PHRASE_MS/1000}s`);
   for(const phrase of [...phrases,phrases[0]]){const line=document.createElement('span');line.className='view-load-phrase';line.textContent=phrase;reel.append(line);}
   sub.append(reel);
   VIEW_LOAD.phrases=phrases;VIEW_LOAD.phraseStarted=performance.now();
@@ -13549,7 +13923,7 @@ function viewLoadStart(view) {
   clearInterval(VIEW_LOAD.phraseT);
   viewLoadPhrase();
   viewLoadPhraseReel();
-  VIEW_LOAD.phraseT=setInterval(viewLoadPhrase,2000);
+  VIEW_LOAD.phraseT=setInterval(viewLoadPhrase,VIEW_LOAD_PHRASE_MS);
   el.hidden = false; el.dataset.state = 'loading'; delete el.dataset.preview; el.setAttribute('aria-busy', 'true'); document.body.classList.add('view-loading');
   viewLoadProgress(5);
 }
@@ -13589,6 +13963,7 @@ function viewLoadCancel() {
 // ---------- 3D view ----------
 const V3 = { r: null, az: 0.9, el: 0.62, dist: 10, tgt: null, dirty: true, raf: 0, lit: true, drag: null, fullFrame: false, fastStart: false, fastHoldUntil: 0, motionUntil: 0, needsClear: true, shadowPreviewPairs: 2 };
 const V3_MOTION_IDLE = 100, V3_NEAR_SCALE = 0.8, V3_MOTION_PIXELS=320000;
+const V3_FAR_MOTION_PIXELS=480000;
 const V3_ACCUM_FRAMES=8;
 const V3_MOBILE_PIXELS=600000;
 const V3_PHONE_PIXELS=350000;
@@ -13697,7 +14072,8 @@ function shadowHistoryResources(r,sc,a,w,h){
           vec3 normal=vec3(oct,1.-abs(oct.x)-abs(oct.y));
           if(normal.z<0.)normal.xy=(1.-abs(normal.yx))*mix(vec2(-1.),vec2(1.),step(vec2(0.),normal.xy));
           normal=normalize(normal);bool hero=mod(floor(flags/2.),2.)>.5;
-          sbReceiverBias=hero?.015:.0015;sbPlanarReceiver=mod(flags,2.)*(1.+mod(floor(flags/8.),2.));
+          sbCycNormalY=abs(normal.y);
+          sbReceiverBias=hero?.015:.0015;sbPlanarReceiver=mod(floor(flags/16.),2.)>.5?-1.:mod(flags,2.)*(1.+mod(floor(flags/8.),2.));
           ${calls}
         }
         if(weight<1.)visibility=mix(texture(previousShadows,vec3(uv0,layer)),visibility,weight);
@@ -13908,8 +14284,8 @@ function v3AccumAfter(r,sc,cam){
 // Если драйвер поддерживает GPU-тайминг, дополнительно подстраиваем масштаб без ожидания GPU на CPU.
 function v3MotionRatio(W,H,near,lit,dpr){
   const base=Math.min(1,dpr)*(near?V3_NEAR_SCALE:1);
-  if(!near||!lit)return base;
-  const cap=Math.min(base,Math.sqrt(V3_MOTION_PIXELS/Math.max(1,W*H)));
+  if(!lit)return base;
+  const cap=Math.min(base,Math.sqrt((near?V3_MOTION_PIXELS:V3_FAR_MOTION_PIXELS)/Math.max(1,W*H)));
   return Math.max(.2,Math.floor(cap*(V3.gpuScale||1)*20)/20);
 }
 function v3GpuPoll(r,active){
@@ -14181,7 +14557,7 @@ function draw3(quiet) {
   V3.dirty = false; const wrap = (S.view === '3d' ? $('v3wrap') : $('stagewrap')).getBoundingClientRect(); const W = Math.max(50, Math.floor(wrap.width)), H = Math.max(50, Math.floor(wrap.height));
   const near = v3Near(W / H), moving = !quiet && (V3.motionUntil > performance.now()||!!V3.drag||v3Keys.size>0);
   const dpr = window.devicePixelRatio || 1;
-  const interactive=moving&&near&&V3.lit;
+  const interactive=moving&&V3.lit;
   const r = V3.r;
   viewLoadProgress(32); const sc = t3build(V3.lit); if (T3.pendingBuild) return false;
   if(V3.gpuSceneVer!==T3.ver){V3.gpuSceneVer=T3.ver;V3.gpuScale=1;V3.gpuSlow=V3.gpuFast=0;V3.gpuFrame=0;}
@@ -14450,7 +14826,7 @@ function syncResizeInspector(o){
   if(['wall','window','door'].includes(o.type)){
     const length=fx(segOf(o).len,2),readout=$('inWallLen'),input=$('inLen');
     if(readout)readout.textContent=length;if(input)input.value=length.replace(',','.');
-  }else if(isStage(o))for(const [id,key]of [['inW','w'],['inD','d']]){const input=$(id);if(input)input.value=+o[key].toFixed(3);}
+  }else if(o.type==='prop')for(const [id,key]of [['inW','w'],['inD','d'],['inHH','h']]){const input=$(id);if(input)input.value=+o[key].toFixed(3);}
 }
 function renderInspector() {
   if (commitColor()) renderPlanSoon();
@@ -14522,11 +14898,12 @@ function renderInspector() {
     if(wallFin(o)!=='matte_metal')h+=`<span class="row" role="group" aria-label="Цвет колонны">${WALL_SWATCHES.map(c=>`<button class="swatch fc" data-act="wcol" data-v="${c[0]}" aria-label="${c[1]}" title="${c[1]}" aria-pressed="${col===c[0]}" style="background:${c[0]}"></button>`).join('')}${customSwatch('inWCol',col,!WALL_SWATCHES.some(c=>c[0]===col))}</span>`;
   } else if (o.type === 'prop') {
     h += `<div class="ins-head"><span class="kind">${typeName(o)}</span></div>` + capBlock(o);
+    if(o.kind==='tcoffee')h+=`<span class="seg" role="group" aria-label="Форма журнального столика"><button data-act="coffeeshape" data-v="rect" aria-pressed="${!coffeeRound(o)}">Прямоугольник</button><button data-act="coffeeshape" data-v="round" aria-pressed="${coffeeRound(o)}">Круг</button></span>`;
     const dims = o.kind==='tv'?[]:propDims(o);
     if(o.kind==='tv') h += field('Диагональ', `<input type="number" id="inTvDiagonal" step="1" min="24" max="120" value="${tvDiagonal(o)}"> ″`);
     for (const [k,id,label] of [['w','inW','Ширина'],['d','inD','Глубина'],['h','inHH','Высота']]) if(dims.includes(k)) {
       const [min,max]=propSizeLimits(o,k);
-      h += field(isStage(o)?{w:'Ширина',d:'Длина',h:'Высота'}[k]:['carpet','wall_shelf'].includes(o.kind)?{w:'Длина',d:'Ширина'}[k]:label, `<input type="number" id="${id}" data-prop-size="${k}"${FURN_KINDS.includes(o.kind)?' readonly title="Изменяется кнопками − и +"':''} step="${isFlagPanel(o)?.1:.05}" min="${min}" max="${max}" value="${isStage(o)&&k!=='h'?o[k]:propSize(o,k,o[k])}"> м`);
+      h += field(coffeeRound(o)&&k==='w'?'Диаметр':isStage(o)?{w:'Ширина',d:'Длина',h:'Высота'}[k]:['carpet','wall_shelf'].includes(o.kind)?{w:'Длина',d:'Ширина'}[k]:label, `<input type="number" id="${id}" data-prop-size="${k}"${FURN_KINDS.includes(o.kind)?' readonly title="Изменяется кнопками − и +"':''} step="${isFlagPanel(o)?.1:.05}" min="${min}" max="${max}" value="${isStage(o)&&k!=='h'?o[k]:propSize(o,k,o[k])}"> м`);
     }
     if (isStage(o)) {
       const col=floorCol(o).toUpperCase();h+='<h3 class="ins-section">Пол сцены</h3>';
@@ -14564,6 +14941,8 @@ function renderInspector() {
     h += o.type === 'wall' ? field('Длина', `<span class="ro" id="inWallLen">${fx(segOf(o).len, 2)}</span> м`)   // у стены длина только для просмотра — меняется точками на схеме
       : field('Ширина', `<input type="number" id="inLen" step="0.05" min="0.1" max="50" value="${fx(segOf(o).len, 2).replace(',', '.')}"> м`);
     if (o.type === 'wall') {   // высота, отделка и цвет стены
+      h+=`<span class="seg" role="group" aria-label="Тип стены"><button data-act="walltype" data-v="regular" aria-pressed="${!isCyclorama(o)}">Обычная</button><button data-act="walltype" data-v="cyclorama" aria-pressed="${isCyclorama(o)}">Циклорама</button></span>`;
+      if(isCyclorama(o))h+=field('Направление',`<span class="seg" role="group" aria-label="Направление циклорамы"><button data-act="cycside" data-v="in" aria-pressed="${o.cycSide!=='out'}">Внутрь</button><button data-act="cycside" data-v="out" aria-pressed="${o.cycSide==='out'}">Наружу</button></span>`);
       h += field('Потолки', `<input type="number" id="inWallH" step="0.1" min="2.3" max="10" value="${fx(WALL_H, 2).replace(',', '.')}"> м`);
       const col = wallCol(o).toUpperCase();
       h += field('Отделка', `<select id="inWFin">${Object.keys(WALL_FIN).map(k => `<option value="${k}" ${k === wallFin(o) ? 'selected' : ''}>${WALL_FIN[k].name}</option>`).join('')}</select>`);
@@ -14680,6 +15059,9 @@ $('inspector').addEventListener('click', (e) => {
   checkpoint();
   deferPlanPreview(280);
   if(a==='columnshape'&&o.type==='column')o.shape=b.dataset.v==='square'?'square':'round';
+  if(a==='walltype'&&o.type==='wall'){if(b.dataset.v==='cyclorama')o.wallType='cyclorama';else delete o.wallType;}
+  if(a==='cycside'&&isCyclorama(o))o.cycSide=b.dataset.v==='out'?'out':'in';
+  if(a==='coffeeshape'&&o.kind==='tcoffee'){o.tableShape=b.dataset.v==='round'?'round':'rect';normalizePropSizes(o);}
   if(a==='ceilingcolor'&&o.type==='floor'){if(b.dataset.v==='white')delete o.ceilingColor;else if(CEILING_COLORS.some(c=>c[0]===b.dataset.v))o.ceilingColor=b.dataset.v;}
   if(a==='lightToggle'&&o.type==='light'){if(lightEnabled(o))o.enabled=false;else delete o.enabled;}
   if (a === 'goboMode') o.gobo = Object.assign({ text: '', preset: 'blinds' }, o.gobo || {}, { mode: b.dataset.v });
@@ -14788,6 +15170,7 @@ $('inspector').addEventListener('keydown', (e) => { if(e.key==='Enter'&&e.target
 $('inspector').addEventListener('input', (e) => {
   if (CUSTOM_COL.includes(e.target.id)) { colorPending = { oid: (colorPending && colorPending.oid) || S.sel, id: e.target.id, v: e.target.value.toUpperCase() }; return; }   // свой цвет — применяется по change или при смене выделения
   const o = byId(S.sel); if (!o) return; const t = e.target; const num = parseFloat(t.value);
+  const placementOriginal={...o};
   const shelfOriginal=o.kind==='wall_shelf'?{...o}:null;
   const readout=t.dataset.pair&&document.getElementById(t.dataset.pair);
   if(readout?.tagName==='OUTPUT')readout.value=t.value;
@@ -14877,13 +15260,15 @@ $('inspector').addEventListener('input', (e) => {
     case 'inALen': if (ok && num > 0) { o.alen = Math.max(0.3, Math.min(2.5, num)); o.h = asteraH(o); } break;
     case 'inLen': if (ok && num > 0) { const sg = segOf(o); const [cx, cy] = centerOf(o); o.x1 = cx - sg.ux * num / 2; o.y1 = cy - sg.uy * num / 2; o.x2 = cx + sg.ux * num / 2; o.y2 = cy + sg.uy * num / 2; } break;
   }
+  if(coffeeRound(o))o.d=o.w;
   if(shelfOriginal){resizeWallShelf(o,shelfOriginal);for(const [id,key]of [['inW','w'],['inD','d']]){const input=$(id);if(input)input.value=o[key];}}
+  if(cycloramaBlocked(o)){Object.assign(o,placementOriginal);syncResizeInspector(o);toast('Зона закругления циклорамы должна оставаться свободной');}
   renderPlanSoon(); save();
 });
 function duplicate(o) {
   if (o.type === 'floor') return;
   const c = JSON.parse(JSON.stringify(o)); c.id = uid();
-  if (!moveObj(c, o, 0.5, 0.5)) { toast('Солнце размещается вне замкнутой комнаты'); return; }
+  if (!moveObj(c, o, 0.5, 0.5)) { toast(c.kind==='sun'?'Солнце размещается вне замкнутой комнаты':'Зона закругления циклорамы должна оставаться свободной'); return; }
   if (c.type === 'camera') { c.letter = nextLetter(); c.cap = c.letter; c.name = 'Камера ' + c.letter; }
   checkpoint(); objs().push(c); S.sel = c.id; renderAll(true); save();
 }
@@ -15088,7 +15473,7 @@ function resizeWallShelf(o,original){
 }
 function placeAt(o, w) {
   if (!canPlace(o, w[0], w[1])) return false;
-  if(isStage(o)){stageSnap(o,w[0],w[1],true);return true;}
+  if(isStage(o)){const old={...o};stageSnap(o,w[0],w[1],true);if(!canPlace(o,o.x,o.y)){Object.assign(o,old);return false;}return true;}
   if (hangSnap(o, w[0], w[1])) return true;
   if (o.type === 'window' || o.type === 'door') {
     // окно/дверь притягиваются к ближайшей стене (до 1 м) и разворачиваются вдоль неё
@@ -15104,7 +15489,7 @@ function placeAt(o, w) {
   if (o.x1 !== undefined) {
     const st = o.type === 'wall' ? WALL_STEP : 0.05; const mx = (o.x1 + o.x2) / 2, my = (o.y1 + o.y2) / 2;
     const dx = snap(w[0], st) - mx, dy = snap(w[1], st) - my; o.x1 += dx; o.x2 += dx; o.y1 += dy; o.y2 += dy;
-  } else { o.x = snap(w[0]); o.y = snap(w[1]); }
+  } else {const x=snap(w[0]),y=snap(w[1]);if(!canPlace(o,x,y))return false;o.x=x;o.y=y;}
 }
 // если выбранный объект оказался под панелью свойств — плавно сдвигаем схему влево
 function revealSel(n) {
@@ -15234,9 +15619,23 @@ function openJSON(txt) {
     if(!switchProject(null, p)) return false; toast('Проект открыт'); return true; }
   catch (e) { toast('Не получилось прочитать: это не файл проекта Setboard'); return false; }
 }
-// перетаскивание файла проекта в окно
-window.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
-window.addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (!f) return; e.preventDefault(); const r = new FileReader(); r.onload = () => openJSON(String(r.result)); r.readAsText(f); });
+// File-drag feedback is confined to the plan and never becomes a drop target
+// itself, so entering SVG children does not flicker or interrupt the import.
+let projectDragDepth=0;
+const draggingProjectFile=e=>!!e.dataTransfer&&Array.from(e.dataTransfer.types).includes('Files');
+function resetProjectDrag(){projectDragDepth=0;$('projectDropOverlay').hidden=true;}
+function showProjectDrag(e){
+  const bounds=$('stagewrap').getBoundingClientRect();
+  $('projectDropOverlay').hidden=!(S.view==='plan'&&e.clientX>=bounds.left&&e.clientX<bounds.right&&e.clientY>=bounds.top&&e.clientY<bounds.bottom);
+}
+window.addEventListener('dragenter',e=>{if(!draggingProjectFile(e))return;e.preventDefault();projectDragDepth++;showProjectDrag(e);});
+window.addEventListener('dragover',e=>{if(!draggingProjectFile(e))return;e.preventDefault();e.dataTransfer.dropEffect='copy';showProjectDrag(e);});
+window.addEventListener('dragleave',()=>{if(projectDragDepth>0&&--projectDragDepth===0)resetProjectDrag();});
+window.addEventListener('dragend',resetProjectDrag);
+window.addEventListener('blur',resetProjectDrag);
+window.addEventListener('keydown',e=>{if(e.key==='Escape')resetProjectDrag();},true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)resetProjectDrag();});
+window.addEventListener('drop', (e) => { resetProjectDrag();const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (!f) return; e.preventDefault(); const r = new FileReader(); r.onload = () => openJSON(String(r.result)); r.readAsText(f); });
 $('fileIn').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => openJSON(String(r.result)); r.readAsText(f); e.target.value = ''; });
 
 // ---------- plan interaction ----------
@@ -15297,7 +15696,7 @@ plan.addEventListener('pointerdown', (e) => {
   if (!S.placing) return; e.stopImmediatePropagation(); e.preventDefault();
   if (e.button === 2) { endPlacing(false); return; }
   const o = byId(S.placing.id); if (o) { const pp = ptr(e); S.placing.valid = placeAt(o, S2W(pp[0], pp[1])) !== false; }
-  if (S.placing.valid === false) { toast('Солнце размещается вне замкнутой комнаты'); return; }
+  if (S.placing.valid === false) { toast(o?.kind==='sun'?'Солнце размещается вне замкнутой комнаты':'Зона закругления циклорамы должна оставаться свободной'); return; }
   endPlacing(true);
 }, true);
 plan.addEventListener('contextmenu', (e) => { if (S.placing || S.wallDraw) e.preventDefault(); });
@@ -15572,10 +15971,11 @@ plan.addEventListener('pointermove', (e) => {
     let dx = w[0] - drag.start[0], dy = w[1] - drag.start[1];
     if (!drag.moved && Math.hypot(dx, dy) * S.vp.s < 3) return; drag.moved = true;
     if (!e.shiftKey) { dx = snap(dx); dy = snap(dy); }
-    drag.ids.forEach((id, i) => { const o = byId(id); if (o) moveObj(o, drag.origs[i], dx, dy); });
+    drag.ids.forEach((id, i) => { const o = byId(id); if(o){const O=drag.origs[i];if(O.x!==undefined&&cycloramaBlocked(o,O.x+dx,O.y+dy)){const p=cycloramaSlide(o,O.x+dx,O.y+dy);if(p){o.x=p[0];o.y=p[1];}}else moveObj(o,O,dx,dy);} });
     updateOpenings(drag.ops); renderPlanSoon(); return;
   }
   const o = byId(drag.id); if (!o) return;
+  const placementOriginal={...o};
   if (drag.mode === 'move') {
     const dx = w[0] - drag.start[0], dy = w[1] - drag.start[1];
     if (!drag.moved && Math.hypot(dx, dy) * S.vp.s < 3) return; drag.moved = true;
@@ -15584,7 +15984,7 @@ plan.addEventListener('pointermove', (e) => {
     else if (O.x1 !== undefined) { const nx = sn(O.x1 + dx) - O.x1, ny = sn(O.y1 + dy) - O.y1; o.x1 = O.x1 + nx; o.y1 = O.y1 + ny; o.x2 = O.x2 + nx; o.y2 = O.y2 + ny; (drag.links || []).forEach(l => { const w2 = byId(l.id); if (w2) { w2['x' + l.k] = o['x' + l.end]; w2['y' + l.k] = o['y' + l.end]; } }); }
     else if (O.type === 'stroke') o.pts = O.pts.map(p => [p[0] + dx, p[1] + dy]);
     else if(isStage(o)){if(e.shiftKey){o.x=O.x+dx;o.y=O.y+dy;}else stageSnap(o,O.x+dx,O.y+dy,true);}
-    else if (e.shiftKey || !hangSnap(o, O.x + dx, O.y + dy)) { const nx = sn(O.x + dx), ny = sn(O.y + dy); if (canPlace(O, nx, ny)) { o.x = nx; o.y = ny; } if (WALL_HUNG.includes(O.kind)) o.rot = O.rot; }
+    else if (e.shiftKey || !hangSnap(o, O.x + dx, O.y + dy)) { const nx = sn(O.x + dx), ny = sn(O.y + dy),p=cycloramaSlide(o,nx,ny);if(p){o.x=p[0];o.y=p[1];}if (WALL_HUNG.includes(O.kind)) o.rot = O.rot; }
   } else if (drag.mode === 'boom') {
     const dx=w[0]-drag.start[0],dy=w[1]-drag.start[1];if(!drag.moved&&Math.hypot(dx,dy)*S.vp.s<3)return;drag.moved=true;
     const sn=e.shiftKey?v=>v:v=>snap(v);setBoomBase(o,sn(drag.orig.x+dx),sn(drag.orig.y+dy));
@@ -15593,7 +15993,7 @@ plan.addEventListener('pointermove', (e) => {
     if (!drag.moved && Math.hypot(dx, dy) * S.vp.s < 2) return; drag.moved = true;
     o.lbl = { dx: drag.orig.dx + dx, dy: drag.orig.dy + dy };
   } else if (drag.mode === 'rs') {
-    if(isStage(o)){drag.moved=true;stageResize(o,drag.orig,drag.sx,drag.sy,w[0],w[1],e.shiftKey);syncResizeInspector(o);renderPlanSoon();return;}
+    if(isStage(o)){drag.moved=true;stageResize(o,drag.orig,drag.sx,drag.sy,w[0],w[1],e.shiftKey);if(cycloramaBlocked(o))Object.assign(o,placementOriginal);syncResizeInspector(o);renderPlanSoon();return;}
     drag.moved = true; const O = drag.orig; const a = O.rot * RAD, c = Math.cos(a), sn = Math.sin(a);
     const R = (lx, ly) => [lx * c - ly * sn, lx * sn + ly * c];
     const [f0, f1] = R(-drag.sx * O.w / 2, -drag.sy * O.d / 2); const Fx = O.x + f0, Fy = O.y + f1;
@@ -15602,6 +16002,7 @@ plan.addEventListener('pointermove', (e) => {
     if (!e.shiftKey) { if (drag.sx) nw = snap(nw); if (drag.sy) nd = snap(nd); }
     nw = Math.max(0.05, nw); nd = Math.max(0.03, nd);
     if (o.type === 'prop') { const dims=propDims(o); if(drag.sx&&dims.includes('w'))nw=propSize(o,'w',nw); if(drag.sy&&dims.includes('d'))nd=propSize(o,'d',nd); }
+    if(coffeeRound(o))nw=nd=propSize(o,'w',drag.sx?nw:nd);
     if(o.kind==='picture'&&drag.sx&&pictureImageData(o)){pictureResizeFrame(o,'w',nw);nw=o.w;}
     const [c0, c1] = R(drag.sx * nw / 2, drag.sy * nd / 2); o.w = nw; o.d = nd; o.x = Fx + c0; o.y = Fy + c1;
     if(o.kind==='wall_shelf')resizeWallShelf(o,O);
@@ -15619,8 +16020,12 @@ plan.addEventListener('pointermove', (e) => {
     o['x' + k] = nx; o['y' + k] = ny;
     (drag.links || []).forEach(l => { const w2 = byId(l.id); if (w2) { w2['x' + l.k] = nx; w2['y' + l.k] = ny; } });
   }
+  if(cycloramaBlocked(o)){
+    const p=drag.mode==='move'?cycloramaSlide(o,o.x,o.y,placementOriginal.x,placementOriginal.y):null;
+    Object.assign(o,placementOriginal);if(p){o.x=p[0];o.y=p[1];}
+  }
   updateOpenings(drag.ops);
-  if(drag.mode==='p1'||drag.mode==='p2')syncResizeInspector(o);
+  if(['p1','p2','rs'].includes(drag.mode))syncResizeInspector(o);
   renderPlanSoon();
 });
 function endDrag() {
