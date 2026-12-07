@@ -1,0 +1,26 @@
+Sources: ambientCG, Lennart Demes. License: CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Wood (wood-natural*.webp):
+https://ambientcg.com/view?id=WoodFloor044
+Herringbone parquet (herringbone*.webp):
+https://ambientcg.com/view?id=WoodFloor012
+Stone-look porcelain (porcelain*.webp):
+https://ambientcg.com/view?id=Tiles078
+Ceramic tile (tile*.webp):
+https://ambientcg.com/view?id=Tiles133A
+
+Derived from the Color, NormalGL, Displacement and Roughness maps, 2K-JPG sets.
+Albedo neutralized for Setboard's colour palette, tonal range controlled.
+Roughness calibrated separately for oiled timber, satin parquet, stone-look
+porcelain and glazed ceramic. No baked ambient occlusion or fake lighting.
+Wood maps rotated together, with tangent normals transformed consistently.
+Native seamless translation only; no mirrored edge duplication.
+Wood courses rearranged along existing joints with cyclic grain offsets.
+Porcelain: source irregular slab normals discarded. One shared 120 x 60 cm
+grid drives albedo, 2.5 mm grout, normal relief and roughness. Stone colour
+supplies microscopic detail, without additional geometric slab boundaries.
+Ceramic: native wide joints/rims removed from each face. One shared grid
+drives low-contrast 2 mm grout and 0.4 mm recesses; tile size remains 30 cm.
+Porcelain normals optimized to 1K; ceramic normals 2K; roughness at most 1K.
+Reproduce: python tools/prepare-surface-finishes.py <extracted asset folders>
