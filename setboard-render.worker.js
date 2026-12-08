@@ -5714,7 +5714,9 @@ function renderWorkerStart(){
   const worker=RENDER_WORKER.worker=new Worker(new URL('setboard-render.worker.js',document.baseURI));
   worker.onmessage=e=>{
     const data=e.data;if(data.type==='ready'){RENDER_WORKER.ready=true;return;}
-    const job=RENDER_WORKER.pending.get(data.id);if(!job){data.bitmap?.close();return;}RENDER_WORKER.pending.delete(data.id);
+    const job=RENDER_WORKER.pending.get(data.id);if(!job){data.bitmap?.close();return;}
+    if(data.type==='preview'){job.preview?.(data.bitmap);if(!job.preview)data.bitmap?.close();return;}
+    RENDER_WORKER.pending.delete(data.id);
     if(data.type==='cancelled'){job.reject(Object.assign(Error('Replaced frame'),{name:'AbortError'}));return;}
     if(data.type==='error'){RENDER_WORKER.error=data.message;job.reject(Error(data.message));return;}
     RENDER_WORKER.frames++;RENDER_WORKER.last=data.stats;job.resolve(data.bitmap);
@@ -5723,27 +5725,29 @@ function renderWorkerStart(){
 }
 function renderWorkerRequest(kind,width,height,details={}){
   renderWorkerStart();const id=++RENDER_WORKER.next;
+  const {onPreview,...payload}=details;
   const sceneKey=S.pid+'|'+frameSceneKey();
   if(RENDER_WORKER.sceneSent!==sceneKey){RENDER_WORKER.worker.postMessage({type:'scene',sceneKey,project:S.project});RENDER_WORKER.sceneSent=sceneKey;}
-  const job={type:'render',id,kind,width,height,pid:S.pid,sceneKey,quality:T3.quality,lit:details.lit??true,priority:details.options?.exportFrame?4:kind==='orbit'?3:details.options?.thumbnail?1:2,...details,
+  const job={type:'render',id,kind,width,height,pid:S.pid,sceneKey,quality:T3.quality,lit:details.lit??true,priority:details.options?.exportFrame?4:kind==='orbit'?3:details.options?.thumbnail?1:2,...payload,
     environment:{base:document.baseURI,screenWidth:screen.width,screenHeight:screen.height,touch:t3TouchDevice()}};
-  const promise=new Promise((resolve,reject)=>RENDER_WORKER.pending.set(id,{resolve,reject}));RENDER_WORKER.worker.postMessage(job);return promise;
+  const promise=new Promise((resolve,reject)=>RENDER_WORKER.pending.set(id,{resolve,reject,preview:onPreview}));RENDER_WORKER.worker.postMessage(job);return promise;
 }
 function renderWorkerFrameKey(cv,cam,options={}){return [S.pid,camFrameKey(cam.id),JSON.stringify(cam),cv.width,cv.height,options.lit??true,!!options.dof,!!options.thumbnail,!!options.planMotion].join('|');}
 function renderWorkerFrame(cv,cam,options={}){
   const key=renderWorkerFrameKey(cv,cam,options);
   const cached=RENDER_WORKER.cache.get(key);if(cached){if(cv!==cached)cv.getContext('2d').drawImage(cached,0,0,cv.width,cv.height);cv._workerKey=key;cv._workerHasFrame=true;return true;}
   if(cv._workerKey===key)return true;
-  if(cv._workerPending)return false;
+  if(cv._workerPending===key)return false;
   cv._workerPending=key;
   const frameKey=(options.planMotion?'motion|':'')+camFrameKey(cam.id);
   let pending=RENDER_WORKER.inflight.get(key);
-  if(!pending){pending=renderWorkerRequest('camera',cv.width,cv.height,{priority:options.background?0:options.thumbnail?1:2,moving:!!options.planMotion,camera:JSON.parse(JSON.stringify(cam)),options:{dof:!!options.dof,thumbnail:!!options.thumbnail,directThumbnail:!!options.directThumbnail,planFinal:!!options.planFinal},lit:options.lit??true}).then(bitmap=>{const image=document.createElement('canvas');image.width=bitmap.width;image.height=bitmap.height;image.getContext('2d').drawImage(bitmap,0,0);bitmap.close();RENDER_WORKER.cache.set(key,image);while(RENDER_WORKER.cache.size>24)RENDER_WORKER.cache.delete(RENDER_WORKER.cache.keys().next().value);return image;}).finally(()=>RENDER_WORKER.inflight.delete(key));RENDER_WORKER.inflight.set(key,pending);}
+  if(!pending){const listeners=new Set();pending=renderWorkerRequest('camera',cv.width,cv.height,{onPreview:bitmap=>{const image=document.createElement('canvas');image.width=bitmap.width;image.height=bitmap.height;image.getContext('2d').drawImage(bitmap,0,0);bitmap.close();for(const show of listeners)show(image);},priority:options.background?0:options.thumbnail?1:2,moving:!!options.planMotion,camera:JSON.parse(JSON.stringify(cam)),options:{planPreview:S.view==='plan',dof:!!options.dof,thumbnail:!!options.thumbnail,directThumbnail:!!options.directThumbnail,planFinal:!!options.planFinal},lit:options.lit??true}).then(bitmap=>{const image=document.createElement('canvas');image.width=bitmap.width;image.height=bitmap.height;image.getContext('2d').drawImage(bitmap,0,0);bitmap.close();RENDER_WORKER.cache.set(key,image);while(RENDER_WORKER.cache.size>24)RENDER_WORKER.cache.delete(RENDER_WORKER.cache.keys().next().value);return image;}).finally(()=>{listeners.clear();RENDER_WORKER.inflight.delete(key);});pending.previews=listeners;RENDER_WORKER.inflight.set(key,pending);}
+  pending.previews.add(image=>{if(cv._workerPending!==key)return;stopLoadingFrame(cv);cv.getContext('2d').drawImage(image,0,0,cv.width,cv.height);cv._workerHasFrame=true;cv._workerPreviewKey=key;});
   pending.then(image=>{
     if(cv._workerPending!==key)return;
     cv._workerPending=null;cv._workerKey=key;stopLoadingFrame(cv);cv.getContext('2d').drawImage(image,0,0,cv.width,cv.height);cv._workerHasFrame=true;
     cv._frameKey=frameKey;if(S.view==='plan'){positionPreview();schedPipDraw();}else if(S.view==='cams')renderCams();
-  }).catch(e=>{cv._workerPending=null;stopLoadingFrame(cv);if(e.name!=='AbortError')console.warn('Background camera:',e.message);});return false;
+  }).catch(e=>{if(cv._workerPending===key){cv._workerPending=null;stopLoadingFrame(cv);if(S.view==='plan'){positionPreview();schedPipDraw();}}if(e.name!=='AbortError')console.warn('Background camera:',e.message);});return false;
 }
 function renderWorkerPrewarmCams(){
   if(S.view!=='cams'||!CAM_MAIN.final)return;
@@ -15187,7 +15191,7 @@ THREE.TextureLoader.prototype.load=function(url,onLoad,_progress,onError){
 };
 let workerQueue=[],workerRunning=false,workerSceneKey='',workerSnapshot=null;
 const workerPause=()=>new Promise(r=>setTimeout(r,16));
-function workerSuperseded(job){const next=workerQueue[0];if(next&&next.priority>=2&&(next.priority>job.priority||next.kind==='orbit'&&next.moving&&job.kind==='orbit'&&!job.moving)){self.postMessage({type:'cancelled',id:job.id});return true;}return false;}
+function workerSuperseded(job){const next=workerQueue[0];if(next&&next.priority>=2&&(next.priority>job.priority||next.sceneKey!==job.sceneKey||next.kind==='camera'&&job.kind==='camera'&&JSON.stringify(next.camera)!==JSON.stringify(job.camera)||next.kind==='orbit'&&next.moving&&job.kind==='orbit'&&!job.moving)){self.postMessage({type:'cancelled',id:job.id});return true;}return false;}
 async function workerRender(job){
   Object.assign(workerEnvironment,job.environment,{width:job.width,height:job.height});Object.assign(screen,{width:job.environment.screenWidth,height:job.environment.screenHeight});
   if(workerSceneKey!==job.sceneKey){if(workerSnapshot?.sceneKey!==job.sceneKey){self.postMessage({type:'cancelled',id:job.id});return;}const oldProject=S.project,oldPid=S.pid;S.project=workerSnapshot.project;S.pid=job.pid;S.rev=(S.rev||0)+1;WALL_H=Math.max(WALL_H_MIN,S.project.wh||3);workerSceneKey=job.sceneKey;V3.fullFrame=false;
@@ -15206,6 +15210,13 @@ async function workerRender(job){
     V3.r=T3.r;V3.lit=job.lit;Object.assign(V3,job.pose);V3.tgt=V(...job.pose.tgt);V3.mobileFinal=!job.moving;V3.drag=job.moving?{worker:true}:null;V3.motionUntil=0;V3.exporting=!job.moving;
   }
   try{
+    // Show new geometry/direct lighting before radiosity and exposure metering.
+    // Keep the output canvas intact: transferToImageBitmap clears its contents.
+    if(job.kind==='camera'&&job.options?.planPreview&&!job.moving&&T3.scene){
+      while(!renderFrame(output,job.camera,{lit:job.lit,planMotion:true,q:.75})||T3.pendingBuild||T3.compileBusy){if(workerSuperseded(job))return;if(performance.now()-started>120000)throw Error('Не удалось подготовить предпросмотр');await workerPause();}
+      const preview=new OffscreenCanvas(output.width,output.height);preview.getContext('2d').drawImage(output,0,0);const bitmap=preview.transferToImageBitmap();self.postMessage({type:'preview',id:job.id,bitmap},[bitmap]);
+      await workerPause();
+    }
     while(true){
       if(workerSuperseded(job))return;
       if(performance.now()-started>120000)throw Error('Не удалось подготовить 3D-кадр');
@@ -15214,6 +15225,7 @@ async function workerRender(job){
       if(ready&&!T3.pendingBuild&&!T3.compileBusy&&!V3.firstFrame&&!workerEnvironment.pendingImages)break;
       await workerPause();
     }
+    if(job.kind==='camera'&&job.options?.planPreview&&!job.moving){const preview=new OffscreenCanvas(output.width,output.height);preview.getContext('2d').drawImage(output,0,0);const bitmap=preview.transferToImageBitmap();self.postMessage({type:'preview',id:job.id,bitmap},[bitmap]);await workerPause();}
     if(job.lit&&!job.moving&&!job.options?.thumbnail){
       const entry=frameExposure(T3.r,T3.scene);
       if(!entry.measured){entry.due=0;
