@@ -5342,6 +5342,9 @@ function t3lightUpdate(o, quiet) {
   if (quiet) return true;
   T3.bounceDirty=!!T3.lit;
   clearTimeout(T3.expoT); T3.expoT = setTimeout(function settleLight() {
+    // The plan's camera is rendered by the worker. A dormant desktop scene
+    // must not rebuild shadows/radiosity on the UI thread after slider input.
+    if(renderWorkerEnabled()){T3.key='';T3.expKey='';return;}
     if(planPreviewMotion()){T3.expoT=setTimeout(settleLight,150);return;}
     if (T3.lit && T3.per && T3.shadowIds && !T3.pendingBuild) {
       const high = T3.quality === 'high', picks = shadowPicks(fixtureShadowLimit(high), high);
@@ -5704,7 +5707,7 @@ function t3bounds() {
 
 // Main-thread side: only project snapshots, input and finished bitmaps live here.
 const RENDER_WORKER={worker:null,next:0,pending:new Map(),ready:false,error:null,frames:0,cache:new Map(),inflight:new Map()};
-function renderWorkerEnabled(){return !window.__SETBOARD_RENDER_WORKER__&&!window.__SETBOARD_DISABLE_RENDER_WORKER__&&t3TouchDevice()&&typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined';}
+function renderWorkerEnabled(){return !window.__SETBOARD_RENDER_WORKER__&&!window.__SETBOARD_DISABLE_RENDER_WORKER__&&(t3TouchDevice()||S.view==='plan')&&typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined';}
 function renderWorkerStart(){
   if(RENDER_WORKER.worker)return;
   RENDER_WORKER.sceneSent=null;
@@ -10837,7 +10840,9 @@ function fixtureShadowLimit(high){
   if((T3.r?.capabilities.maxTextures||16)>16)return limit;
   const windows=Math.min(windowShadowLimit(high),objs().filter(o=>o.type==='window'&&windowLightPower(o)>0).length);
   const extra=objs().filter(o=>o.type==='light'&&(o.kind==='sun'||o.kind==='spot'&&o.gobo)).length;
-  return Math.max(0,limit-windows-extra);
+  // Imported props may use an additional AO/emissive material sampler.
+  // Keep that slot on 16-unit implementations (including desktop WebGL).
+  return Math.max(0,Math.min(limit,6)-windows-extra);
 }
 const sunRoofMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
 // подписи, закрепление, формат кадра и т. п. на 3D-сцену не влияют — их правка не должна пересобирать сцену
@@ -15185,7 +15190,11 @@ const workerPause=()=>new Promise(r=>setTimeout(r,16));
 function workerSuperseded(job){const next=workerQueue[0];if(next&&next.priority>=2&&(next.priority>job.priority||next.kind==='orbit'&&next.moving&&job.kind==='orbit'&&!job.moving)){self.postMessage({type:'cancelled',id:job.id});return true;}return false;}
 async function workerRender(job){
   Object.assign(workerEnvironment,job.environment,{width:job.width,height:job.height});Object.assign(screen,{width:job.environment.screenWidth,height:job.environment.screenHeight});
-  if(workerSceneKey!==job.sceneKey){if(workerSnapshot?.sceneKey!==job.sceneKey){self.postMessage({type:'cancelled',id:job.id});return;}S.project=workerSnapshot.project;S.pid=job.pid;S.rev=(S.rev||0)+1;WALL_H=Math.max(WALL_H_MIN,S.project.wh||3);workerSceneKey=job.sceneKey;V3.fullFrame=false;}
+  if(workerSceneKey!==job.sceneKey){if(workerSnapshot?.sceneKey!==job.sceneKey){self.postMessage({type:'cancelled',id:job.id});return;}const oldProject=S.project,oldPid=S.pid;S.project=workerSnapshot.project;S.pid=job.pid;S.rev=(S.rev||0)+1;WALL_H=Math.max(WALL_H_MIN,S.project.wh||3);workerSceneKey=job.sceneKey;V3.fullFrame=false;
+    // Power and colour are intentionally absent from geometry keys. Apply
+    // snapshot changes to existing lights too, without rebuilding fixtures.
+    if(oldPid===S.pid&&T3.scene){for(const o of objs().filter(o=>o.type==='light')){const old=oldProject?.objects?.find(p=>p.id===o.id);if(JSON.stringify(old)!==JSON.stringify(o)&&t3lightUpdate(o,true)){T3.bounceDirty=true;T3.shadowPriorityDirty=true;T3.expKey='';}}}
+  }
   T3.quality=job.quality;S.view=job.kind==='orbit'?'3d':'cams';S.ov.lit=job.lit;S.activeCam=job.camera?.id||null;
   loadNeededModels();const started=performance.now();
   while(sceneAssetsPending()){if(workerSuperseded(job))return;if(performance.now()-started>90000)throw Error('Не удалось загрузить модели сцены');await workerPause();}
