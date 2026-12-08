@@ -11790,8 +11790,12 @@ function meterExposure(entry, source, cam, sourceW, sourceH) {
     entry.from = exposureValue(entry);
     entry.target = next;
     // On mobile avoid a series of full PBR redraws just to animate exposure.
-    entry.start = mobile3d?0:performance.now();
-    if(mobile3d)repaintExposure(true);else scheduleExposureRedraw(0);
+    // A worker returns a bitmap, not an animation loop. Returning the first
+    // fade step cached the old exposure until an unrelated UI edit requested
+    // another frame. Complete the transition before presenting that bitmap.
+    const instant=mobile3d||!!window.__SETBOARD_RENDER_WORKER__;
+    entry.start = instant?0:performance.now();
+    if(instant)repaintExposure(true);else scheduleExposureRedraw(0);
     return true;
     })().catch(error => { console.warn('Exposure meter',error); return false; })
     .finally(() => { entry.pending = null;if(exposureState===entry&&entry.measured&&S.view==='3d')V3.dirty=true;if(exposureMaskResources){exposureMaskResources.scene.clear();exposureMaskResources.scene.add(exposureMaskResources.quad);exposureMaskResources.ver=null;exposureMaskResources.source=null;} });
@@ -15207,6 +15211,20 @@ THREE.TextureLoader.prototype.load=function(url,onLoad,_progress,onError){
 let workerQueue=[],workerRunning=false,workerSceneKey='',workerSnapshot=null;
 const workerPause=()=>new Promise(r=>setTimeout(r,16));
 function workerSuperseded(job){const next=workerQueue[0];if(next&&next.priority>=2&&(next.priority>job.priority||next.sceneKey!==job.sceneKey||next.kind==='camera'&&job.kind==='camera'&&JSON.stringify(next.camera)!==JSON.stringify(job.camera)||next.kind==='orbit'&&next.moving&&job.kind==='orbit'&&!job.moving)){self.postMessage({type:'cancelled',id:job.id});return true;}return false;}
+function workerPreview(job,output){
+  const preview=new OffscreenCanvas(output.width,output.height);preview.getContext('2d').drawImage(output,0,0);
+  const bitmap=preview.transferToImageBitmap();self.postMessage({type:'preview',id:job.id,bitmap},[bitmap]);
+}
+async function workerDraft(job,output,started,quick=false){
+  while(true){
+    if(workerSuperseded(job))return false;
+    if(performance.now()-started>120000)throw Error('Не удалось подготовить предпросмотр');
+    // The first draft also creates the scene: the normal motion path expects
+    // it to exist already. No radiosity or exposure metering at this stage.
+    if(!T3.compileBusy){t3build(job.lit,true,true);const options={lit:job.lit,planMotion:true,q:.65};const ready=quick?renderFrame3(output,job.camera,{...options,fastPreview:true,sync:true}):renderFrame(output,job.camera,options);if(ready&&!T3.pendingBuild&&!T3.compileBusy){workerPreview(job,output);return true;}}
+    await workerPause();
+  }
+}
 async function workerRender(job){
   Object.assign(workerEnvironment,job.environment,{width:job.width,height:job.height});Object.assign(screen,{width:job.environment.screenWidth,height:job.environment.screenHeight});
   if(workerSceneKey!==job.sceneKey){if(workerSnapshot?.sceneKey!==job.sceneKey){self.postMessage({type:'cancelled',id:job.id});return;}const oldProject=S.project,oldPid=S.pid;S.project=workerSnapshot.project;S.pid=job.pid;S.rev=(S.rev||0)+1;WALL_H=Math.max(WALL_H_MIN,S.project.wh||3);workerSceneKey=job.sceneKey;V3.fullFrame=false;
@@ -15215,10 +15233,20 @@ async function workerRender(job){
     if(oldPid===S.pid&&T3.scene){for(const o of objs().filter(o=>o.type==='light')){const old=oldProject?.objects?.find(p=>p.id===o.id);if(JSON.stringify(old)!==JSON.stringify(o)&&t3lightUpdate(o,true)){T3.bounceDirty=true;T3.shadowPriorityDirty=true;T3.expKey='';}}}
   }
   T3.quality=job.quality;S.view=job.kind==='orbit'?'3d':'cams';S.ov.lit=job.lit;S.activeCam=job.camera?.id||null;
-  loadNeededModels();const started=performance.now();
-  while(sceneAssetsPending()){if(workerSuperseded(job))return;if(performance.now()-started>90000)throw Error('Не удалось загрузить модели сцены');await workerPause();}
+  const started=performance.now(),progressive=job.kind==='camera'&&job.options?.planPreview&&!job.moving;
+  loadNeededModels();
   if(!t3init())throw Error('Offscreen WebGL недоступен');
   const output=new OffscreenCanvas(job.width,job.height);
+  const quickStart=progressive&&(!T3.scene||T3.scene.userData.sceneProject!==S.pid||sceneAssetsPending());
+  if(progressive&&!await workerDraft(job,output,started,quickStart))return;
+  let draftRev=T3.modelRev||0,draftAt=performance.now();
+  while(sceneAssetsPending()){
+    if(workerSuperseded(job))return;if(performance.now()-started>90000)throw Error('Не удалось загрузить модели сцены');
+    // Refresh when another model is ready; never spin expensive drafts while
+    // the same download is pending, and keep the last bitmap visible.
+    if(progressive&&(T3.modelRev||0)!==draftRev&&performance.now()-draftAt>250){if(!await workerDraft(job,output,started,true))return;draftRev=T3.modelRev||0;draftAt=performance.now();}
+    await workerPause();
+  }
   const cameraOptions=job.moving?{lit:job.lit,planMotion:true,q:.75}:{...job.options,lit:job.lit};
   V3.drag=null;V3.motionUntil=0;
   if(job.kind==='orbit'){
@@ -15227,11 +15255,9 @@ async function workerRender(job){
   try{
     // Show new geometry/direct lighting before radiosity and exposure metering.
     // Keep the output canvas intact: transferToImageBitmap clears its contents.
-    if(job.kind==='camera'&&job.options?.planPreview&&!job.moving&&T3.scene){
-      while(!renderFrame(output,job.camera,{lit:job.lit,planMotion:true,q:.75})||T3.pendingBuild||T3.compileBusy){if(workerSuperseded(job))return;if(performance.now()-started>120000)throw Error('Не удалось подготовить предпросмотр');await workerPause();}
-      const preview=new OffscreenCanvas(output.width,output.height);preview.getContext('2d').drawImage(output,0,0);const bitmap=preview.transferToImageBitmap();self.postMessage({type:'preview',id:job.id,bitmap},[bitmap]);
-      await workerPause();
-    }
+    // On cold load go straight from cheap geometry to the final light setup.
+    // Compiling both direct-only and bounced PBR variants doubles startup work.
+    if(progressive)await workerPause();
     while(true){
       if(workerSuperseded(job))return;
       if(performance.now()-started>120000)throw Error('Не удалось подготовить 3D-кадр');
@@ -15240,7 +15266,7 @@ async function workerRender(job){
       if(ready&&!T3.pendingBuild&&!T3.compileBusy&&!V3.firstFrame&&!workerEnvironment.pendingImages)break;
       await workerPause();
     }
-    if(job.kind==='camera'&&job.options?.planPreview&&!job.moving){const preview=new OffscreenCanvas(output.width,output.height);preview.getContext('2d').drawImage(output,0,0);const bitmap=preview.transferToImageBitmap();self.postMessage({type:'preview',id:job.id,bitmap},[bitmap]);await workerPause();}
+    if(progressive){workerPreview(job,output);await workerPause();}
     if(job.lit&&!job.moving&&!job.options?.thumbnail){
       const entry=frameExposure(T3.r,T3.scene);
       if(!entry.measured){entry.due=0;

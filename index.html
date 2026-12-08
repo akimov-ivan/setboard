@@ -13503,8 +13503,12 @@ function meterExposure(entry, source, cam, sourceW, sourceH) {
     entry.from = exposureValue(entry);
     entry.target = next;
     // On mobile avoid a series of full PBR redraws just to animate exposure.
-    entry.start = mobile3d?0:performance.now();
-    if(mobile3d)repaintExposure(true);else scheduleExposureRedraw(0);
+    // A worker returns a bitmap, not an animation loop. Returning the first
+    // fade step cached the old exposure until an unrelated UI edit requested
+    // another frame. Complete the transition before presenting that bitmap.
+    const instant=mobile3d||!!window.__SETBOARD_RENDER_WORKER__;
+    entry.start = instant?0:performance.now();
+    if(instant)repaintExposure(true);else scheduleExposureRedraw(0);
     return true;
     })().catch(error => { console.warn('Exposure meter',error); return false; })
     .finally(() => { entry.pending = null;if(exposureState===entry&&entry.measured&&S.view==='3d')V3.dirty=true;if(exposureMaskResources){exposureMaskResources.scene.clear();exposureMaskResources.scene.add(exposureMaskResources.quad);exposureMaskResources.ver=null;exposureMaskResources.source=null;} });
