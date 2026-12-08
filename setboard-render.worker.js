@@ -4724,7 +4724,7 @@ function planTouchZone(o,s){
   if(o.x===undefined||o.type==='note'||o.type==='stroke')return '';
   const key=[o.id,o.type,o.x,o.y,o.w,o.d,s].join('|'),old=PLAN_TOUCH_ZONES.get(o);
   if(old?.key===key)return old.value;
-  const value=o.type==='prop'&&Math.max(o.w,o.d)*s>=44?'':`<circle cx="${o.x}" cy="${o.y}" r="${22/s}" fill="transparent" data-id="${esc(o.id)}"/>`;
+  const value=o.type==='prop'&&Math.max(o.w,o.d)*s>=36?'':`<circle cx="${o.x}" cy="${o.y}" r="${18/s}" fill="transparent" class="plan-hit" data-id="${esc(o.id)}"/>`;
   PLAN_TOUCH_ZONES.set(o,{key,value});return value;
 }
 function renderPlan(layout=null,viewOnly=false) {
@@ -4821,21 +4821,21 @@ function renderPlan(layout=null,viewOnly=false) {
       const size=columnSize(o),shape=columnShape(o)==='square'?`<rect x="${-size/2}" y="${-size/2}" width="${size}" height="${size}"/>`:`<circle r="${size/2}"/>`;
       geo+=`<g data-id="${o.id}" class="${g}" transform="translate(${o.x} ${o.y}) rotate(${o.rot||0})" fill="var(--propfill)" stroke="var(--wall)" stroke-width="1.5" vector-effect="non-scaling-stroke">${shape.replace('/>',' vector-effect="non-scaling-stroke"/>')}</g>`;
     }else if(o.type==='zone'){
-      geo+=`<g data-id="${o.id}" class="${g}"><line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/><line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="transparent" stroke-width="12" vector-effect="non-scaling-stroke"/></g>`;
+      geo+=`<g data-id="${o.id}" class="${g}"><line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/><line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="transparent" class="plan-line-hit" stroke-width="6" vector-effect="non-scaling-stroke"/></g>`;
     }else if (o.type === 'wall' || o.type === 'window' || o.type === 'door') {
       const sg = segOf(o);
       if (o.type === 'wall') {
-        geo += `<g data-id="${o.id}" class="${g}" style="color:var(--wall)"><line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="currentColor" stroke-width=".04" stroke-linecap="square"/><line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="transparent" stroke-width=".4"/></g>`;
+        geo += `<g data-id="${o.id}" class="${g}" style="color:var(--wall)"><line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="currentColor" stroke-width=".04" stroke-linecap="square"/><line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="transparent" class="plan-line-hit" stroke-width="6" vector-effect="non-scaling-stroke"/></g>`;
       } else if (o.type === 'window') {
         // окно — рамка толще стены (14 см) с линией стекла посередине
         const o1 = 0.07, A = (k) => [o.x1 + sg.nx * k, o.y1 + sg.ny * k], B = (k) => [o.x2 + sg.nx * k, o.y2 + sg.ny * k];
         const [a1, a2, b1, b2] = [A(o1), A(-o1), B(o1), B(-o1)];
-        geo += `<g data-id="${o.id}" class="${g}" style="color:var(--glass)"><polygon points="${a1} ${b1} ${b2} ${a2}" fill="var(--canvas)" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linejoin="miter"/><polygon points="${a1} ${b1} ${b2} ${a2}" fill="currentColor" fill-opacity=".12" stroke="none"/><line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/>${Array.from({ length: winPanes(sg.len) - 1 }, (_, i) => { const f = (i + 1) / winPanes(sg.len), px = o.x1 + (o.x2 - o.x1) * f, py = o.y1 + (o.y2 - o.y1) * f; return `<line x1="${px + sg.nx * o1}" y1="${py + sg.ny * o1}" x2="${px - sg.nx * o1}" y2="${py - sg.ny * o1}" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`; }).join('')}<line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="transparent" stroke-width=".4"/></g>`;
+        geo += `<g data-id="${o.id}" class="${g}" style="color:var(--glass)"><polygon points="${a1} ${b1} ${b2} ${a2}" fill="var(--canvas)" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linejoin="miter"/><polygon points="${a1} ${b1} ${b2} ${a2}" fill="currentColor" fill-opacity=".12" stroke="none"/><line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/>${Array.from({ length: winPanes(sg.len) - 1 }, (_, i) => { const f = (i + 1) / winPanes(sg.len), px = o.x1 + (o.x2 - o.x1) * f, py = o.y1 + (o.y2 - o.y1) * f; return `<line x1="${px + sg.nx * o1}" y1="${py + sg.ny * o1}" x2="${px - sg.nx * o1}" y2="${py - sg.ny * o1}" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`; }).join('')}<line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="transparent" class="plan-line-hit" stroke-width="6" vector-effect="non-scaling-stroke"/></g>`;
       } else {
         const sw = o.swing || 1, lx = o.x1 + sg.nx * sg.len * sw, ly = o.y1 + sg.ny * sg.len * sw;
         geo += `<g data-id="${o.id}" class="${g}" style="color:var(--wall)"><line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="var(--canvas)" stroke-width=".06"/>`;
-        if (o.open === false) { const hx = o.x2 - sg.ux * 0.12 + sg.nx * 0.07, hy = o.y2 - sg.uy * 0.12 + sg.ny * 0.07; geo += `<line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="var(--prop)" stroke-width="3" vector-effect="non-scaling-stroke"/><circle cx="${hx}" cy="${hy}" r="${2.2 / s}" fill="var(--prop)" pointer-events="none"/><line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="transparent" stroke-width=".4"/>`; }
-        else geo += `<line x1="${o.x1}" y1="${o.y1}" x2="${lx}" y2="${ly}" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M${lx} ${ly}A${sg.len} ${sg.len} 0 0 ${sw > 0 ? 0 : 1} ${o.x2} ${o.y2}" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/><polygon points="${o.x1},${o.y1} ${lx},${ly} ${o.x2},${o.y2}" fill="transparent"/>`;
+        if (o.open === false) { const hx = o.x2 - sg.ux * 0.12 + sg.nx * 0.07, hy = o.y2 - sg.uy * 0.12 + sg.ny * 0.07; geo += `<line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="var(--prop)" stroke-width="3" vector-effect="non-scaling-stroke"/><circle cx="${hx}" cy="${hy}" r="${2.2 / s}" fill="var(--prop)" pointer-events="none"/><line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="transparent" class="plan-line-hit" stroke-width="6" vector-effect="non-scaling-stroke"/>`; }
+        else geo += `<line x1="${o.x1}" y1="${o.y1}" x2="${lx}" y2="${ly}" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M${lx} ${ly}A${sg.len} ${sg.len} 0 0 ${sw > 0 ? 0 : 1} ${o.x2} ${o.y2}" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/><polygon points="${o.x1},${o.y1} ${lx},${ly} ${o.x2},${o.y2}" fill="transparent" class="plan-hit"/>`;
         geo += '</g>';
       }
     } else if (isStage(o)) {
@@ -4843,36 +4843,36 @@ function renderPlan(layout=null,viewOnly=false) {
       geo+=`<defs><pattern id="${id}" patternUnits="userSpaceOnUse" width=".24" height=".24" patternTransform="rotate(45)"><path d="M0 0V.24" stroke="var(--prop)" stroke-opacity=".38" stroke-width=".025"/></pattern></defs><g data-id="${o.id}" class="${g}" style="color:var(--prop)" transform="translate(${o.x} ${o.y}) rotate(${o.rot||0})"><rect x="${-o.w/2}" y="${-o.d/2}" width="${o.w}" height="${o.d}" fill="var(--propfill)" fill-opacity=".55"/><rect x="${-o.w/2}" y="${-o.d/2}" width="${o.w}" height="${o.d}" fill="url(#${id})" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></g>`;
     } else if (isFlagPanel(o) && flagTilt(o)!==0) {
       const sin=Math.abs(Math.sin(flagTilt(o)*RAD)),length=o.h*sin,offset=FLAG_PIN*sin,hw=Math.max(o.w,28/s),hd=Math.max(length+offset,28/s);
-      geo+=`<g data-id="${o.id}" class="${g}" style="color:var(--prop)" transform="translate(${o.x} ${o.y}) rotate(${o.rot||0}) scale(1,${Math.sign(flagTilt(o))})"><rect x="${-hw/2}" y="${-hd}" width="${hw}" height="${hd+14/s}" fill="transparent"/><rect x="${-o.w/2}" y="${-offset-length}" width="${o.w}" height="${Math.max(.01,length)}" rx=".008" fill="var(--propfill)" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/><path d="M0 ${-offset}V0M0 0L-.08 .07M0 0L.08 .07M0 0V-.08" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/><circle r=".025" fill="currentColor"/></g>`;
+      geo+=`<g data-id="${o.id}" class="${g}" style="color:var(--prop)" transform="translate(${o.x} ${o.y}) rotate(${o.rot||0}) scale(1,${Math.sign(flagTilt(o))})"><rect x="${-hw/2}" y="${-hd}" width="${hw}" height="${hd+14/s}" fill="transparent" class="plan-hit"/><rect x="${-o.w/2}" y="${-offset-length}" width="${o.w}" height="${Math.max(.01,length)}" rx=".008" fill="var(--propfill)" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/><path d="M0 ${-offset}V0M0 0L-.08 .07M0 0L.08 .07M0 0V-.08" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/><circle r=".025" fill="currentColor"/></g>`;
     } else if (o.type === 'prop') {
       const P = coffeeRound(o)?{icon:`<circle cx="12" cy="12" r="9" class="f"/>`}:PROPS[o.kind] || PROPS.cabinet; const bb = iconBox(P.icon);
       // зона захвата не меньше ~28 px, чтобы тонкие предметы (картина, ТВ) можно было сразу тащить
       const hw = Math.max(o.w, 28 / s), hd = Math.max(o.d, 28 / s);
-      geo += `<g data-id="${o.id}" class="${g}" style="color:var(--prop)" transform="translate(${o.x} ${o.y}) rotate(${o.kind === 'mic' || o.kind === 'christmas_tree' ? 0 : o.rot})"><rect x="${-hw / 2}" y="${-hd / 2}" width="${hw}" height="${hd}" fill="transparent"/><g class="glyph" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" transform="scale(${o.w / bb.w} ${o.d / bb.h}) translate(${-bb.x - bb.w / 2} ${-bb.y - bb.h / 2})">${propPaint(P.icon, o.kind === 'carpet')}</g></g>`;
+      geo += `<g data-id="${o.id}" class="${g}" style="color:var(--prop)" transform="translate(${o.x} ${o.y}) rotate(${o.kind === 'mic' || o.kind === 'christmas_tree' ? 0 : o.rot})"><rect x="${-hw / 2}" y="${-hd / 2}" width="${hw}" height="${hd}" fill="transparent" class="plan-hit"/><g class="glyph" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" transform="scale(${o.w / bb.w} ${o.d / bb.h}) translate(${-bb.x - bb.w / 2} ${-bb.y - bb.h / 2})">${propPaint(P.icon, o.kind === 'carpet')}</g></g>`;
     } else if (o.type === 'light') {
       const L = LIGHTS[o.kind] || LIGHTS.fresnel;
       if(lightMountable(o)&&lightMount(o)==='boom') {
         const [bx,by]=boomBase(o), r=boomIconRadius(o), col=lightCss(o)||'var(--light)';
         geo += `<line x1="${o.x}" y1="${o.y}" x2="${bx}" y2="${by}" stroke="${col}" stroke-opacity=".65" stroke-width="1.6" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
         const legs=[0,120,240].map(a=>{const [dx,dy]=dirOf(a);return `<path d="M0 0L${dx*r*.83} ${dy*r*.83}" stroke="currentColor" stroke-width="2.1" vector-effect="non-scaling-stroke" stroke-linecap="round"/>`;}).join('');
-        top += `<g data-boom="${o.id}" class="${g} boom-handle" style="color:${col};cursor:grab" transform="translate(${bx} ${by})"><title>Стойка бума · перетащите для перемещения</title><circle r="${Math.max(r,22/s)}" fill="transparent"/><circle r="${r}" fill="var(--canvas)" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/>${legs}<circle r="${r*.21}" fill="currentColor"/></g>`;
+        top += `<g data-boom="${o.id}" class="${g} boom-handle" style="color:${col};cursor:grab" transform="translate(${bx} ${by})"><title>Стойка бума · перетащите для перемещения</title><circle r="${Math.max(r,18/s)}" fill="transparent" class="plan-hit"/><circle r="${r}" fill="var(--canvas)" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/>${legs}<circle r="${r*.21}" fill="currentColor"/></g>`;
       }
       let ix = o.x, iy = o.y; if (o.kind === 'p_neon' && o.wall) { const [fx, fy] = dirOf(o.rot), off = neonDims(o).h / 2 + 0.04; ix -= fx * off; iy -= fy * off; }
       const lsz = lightSize(o.kind, o);
       // Wide LED panels stay thin on the plan; a width-sized circle would
       // intercept clicks on objects far outside their visible silhouette.
-      const hit=o.kind==='panel'?`<rect x="${ix-panelW(o)*.85/2}" y="${iy-Math.max(.1581,12/s)/2}" width="${panelW(o)*.85}" height="${Math.max(.1581,12/s)}" transform="rotate(${o.rot||0} ${ix} ${iy})" fill="transparent"/>`:
-        `<circle cx="${ix}" cy="${iy}" r="${Math.max(0.2, lsz * 0.35)}" fill="transparent"/>`;
+      const hit=o.kind==='panel'?`<rect x="${ix-panelW(o)*.85/2}" y="${iy-Math.max(.1581,12/s)/2}" width="${panelW(o)*.85}" height="${Math.max(.1581,12/s)}" transform="rotate(${o.rot||0} ${ix} ${iy})" fill="transparent" class="plan-hit"/>`:
+        `<circle cx="${ix}" cy="${iy}" r="${Math.max(0.2, lsz * 0.35)}" fill="transparent" class="plan-hit"/>`;
       geo += `<g data-id="${o.id}" class="${g}" style="color:${lightCss(o) || 'var(--light)'}">${hit}${o.kind === 'p_neon' ? neonGlyph(o, ix, iy, o.rot) : glyph(lightIcon(o), ix, iy, ((L.omni && !L.rotIcon && o.kind !== 'china') || o.kind === 'sun' || L.prac) ? 0 : ((o.rot || 0) + (o.kind === 'china' ? 180 : 0)), lsz, (lightCss(o) || 'var(--light)'))}</g>`;
     } else if (o.type === 'hero') {
-      geo += `<g data-id="${o.id}" class="${g}" style="color:${heroCss(o)}"><ellipse cx="${o.x}" cy="${o.y}" rx=".18" ry=".14" transform="rotate(${o.rot} ${o.x} ${o.y})" fill="transparent"/>${glyph(o.hcol ? HERO_ICON + HERO_EDGE : HERO_ICON, o.x, o.y, o.rot, 0.46, heroCss(o))}</g>`;
+      geo += `<g data-id="${o.id}" class="${g}" style="color:${heroCss(o)}"><ellipse cx="${o.x}" cy="${o.y}" rx=".18" ry=".14" transform="rotate(${o.rot} ${o.x} ${o.y})" fill="transparent" class="plan-hit"/>${glyph(o.hcol ? HERO_ICON + HERO_EDGE : HERO_ICON, o.x, o.y, o.rot, 0.46, heroCss(o))}</g>`;
     } else if (o.type === 'camera') {
       const [iconX, iconY] = cameraPlanIconCenter(o);
-      geo += `<g data-id="${o.id}" class="${g}" style="color:var(--cam)"><circle cx="${o.x}" cy="${o.y}" r=".2" fill="transparent"/>${glyph(CAM_ICON(cameraModelId(o)), iconX, iconY, (o.rot || 0) - 90, CAMERA_PLAN_SIZE, 'var(--cam)')}</g>`;
+      geo += `<g data-id="${o.id}" class="${g}" style="color:var(--cam)"><circle cx="${o.x}" cy="${o.y}" r=".2" fill="transparent" class="plan-hit"/>${glyph(CAM_ICON(cameraModelId(o)), iconX, iconY, (o.rot || 0) - 90, CAMERA_PLAN_SIZE, 'var(--cam)')}</g>`;
     } else if (o.type === 'note') {
       // drawn in screen space
     } else if (o.type === 'stroke') {
-      geo += `<g data-id="${o.id}" class="${g}"><polyline points="${o.pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="var(--fg)" stroke-opacity=".8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><polyline points="${o.pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="transparent" stroke-width="12" vector-effect="non-scaling-stroke"/></g>`;
+      geo += `<g data-id="${o.id}" class="${g}"><polyline points="${o.pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="var(--fg)" stroke-opacity=".8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><polyline points="${o.pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="transparent" class="plan-line-hit" stroke-width="6" vector-effect="non-scaling-stroke"/></g>`;
     }
   };
   list.filter(isRoom).forEach(drawObj);
@@ -5010,20 +5010,20 @@ function renderPlan(layout=null,viewOnly=false) {
       }
     }
   }
-  const touch=COARSE&&!exporting?`<g data-plan-hit>${list.filter(o=>o.type!=='floor').map(o=>planTouchZone(o,s)).join('')}</g>`:'';
+  const touch=!exporting?`<g data-plan-hit>${list.filter(o=>o.type!=='floor').map(o=>planTouchZone(o,s)).join('')}</g>`:'';
   plan.innerHTML = bg + `<g data-plan-world transform="${t}">${geo}${top}${touch}</g><g data-plan-screen>${scr}</g>`;
   if(exporting)return;
   // Handle geometry is known; avoid synchronous SVG layout/style queries on touch devices.
-  const touchHandles=COARSE?[...plan.querySelectorAll('[data-handle]')]:[];
+  const touchHandles=!exporting?[...plan.querySelectorAll('[data-handle]')]:[];
   touchHandles.forEach(h => {
     const circle=h.localName==='circle',cx=circle?+h.getAttribute('cx'):+h.getAttribute('x')+ +h.getAttribute('width')/2,cy=circle?+h.getAttribute('cy'):+h.getAttribute('y')+ +h.getAttribute('height')/2;
     // Keep a generous touch target outside the object, without covering its move area.
     let hx=cx,hy=cy;const selected=byId(S.sel);
     if(h.dataset.handle==='rs'&&selected){const [ax,ay]=W2S(...anchorOf(selected)),dx=cx-ax,dy=cy-ay,d=Math.hypot(dx,dy);if(d){hx+=16*dx/d;hy+=16*dy/d;}}
     const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    c.setAttribute('cx',hx); c.setAttribute('cy',hy); c.setAttribute('r', 22); c.setAttribute('fill', 'transparent');
+    c.setAttribute('cx',hx); c.setAttribute('cy',hy); c.setAttribute('r', 18); c.setAttribute('fill', 'transparent');
     for (const at of h.attributes) if (at.name.startsWith('data-')) c.setAttribute(at.name, at.value);
-    c.setAttribute('class', 'handle'); if(h.style.cursor)c.style.cursor=h.style.cursor; h.after(c);
+    c.setAttribute('class', 'handle plan-hit'); if(h.style.cursor)c.style.cursor=h.style.cursor; h.after(c);
   });
   planPaint={project:S.project,rev:S.rev,s,ox:S.vp.ox,oy:S.vp.oy,world:plan.querySelector('[data-plan-world]'),screen:plan.querySelector('[data-plan-screen]'),grid:plan.querySelector('#gp')};
   { const wh = $('wallHint'); if (wh) {
@@ -14208,26 +14208,40 @@ plan.addEventListener('pointercancel', (e) => { if (wallTap && e.pointerId === w
   if (d) d.addEventListener('click', () => endWallDraw());
   if (c) c.addEventListener('click', () => cancelWallDraw()); /* перегородка: отменить отрезок и выйти */ }
 plan.addEventListener('dblclick', (e) => { if (S.wallDraw && !matchMedia('(pointer: coarse)').matches) { e.stopImmediatePropagation(); endWallDraw(); } }, true);   /* на таче подтверждение — повторный тап, двойной тап не завершает */
+// Visible shapes win over neighbouring touch padding. Resolve by the actual
+// pointer type, so a mouse remains precise on a touchscreen laptop too.
+function planPickTarget(e){
+  const exact=document.elementFromPoint(e.clientX,e.clientY)||e.target;
+  if(e.pointerType!=='touch')return exact;
+  plan.classList.add('plan-touch-pick');
+  const padded=document.elementFromPoint(e.clientX,e.clientY)||exact;
+  plan.classList.remove('plan-touch-pick');
+  if(padded.closest('[data-handle]'))return padded;
+  const object=exact.closest('[data-id]');
+  if(exact.closest('[data-lbl],[data-boom]')||object&&byId(object.dataset.id)?.type!=='floor')return exact;
+  return padded;
+}
 plan.addEventListener('pointerdown', (e) => {
   if (e.button !== undefined && e.button !== 0) return;
   if (S.pop) { S.pop = null; renderMenus(); }
+  const target=e._planPickTarget||planPickTarget(e);
   const pt = ptr(e); const w = S2W(pt[0], pt[1]);
   plan.setPointerCapture(e.pointerId);
-  const lb = e.target.closest('[data-lbl]');
+  const lb = target.closest('[data-lbl]');
   if (lb && !S.draw) { const o = byId(lb.dataset.lbl); if (o && e.pointerType === 'touch' && S.sel !== o.id) { drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, ox: S.vp.ox, oy: S.vp.oy, moved: false, pick: o.id }; return; }   /* палец: подпись невыбранного объекта не тащим — двигаем схему */
     if (o) { if (S.sel !== o.id) setSel([o.id]); drag = { mode: 'lbl', id: o.id, start: w, orig: Object.assign({ dx: 0, dy: 0 }, o.lbl || LBLPOS[o.id]), ck: historySnapshot(), moved: false }; return; } }
-  const bm=e.target.closest('[data-boom]');
+  const bm=target.closest('[data-boom]');
   if(bm&&!S.draw){const o=byId(bm.dataset.boom);if(o&&lightMountable(o)&&lightMount(o)==='boom'){
     if(e.pointerType==='touch'&&S.sel!==o.id){drag={mode:'pan',sx:e.clientX,sy:e.clientY,ox:S.vp.ox,oy:S.vp.oy,moved:false,pick:o.id};return;}
     setSel([o.id]);const [x,y]=boomBase(o);drag={mode:'boom',id:o.id,start:w,orig:{x,y},ck:historySnapshot(),moved:false};renderAll(true);return;
   }}
-  const hd = e.target.closest('[data-handle]');
+  const hd = target.closest('[data-handle]');
   if (hd) { const o = byId(S.sel); const md = hd.dataset.handle; drag = { mode: md, id: o.id, ck: historySnapshot(), moved: false, sx: +(hd.dataset.sx || 0), sy: +(hd.dataset.sy || 0), orig: JSON.parse(JSON.stringify(o)), links: md === 'p1' || md === 'p2' ? wallLinks(o, md.slice(1)) : [] }; if (o.type === 'wall') drag.ops = attachedOpenings([o.id, ...drag.links.map(l => l.id)]); if ((o.type === 'window' || o.type === 'door') && md !== 'rot') drag.host = hostWall(o); return; }
   if (S.draw) { const st = { id: uid(), type: 'stroke', pts: [[w[0], w[1]]] }; drag = { mode: 'draw', ck: historySnapshot(), st, moved: false }; objs().push(st); return; }
-  let g = e.target.closest('[data-id]');
+  let g = target.closest('[data-id]');
   const add0 = e.shiftKey || e.ctrlKey || e.metaKey;
   if (g && add0 && (byId(g.dataset.id) || {}).type === 'floor') g = null;   // Shift/Ctrl+протяжка внутри комнаты — по-прежнему рамка выделения
-  const fl = !g && !add0 && e.target.closest('[data-floor]');
+  const fl = !g && !add0 && target.closest('[data-floor]');
   if (fl) { const [fx, fy] = fl.dataset.floor.split(',').map(Number), fo = { id: uid(), type: 'floor', x: fx, y: fy }; objs().push(fo); g = { dataset: { id: fo.id } }; }   // первый щелчок по комнате заводит её «Пол»
   const add = e.shiftKey || e.ctrlKey || e.metaKey;
   if (g) {
@@ -14667,8 +14681,9 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('pointerdown', (e) => {
   const mobile = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 520px)').matches;
-  const planObject=e.target.closest('[data-id],[data-lbl],[data-boom]');
-  const selectedControl=e.target.closest('[data-handle]')||planObject&&selIds().includes(planObject.dataset.id||planObject.dataset.lbl||planObject.dataset.boom);
+  const target=plan.contains(e.target)?(e._planPickTarget=planPickTarget(e)):e.target;
+  const planObject=target.closest('[data-id],[data-lbl],[data-boom]');
+  const selectedControl=target.closest('[data-handle]')||planObject&&selIds().includes(planObject.dataset.id||planObject.dataset.lbl||planObject.dataset.boom);
   if (mobile && S.view === 'plan' && e.button === 0 && plan.contains(e.target) &&
       (S.pop || !$('inspector').hidden&&!selectedControl)) {
     // Dismiss the sheet before the plan ever receives this pointer.
