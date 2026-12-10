@@ -5378,6 +5378,20 @@ function t3EnableCompatLighting(r){
   if(T3.compatLighting)return;
   T3.compatLighting=true;T3.shaderError=null;
   Object.assign(THREE.ShaderChunk,T3_BASE_LIGHT_CHUNKS);
+  // Keep the compatible program linked while a touch device orbits. Its stock
+  // PCF otherwise still takes 17 (spot/directional) or 9 (point) taps.
+  THREE.ShaderChunk.shadowmap_pars_fragment=
+    'uniform float sbMobileOrbitShadow;\n'+T3_BASE_LIGHT_CHUNKS.shadowmap_pars_fragment
+    .replace('vec2 texelSize = vec2( 1.0 ) / shadowMapSize;',`if(sbMobileOrbitShadow>.5){
+      if(textureSize(shadowMap,0).x<=1)return 1.0;
+      return mix(1.0,texture2DCompare(shadowMap,shadowCoord.xy,shadowCoord.z),shadowIntensity);
+    }
+    vec2 texelSize = vec2( 1.0 ) / shadowMapSize;`)
+    .replace('vec2 offset = vec2( - 1, 1 ) * shadowRadius * texelSize.y;',`if(sbMobileOrbitShadow>.5){
+      if(textureSize(shadowMap,0).x<=1)return 1.0;
+      return mix(1.0,texture2DCompare(shadowMap,cubeToUV(bd3D,texelSize.y),dp),shadowIntensity);
+    }
+    vec2 offset = vec2( - 1, 1 ) * shadowRadius * texelSize.y;`);
   const priorKey=THREE.Material.prototype.customProgramCacheKey;
   THREE.Material.prototype.customProgramCacheKey=function(){return priorKey.call(this)+'|compat-lighting';};
   T3.scene?.traverse(o=>{if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])m.needsUpdate=true;});
@@ -5711,7 +5725,9 @@ function renderWorkerEnabled(){return !window.__SETBOARD_RENDER_WORKER__&&!windo
 function renderWorkerStart(){
   if(RENDER_WORKER.worker)return;
   RENDER_WORKER.sceneSent=null;
-  const worker=RENDER_WORKER.worker=new Worker(new URL('setboard-render.worker.js',document.baseURI));
+  const workerURL=new URL('setboard-render.worker.js',document.baseURI);
+  workerURL.searchParams.set('v','mobile-orbit-shadows-2');
+  const worker=RENDER_WORKER.worker=new Worker(workerURL);
   worker.onmessage=e=>{
     const data=e.data;if(data.type==='ready'){RENDER_WORKER.ready=true;return;}
     const job=RENDER_WORKER.pending.get(data.id);if(!job){data.bitmap?.close();return;}
@@ -5758,30 +5774,56 @@ function renderWorkerPrewarmCams(){
     renderWorkerFrame(canvas,cam,{lit:S.ov.lit,dof:true,background:true});
   }
 }
+const WORKER_ORBIT_PIXEL_TIERS=[160000,200000,250000,300000,350000],WORKER_ORBIT_SETTLE=200;
+function workerOrbitBudget(){
+  const q=T3.quality,project=S.project,limit=q==='fast'?3:4;
+  if(V3.workerBudget?.project!==project||V3.workerBudget.quality!==q)V3.workerBudget={project,quality:q,tier:q==='fast'?2:4,limit,slow:0,quick:0};
+  return V3.workerBudget;
+}
+function workerOrbitMotionSample(budget,ms){
+  if(budget!==V3.workerBudget)return;
+  if(ms>33){budget.slow++;budget.quick=0;}
+  else if(ms<16){budget.quick++;budget.slow=0;}
+  else {budget.slow=0;budget.quick=0;}
+  if(budget.slow>=2){budget.tier=Math.max(0,budget.tier-1);budget.slow=0;}
+  if(budget.quick>=16){budget.tier=Math.min(budget.limit,budget.tier+1);budget.quick=0;}
+}
+function renderWorkerInterruptOrbit(){
+  if(!V3.workerPending||V3.workerMoving||V3.workerInterrupted===V3.workerPending)return;
+  V3.workerInterrupted=V3.workerPending;
+  V3.workerInput=(V3.workerInput||0)+1;
+  RENDER_WORKER.worker?.postMessage({type:'orbit-interrupt',through:RENDER_WORKER.next});
+}
 function renderWorkerOrbit(){
-  const rect=$('v3wrap').getBoundingClientRect(),moving=!!V3.drag||V3.motionUntil>performance.now(),pixels=moving?V3_PHONE_PIXELS:V3_MOBILE_FINAL_PIXELS;
+  const now=performance.now(),moving=v3OrbitMoving(now);
+  if(moving)V3.workerSettleAt=now+WORKER_ORBIT_SETTLE;
+  else if(now<(V3.workerSettleAt||0)){V3.dirty=true;return;}
+  const budget=moving&&t3TouchTablet()?workerOrbitBudget():null;
+  const rect=$('v3wrap').getBoundingClientRect(),pixels=moving?(budget?WORKER_ORBIT_PIXEL_TIERS[budget.tier]:V3_PHONE_PIXELS):V3_MOBILE_FINAL_PIXELS;
   if(V3.workerPending&&(!moving||V3.workerMoving))return;
   const ratio=moving?Math.min(1,Math.sqrt(pixels/(rect.width*rect.height))):Math.min(devicePixelRatio||1,Math.sqrt(pixels/(rect.width*rect.height)));
   const width=Math.max(50,Math.floor(rect.width*ratio)),height=Math.max(50,Math.floor(rect.height*ratio));
-  const key=[S.pid,sceneKeys().full,JSON.stringify(objs().filter(o=>o.type==='light')),exposureCompensation(),T3.quality,width,height,moving,V3.az,V3.el,V3.dist,V3.tgt.toArray(),V3.lit].join('|');
-  if(V3.workerKey===key){V3.dirty=false;return;}V3.workerPending=key;V3.workerMoving=moving;V3.dirty=false;
-  const poseToken=[V3.az,V3.el,V3.dist,V3.tgt.toArray()].join('|'),project=S.project,sceneToken=frameSceneKey();
+  const sceneToken=frameSceneKey();
+  const key=[S.pid,sceneToken,width,height,moving,V3.az,V3.el,V3.dist,V3.tgt.toArray(),V3.lit].join('|');
+  if(V3.workerKey===key){V3.dirty=false;return;}V3.workerPending=key;V3.workerInterrupted=null;V3.workerMoving=moving;V3.dirty=false;
+  const poseToken=[V3.az,V3.el,V3.dist,V3.tgt.toArray()].join('|'),project=S.project,input=V3.workerInput,sentAt=performance.now();
   const orbitProxy=proxy3Enabled()&&!V3.fullFrame&&objs().length>0,proxyOnly=orbitProxy&&moving;
   const present=(bitmap,draft)=>{
     if(S.view!=='3d'||S.project!==project||frameSceneKey()!==sceneToken||
-      (!moving&&poseToken!==[V3.az,V3.el,V3.dist,V3.tgt.toArray()].join('|'))||(draft&&V3.fullFrame))return;
+      (!moving&&(input!==V3.workerInput||v3OrbitMoving()||poseToken!==[V3.az,V3.el,V3.dist,V3.tgt.toArray()].join('|')))||(draft&&V3.fullFrame))return false;
     const cv=V3.r.domElement;if(cv.width!==bitmap.width)cv.width=bitmap.width;if(cv.height!==bitmap.height)cv.height=bitmap.height;
     cv.getContext('2d').drawImage(bitmap,0,0);
     V3.workerPresented=(V3.workerPresented||0)+1;V3.workerMotionPresented=(V3.workerMotionPresented||0)+(moving?1:0);
     if(draft){V3.workerProxyFrames=(V3.workerProxyFrames||0)+1;if(!VIEW_LOAD.preview)viewLoadPreview('3d');}
     else {V3.mobileFinal=!moving;V3.fullFrame=true;viewLoadFinish('3d');}
     if(!draft||proxyOnly)V3.workerKey=key;
+    return true;
   };
   renderWorkerRequest('orbit',width,height,{moving,orbitProxy,proxyOnly,lit:V3.lit,pose:{az:V3.az,el:V3.el,dist:V3.dist,tgt:V3.tgt.toArray()},
     onPreview:bitmap=>{try{present(bitmap,true);}finally{bitmap.close();}}
   }).then(bitmap=>{
     if(V3.workerPending===key)V3.workerPending=null;
-    try{present(bitmap,proxyOnly);}finally{bitmap.close();V3.dirty=true;}
+    try{if(present(bitmap,proxyOnly)&&budget&&!proxyOnly)workerOrbitMotionSample(budget,performance.now()-sentAt);}finally{bitmap.close();V3.dirty=true;}
   }).catch(e=>{if(V3.workerPending===key)V3.workerPending=null;if(e.name==='AbortError')V3.dirty=true;else v3FailLoad(e.message);});
 }
 
@@ -5800,7 +5842,7 @@ function visibilityTexture(data,width,height,depth,format=THREE.RedFormat){
 WOCC.tex = visibilityTexture(new Uint8Array([255]),1,1,1);
 for (let i = 0; i < 16; i++) WOCC.C.push(new THREE.Vector4());   /* потолок: рамки (minx, minz, maxx, maxz) над каждой комнатой */
 const WOCC_MOTION={value:0};
-const ORBIT_DRAFT={value:0};
+const ORBIT_DRAFT={value:0},MOBILE_ORBIT_SHADOW={value:0};
 const CONTACT_SHADOW_BIAS={value:.0015};
 const SHADOW_PHASE={value:0};
 const SHADOW_PAIRS={value:2};
@@ -5821,6 +5863,7 @@ WOCC_U.sbReceiverBias=CONTACT_SHADOW_BIAS;
 WOCC_U.sbPlanarReceiver={value:0};
 WOCC_U.sbShadowPhase=SHADOW_PHASE;
 WOCC_U.sbOrbitDraft=ORBIT_DRAFT;
+WOCC_U.sbMobileOrbitShadow=MOBILE_ORBIT_SHADOW;
 // Screen-space shadow history is used only for a finished, stationary 3D view.
 Object.assign(WOCC_U,{sbShadowCapture:{value:0},sbShadowCached:{value:0},sbShadowHistory:{value:null},sbShadowDepthLayer:{value:0},sbShadowScreen:{value:new THREE.Vector2(1,1)},sbShadowOffset:{value:new THREE.Vector2()}});
 Object.assign(WOCC_U,{flagFillTex:{value:FLAG_FILL.tex},flagFillEnabled:{value:0},flagFillMin:{value:new THREE.Vector3()},flagFillStep:{value:new THREE.Vector3(1,1,1)},flagFillSize:{value:new THREE.Vector3(1,1,1)}});
@@ -8265,7 +8308,7 @@ function buildFloorMirror(g,o){
 // motion reuses it; geometry, lighting or loaded textures invalidate it.
 const METAL_ROOM={key:'',busy:false,cube:null,camera:null,pmrem:null,filtered:null,renders:0,position:new THREE.Vector3(),min:new THREE.Vector3(),max:new THREE.Vector3()};
 function updateMetalRoomReflection(r,sc,view){
-  if(METAL_ROOM.busy||floorMirrorRendering||!r.shadowMap.enabled||sc.overrideMaterial||WOCC_U.sbShadowCapture.value)return;
+  if(MOBILE_ORBIT_SHADOW.value||METAL_ROOM.busy||floorMirrorRendering||!r.shadowMap.enabled||sc.overrideMaterial||WOCC_U.sbShadowCapture.value)return;
   const key=[sc.uuid,T3.ver,T3.textureRev,T3.modelRev].join('|');if(METAL_ROOM.key===key)return;
   const materials=new Set();sc.traverse(m=>{for(const material of(Array.isArray(m.material)?m.material:[m.material]))if(material?.userData.metalWall)materials.add(material);});
   if(!materials.size)return;
@@ -11739,16 +11782,16 @@ function drawExposureThumbnail(cv,frame){
   const dest=cv.getContext('2d');dest.imageSmoothingEnabled=true;dest.imageSmoothingQuality='high';dest.drawImage(source,0,0,cv.width,cv.height);
 }
 
-function meterExposure(entry, source, cam, sourceW, sourceH) {
+function meterExposure(entry, source, cam, sourceW, sourceH, cancelled) {
   if (entry.pending) return entry.pending;
   if (entry.measured || performance.now() < entry.due || sceneAssetsPending()||planPreviewMotion()) return null;
   const current = exposureValue(entry);
   const mobile3d=S.view==='3d'&&v3Mobile();
   const phone3d=mobile3d&&v3Phone()&&!V3.exporting;
-  const busy=()=>planPreviewMotion()||T3.compileBusy||T3.pendingBuild||V3.motionUntil>performance.now()||(mobile3d&&(!!V3.drag||performance.now()-lastAct<(phone3d?1200:250)))||(phone3d&&(performance.now()<(V3.meterNotBefore||0)||v3DisplayBusy()));
+  const busy=()=>planPreviewMotion()||T3.compileBusy||T3.pendingBuild||V3.motionUntil>performance.now()||(mobile3d&&(v3OrbitMoving()||performance.now()-lastAct<(phone3d?1200:250)))||(phone3d&&(performance.now()<(V3.meterNotBefore||0)||v3DisplayBusy()));
   const probeDelay=phone3d?180:mobile3d?85:24;
   const estimate = viewExposure(T3.r, T3.scene, true);
-  const valid = () => exposureState === entry && S.pid === entry.project && exposureLightKey() === entry.token&&(!mobile3d||S.view==='3d');
+  const valid = () => !cancelled?.() && exposureState === entry && S.pid === entry.project && exposureLightKey() === entry.token&&(!mobile3d||S.view==='3d');
   const samples = [];
   entry.pending = (async () => {
     const probe=Math.min(.18,Math.max(.06,estimate));
@@ -12224,7 +12267,7 @@ function scheduleShadowRefinement(){
     shadowRefineTimer=0;
     if(project!==S.pid||SHADOW_PAIRS.value===8)return;
     if(S.view==='plan'||S.view==='3d'&&v3Phone())return;
-    if(T3.compileBusy||T3.pendingBuild||V3.motionUntil>performance.now()||V3.drag||performance.now()-lastAct<700||exposureState?.pending||exposureState?.start){scheduleShadowRefinement();return;}
+    if(T3.compileBusy||T3.pendingBuild||v3OrbitMoving()||performance.now()-lastAct<700||exposureState?.pending||exposureState?.start){scheduleShadowRefinement();return;}
     // The 3D preview stays at its initial quality until the complete shadow
     // history can be presented. Intermediate PCSS levels are not displayed.
     SHADOW_PAIRS.value=(S.view==='3d'||S.view==='cams')?8:Math.min(8,SHADOW_PAIRS.value+2);
@@ -12560,11 +12603,12 @@ const V3_PHONE_PIXELS=350000;
 const V3_MOBILE_FINAL_PIXELS=4000000;
 const v3Mobile=()=>matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 520px)').matches||t3TouchDevice();
 const v3Phone=()=>t3TouchDevice()&&!t3TouchTablet();
+const v3OrbitMoving=(now=performance.now())=>!!V3.drag||!!V3.touchCount||v3Keys.size>0||V3.motionUntil>now;
 // While navigating, shade each pixel once and smooth edges in a short pass.
 // A stationary/exported frame retains the original hardware antialiasing.
 const V3_OUTPUT={target:null};
 function v3RenderFrame(r,sc,cam){
-  if(V3.exporting||(!v3Phone()&&!V3.drag&&V3.motionUntil<=performance.now())){
+  if(V3.exporting||(!v3Phone()&&!v3OrbitMoving())){
     r.setRenderTarget(null);r.render(sc,cam);V3.frameStats={calls:r.info.render.calls,triangles:r.info.render.triangles};return;
   }
   const o=V3_OUTPUT,w=r.domElement.width,h=r.domElement.height;
@@ -12769,7 +12813,7 @@ function v3WaitFirstFrame(r,exposure,cam){
     if(status===gl.WAIT_FAILED){v3FailLoad('Графический процессор сбросил подготовку кадра.');return;}
     v3CancelFirstFrame();viewLoadFinish('3d');v3ScheduleMobileFinal();
     if(v3Phone())V3.meterNotBefore=performance.now()+2500;
-    if(exposure)meterExposure(exposure,r.domElement,cam,r.domElement.width,r.domElement.height);
+    if(exposure&&!window.__SETBOARD_RENDER_WORKER__)meterExposure(exposure,r.domElement,cam,r.domElement.width,r.domElement.height);
     scheduleShadowRefinement();
   };
   pending.timer=setTimeout(poll,32);return true;
@@ -12910,11 +12954,12 @@ function v3ScheduleMobileFinal(){
   V3.finalTimer=setTimeout(()=>{
     V3.finalTimer=0;
     if(S.view!=='3d'||S.project!==project)return;
-    if(V3.drag||v3Keys.size||V3.motionUntil>performance.now()){v3ScheduleMobileFinal();return;}
+    if(v3OrbitMoving()){v3ScheduleMobileFinal();return;}
     V3.mobileFinal=true;V3.dirty=true;
   },450);
 }
 function v3CameraMoved() {
+  renderWorkerInterruptOrbit();
   v3CancelMobileFinal();
   v3AccumReset();
   V3_ACCUM.idleUntil=performance.now()+50;
@@ -13057,7 +13102,7 @@ function start3d() {
       v3FailLoad(T3.compileBusy?'Графический драйвер не завершил подготовку материалов.':T3.pendingBuild?'Не удалось завершить сборку сцены.':'Не удалось завершить подготовку 3D.');return;
     }
     v3MoveKeys(now);
-    if (now >= V3.motionUntil&&!V3.drag&&!v3Keys.size) v3CameraSettled();
+    if (!v3OrbitMoving(now)) v3CameraSettled();
     if (!V3.exporting && V3.dirty && !V3_ACCUM.task && now >= V3.fastHoldUntil) {
       try { draw3(); } catch (e) { console.error(e);if(v3Mobile()&&VIEW_LOAD.active)v3FailLoad('Графический движок не смог отрисовать сцену.'); }
     }
@@ -13103,7 +13148,8 @@ function ensureV3() {
     cv.addEventListener('pointerdown', (e) => {
       v3CancelMobileFinal();
       cv.setPointerCapture(e.pointerId);
-      if (e.pointerType === 'touch') { T.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (T.size === 2) { V3.drag = null; pinch = Object.assign(two(), { dist: V3.dist }); return; } if (T.size > 2) return; }
+      if(renderWorkerEnabled())renderWorkerInterruptOrbit();
+      if (e.pointerType === 'touch') { T.set(e.pointerId, { x: e.clientX, y: e.clientY }); V3.touchCount=T.size; if (T.size === 2) { V3.drag = null; pinch = Object.assign(two(), { dist: V3.dist }); return; } if (T.size > 2) return; }
       V3.drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey }; cv.classList.add('grab');
     });
     cv.addEventListener('pointermove', (e) => {
@@ -13124,14 +13170,14 @@ function ensureV3() {
     });
     const up = (e) => {
       if (e.pointerType === 'touch') {
-        T.delete(e.pointerId);
+        T.delete(e.pointerId);V3.touchCount=T.size;
         if (pinch) {
           if (T.size >= 2) { pinch = Object.assign(two(), { dist: V3.dist }); return; }
           pinch = null;
           if (T.size === 1) { const [p] = T.values(); V3.drag = { x: p.x, y: p.y, pan: false }; return; }
         }
       }
-      V3.drag = null; cv.classList.remove('grab'); v3CameraSettled();v3ScheduleMobileFinal();
+      V3.drag = null; cv.classList.remove('grab'); v3CameraSettled();V3.dirty=true;v3ScheduleMobileFinal();
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('lostpointercapture', e => {
       if (e.pointerType === 'touch' ? T.has(e.pointerId) : V3.drag) up(e);
@@ -13188,9 +13234,9 @@ function draw3(quiet) {
     if (!T3.scene || (T3.key !== key && (T3.structKey !== K.struct || T3.lit !== V3.lit || T3.buildQ !== T3.quality || !objs().some(o => o.type === 'wall')))) { viewLoadStart('3d'); V3.dirty = true; return false; }
   }
   V3.dirty = false; const wrap = (S.view === '3d' ? $('v3wrap') : $('stagewrap')).getBoundingClientRect(); const W = Math.max(50, Math.floor(wrap.width)), H = Math.max(50, Math.floor(wrap.height));
-  const near = v3Near(W / H), moving = !quiet && (V3.motionUntil > performance.now()||!!V3.drag||v3Keys.size>0);
+  const near = v3Near(W / H), moving = !quiet && !V3.exporting && v3OrbitMoving();
   const dpr = window.devicePixelRatio || 1;
-  const interactive=moving&&V3.lit;
+  const interactive=moving&&V3.lit,mobileDraft=interactive&&t3TouchDevice();
   const r = V3.r;
   viewLoadProgress(32); const sc = t3build(V3.lit); if (T3.pendingBuild) return false;
   if(V3.gpuSceneVer!==T3.ver){V3.gpuSceneVer=T3.ver;V3.gpuScale=1;V3.gpuSlow=V3.gpuFast=0;V3.gpuFrame=0;}
@@ -13226,7 +13272,12 @@ function draw3(quiet) {
   t3size(r, W, H, ratio); r.setScissorTest(false); r.setViewport(0, 0, W, H);
   const exposure = V3.lit && !quiet ? frameExposure(r, sc) : null;
   r.toneMappingExposure = displayExposure(exposure ? exposureValue(exposure) : viewExposure(r, sc, V3.lit), V3.lit);
-  shadowSync(r);
+  // Orbiting does not move the lights or occluders. Reuse existing maps;
+  // defer invalidated or missing ones without consuming their dirty flags.
+  const shadowUpdate=r.shadowMap.needsUpdate,shadowAuto=r.shadowMap.autoUpdate;
+  if(mobileDraft){r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=false;}
+  else shadowSync(r);
+  MOBILE_ORBIT_SHADOW.value=mobileDraft?1:0;
   WOCC_MOTION.value=interactive?1:0;
   ORBIT_DRAFT.value=moving&&V3.lit?(near?2:1):0;
   const accumulate=v3AccumBefore(r,exposure,moving,quiet);
@@ -13240,7 +13291,7 @@ function draw3(quiet) {
       if(!quiet&&V3.lit&&t3SupportsShadowHistory(r))SHADOW_PAIRS.value=v3Phone()&&!V3.exporting?(moving?2:4):Math.min(pairs,V3.shadowPreviewPairs);
       try{r.setRenderTarget(null);v3RenderFrame(r,sc,cam);}finally{SHADOW_PAIRS.value=pairs;}
     }
-  }finally{v3GpuEnd(r,timing);WOCC_MOTION.value=0;ORBIT_DRAFT.value=0;SHADOW_PHASE.value=0;}
+  }finally{v3GpuEnd(r,timing);if(mobileDraft){r.shadowMap.needsUpdate=shadowUpdate;r.shadowMap.autoUpdate=shadowAuto;}MOBILE_ORBIT_SHADOW.value=0;WOCC_MOTION.value=0;ORBIT_DRAFT.value=0;SHADOW_PHASE.value=0;}
   if(!quiet&&T3.shaderError&&t3TouchDevice()){
     if(!T3.compatLighting){V3.dirty=true;return false;}
     v3FailLoad('Графический драйвер не смог скомпилировать материалы даже в совместимом режиме.');return false;
@@ -13254,7 +13305,7 @@ function draw3(quiet) {
     if(VIEW_LOAD.active&&VIEW_LOAD.progress<100)V3.meterNotBefore=performance.now()+2500;
     v3FenceDisplay(r);
   }
-  if (exposure && !moving && (accumulate===0||V3_ACCUM.count===V3_ACCUM_FRAMES)) meterExposure(exposure, r.domElement, cam, r.domElement.width, r.domElement.height);
+  if (exposure && !moving && !window.__SETBOARD_RENDER_WORKER__ && (accumulate===0||V3_ACCUM.count===V3_ACCUM_FRAMES)) meterExposure(exposure, r.domElement, cam, r.domElement.width, r.domElement.height);
   if (!quiet) {viewLoadFinish('3d');scheduleShadowRefinement();if(!V3.mobileFinal&&!V3.finalTimer)v3ScheduleMobileFinal();}
   if (quiet) {   // высокий LOD загружаем в GPU заранее; крошечный scissor не тратит время на лишние пиксели
     const states = [];
@@ -15537,9 +15588,16 @@ THREE.TextureLoader.prototype.load=function(url,onLoad,_progress,onError){
     const canvas=new OffscreenCanvas(bitmap.width,bitmap.height);canvas.getContext('2d').drawImage(bitmap,0,0);bitmap.close();texture.image=canvas;texture.needsUpdate=true;onLoad?.(texture);
   }).catch(e=>onError?.(e)).finally(()=>workerEnvironment.pendingImages--);return texture;
 };
-let workerQueue=[],workerRunning=false,workerSceneKey='',workerSnapshot=null;
+let workerQueue=[],workerRunning=false,workerSceneKey='',workerSnapshot=null,workerOrbitInterrupted=0;
 const workerPause=()=>new Promise(r=>setTimeout(r,16));
-function workerSuperseded(job){const next=workerQueue[0];if(next&&next.priority>=2&&(next.priority>job.priority||next.sceneKey!==job.sceneKey||next.kind==='camera'&&job.kind==='camera'&&JSON.stringify(next.camera)!==JSON.stringify(job.camera)||next.kind==='orbit'&&next.moving&&job.kind==='orbit'&&!job.moving)){self.postMessage({type:'cancelled',id:job.id});return true;}return false;}
+function workerJobObsolete(job){
+  if(job.kind==='orbit'&&!job.moving&&job.id<=workerOrbitInterrupted)return true;
+  const next=workerQueue[0];
+  return !!next&&next.priority>=2&&(next.priority>job.priority||next.sceneKey!==job.sceneKey||
+    next.kind==='camera'&&job.kind==='camera'&&JSON.stringify(next.camera)!==JSON.stringify(job.camera)||
+    next.kind==='orbit'&&next.moving&&job.kind==='orbit'&&!job.moving);
+}
+function workerSuperseded(job){if(!workerJobObsolete(job))return false;self.postMessage({type:'cancelled',id:job.id});return true;}
 function workerPreview(job,output){
   const preview=new OffscreenCanvas(output.width,output.height);preview.getContext('2d').drawImage(output,0,0);
   const bitmap=preview.transferToImageBitmap();self.postMessage({type:'preview',id:job.id,bitmap},[bitmap]);
@@ -15565,6 +15623,7 @@ function workerOrbitProxyPaint(job,output){
 }
 
 async function workerRender(job){
+  if(workerSuperseded(job))return;
   Object.assign(workerEnvironment,job.environment,{width:job.width,height:job.height});Object.assign(screen,{width:job.environment.screenWidth,height:job.environment.screenHeight});
   if(workerSceneKey!==job.sceneKey){if(workerSnapshot?.sceneKey!==job.sceneKey){self.postMessage({type:'cancelled',id:job.id});return;}const oldProject=S.project,oldPid=S.pid;S.project=workerSnapshot.project;S.pid=job.pid;S.rev=(S.rev||0)+1;WALL_H=Math.max(WALL_H_MIN,S.project.wh||3);workerSceneKey=job.sceneKey;V3.fullFrame=false;
     // Power and colour are intentionally absent from geometry keys. Apply
@@ -15574,7 +15633,7 @@ async function workerRender(job){
   T3.quality=job.quality;S.view=job.kind==='orbit'?'3d':'cams';S.ov.lit=job.lit;S.activeCam=job.camera?.id||null;
   const started=performance.now(),progressive=job.kind==='camera'&&job.options?.planPreview&&!job.moving;
   if(!t3init(job.kind==='orbit'&&job.orbitProxy))throw Error('Offscreen WebGL недоступен');
-  const output=new OffscreenCanvas(job.width,job.height);
+  let output=job.kind==='orbit'&&job.moving&&!job.orbitProxy?null:new OffscreenCanvas(job.width,job.height);
   if(job.kind==='orbit'&&job.orbitProxy){
     try{
       workerOrbitProxyPaint(job,output);
@@ -15624,7 +15683,7 @@ async function workerRender(job){
       const field=job.kind==='camera'?cameraField(job.camera):null;
       const camera=field?new THREE.PerspectiveCamera(field.vertical/RAD,field.aspect,.05,100):V3.camera;
       if(field)t3aim(camera,job.camera);
-      const changed=await meterExposure(entry,output,camera,job.width,job.height);
+      const changed=await meterExposure(entry,output,camera,job.width,job.height,()=>workerJobObsolete(job));
       if(workerSuperseded(job))return;
       if(changed){if(job.kind==='orbit')draw3();else renderFrame(output,job.camera,cameraOptions);}
       }
@@ -15639,16 +15698,27 @@ async function workerRender(job){
     if(job.kind==='orbit'&&!job.moving&&!v3Phone()&&t3SupportsShadowHistory(T3.r)){
       v3AccumReset();
       for(let i=0;i<V3_ACCUM_FRAMES;i++){if(workerSuperseded(job))return;v3AccumAfter(T3.r,T3.scene,V3.camera);await workerPause();}
+      if(workerSuperseded(job))return;
       v3AccumPresent(T3.r,T3.scene,V3.camera);
     }
+    let bitmap,directBitmap=false;
     if(job.kind==='orbit'){
-      output.width=T3.r.domElement.width;output.height=T3.r.domElement.height;
-      output.getContext('2d',{willReadFrequently:true}).drawImage(T3.r.domElement,0,0);
+      const source=T3.r.domElement;
+      // Interactive frames do not need a CPU-backed Canvas2D readback.
+      if(job.moving&&typeof source.transferToImageBitmap==='function'){
+        try{bitmap=source.transferToImageBitmap();directBitmap=true;}catch(e){/* keep the legacy path for drivers that cannot transfer */}
+      }
+      if(!bitmap){
+        output=output||new OffscreenCanvas(source.width,source.height);
+        output.width=source.width;output.height=source.height;
+        output.getContext('2d',{willReadFrequently:!job.moving}).drawImage(source,0,0);
+      }
     }
-    const bitmap=output.transferToImageBitmap();self.postMessage({type:'frame',id:job.id,bitmap,width:bitmap.width,height:bitmap.height,stats:{renderer:!!T3.r,moving:!!job.moving,kind:job.kind,models:[HUMAN.state,HUMAN.fState],tablet:t3TouchTablet(),compat:!!T3.compatLighting,quality:T3.quality,shaderError:T3.shaderError,history:t3SupportsShadowHistory(T3.r),ms:performance.now()-started}},[bitmap]);
+    if(!bitmap)bitmap=output.transferToImageBitmap();
+    self.postMessage({type:'frame',id:job.id,bitmap,width:bitmap.width,height:bitmap.height,stats:{directBitmap,renderer:!!T3.r,moving:!!job.moving,kind:job.kind,models:[HUMAN.state,HUMAN.fState],tablet:t3TouchTablet(),compat:!!T3.compatLighting,quality:T3.quality,shaderError:T3.shaderError,history:t3SupportsShadowHistory(T3.r),ms:performance.now()-started}},[bitmap]);
   }finally{V3.exporting=false;V3.drag=null;V3.motionUntil=0;}
 }
-self.onmessage=e=>{const job=e.data;if(job.type==='scene'){workerSnapshot=job;workerQueue=workerQueue.filter(old=>{if(old.sceneKey===job.sceneKey)return true;self.postMessage({type:'cancelled',id:old.id});return false;});return;}if(job.type!=='render')return;if(job.priority===2||job.priority===3)workerQueue=workerQueue.filter(old=>{if(old.priority!==job.priority)return true;self.postMessage({type:'cancelled',id:old.id});return false;});workerQueue.push(job);workerQueue.sort((a,b)=>b.priority-a.priority);if(!workerRunning)workerPump();};
+self.onmessage=e=>{const job=e.data;if(job.type==='scene'){workerSnapshot=job;workerQueue=workerQueue.filter(old=>{if(old.sceneKey===job.sceneKey)return true;self.postMessage({type:'cancelled',id:old.id});return false;});return;}if(job.type==='orbit-interrupt'){workerOrbitInterrupted=Math.max(workerOrbitInterrupted,job.through);return;}if(job.type!=='render')return;if(job.priority===2||job.priority===3)workerQueue=workerQueue.filter(old=>{if(old.priority!==job.priority)return true;self.postMessage({type:'cancelled',id:old.id});return false;});workerQueue.push(job);workerQueue.sort((a,b)=>b.priority-a.priority);if(!workerRunning)workerPump();};
 async function workerPump(){workerRunning=true;while(workerQueue.length){const job=workerQueue.shift();try{await workerRender(job);}catch(e){self.postMessage({type:'error',id:job.id,message:e.message,stack:e.stack});}}workerRunning=false;}
 self.postMessage({type:'ready'});
 
