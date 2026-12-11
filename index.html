@@ -7465,12 +7465,12 @@ function renderWorkerStart(){
   if(RENDER_WORKER.worker)return;
   RENDER_WORKER.sceneSent=null;
   const workerURL=new URL('setboard-render.worker.js',document.baseURI);
-  workerURL.searchParams.set('v','mobile-orbit-shadows-2');
+  workerURL.searchParams.set('v','mobile-3d-start-3');
   const worker=RENDER_WORKER.worker=new Worker(workerURL);
   worker.onmessage=e=>{
     const data=e.data;if(data.type==='ready'){RENDER_WORKER.ready=true;return;}
     const job=RENDER_WORKER.pending.get(data.id);if(!job){data.bitmap?.close();return;}
-    if(data.type==='preview'){job.preview?.(data.bitmap);if(!job.preview)data.bitmap?.close();return;}
+    if(data.type==='preview'){job.preview?.(data.bitmap,data.stage);if(!job.preview)data.bitmap?.close();return;}
     RENDER_WORKER.pending.delete(data.id);
     if(data.type==='cancelled'){job.reject(Object.assign(Error('Replaced frame'),{name:'AbortError'}));return;}
     if(data.type==='error'){RENDER_WORKER.error=data.message;job.reject(Error(data.message));return;}
@@ -7547,6 +7547,7 @@ function renderWorkerOrbit(){
   if(V3.workerKey===key){V3.dirty=false;return;}V3.workerPending=key;V3.workerInterrupted=null;V3.workerMoving=moving;V3.dirty=false;
   const poseToken=[V3.az,V3.el,V3.dist,V3.tgt.toArray()].join('|'),project=S.project,input=V3.workerInput,sentAt=performance.now();
   const orbitProxy=proxy3Enabled()&&!V3.fullFrame&&objs().length>0,proxyOnly=orbitProxy&&moving;
+  let detailShown=false;
   const present=(bitmap,draft)=>{
     if(S.view!=='3d'||S.project!==project||frameSceneKey()!==sceneToken||
       (!moving&&(input!==V3.workerInput||v3OrbitMoving()||poseToken!==[V3.az,V3.el,V3.dist,V3.tgt.toArray()].join('|')))||(draft&&V3.fullFrame))return false;
@@ -7559,11 +7560,23 @@ function renderWorkerOrbit(){
     return true;
   };
   renderWorkerRequest('orbit',width,height,{moving,orbitProxy,proxyOnly,lit:V3.lit,pose:{az:V3.az,el:V3.el,dist:V3.dist,tgt:V3.tgt.toArray()},
-    onPreview:bitmap=>{try{present(bitmap,true);}finally{bitmap.close();}}
+    onPreview:(bitmap,stage)=>{try{
+      const detailed=stage==='orbit-detailed';
+      if(present(bitmap,!detailed)&&detailed)detailShown=true;
+    }finally{bitmap.close();}}
   }).then(bitmap=>{
     if(V3.workerPending===key)V3.workerPending=null;
     try{if(present(bitmap,proxyOnly)&&budget&&!proxyOnly)workerOrbitMotionSample(budget,performance.now()-sentAt);}finally{bitmap.close();V3.dirty=true;}
-  }).catch(e=>{if(V3.workerPending===key)V3.workerPending=null;if(e.name==='AbortError')V3.dirty=true;else v3FailLoad(e.message);});
+  }).catch(e=>{
+    if(V3.workerPending!==key)return;
+    V3.workerPending=null;
+    if(e.name==='AbortError'){V3.dirty=true;return;}
+    if(S.view!=='3d'||S.project!==project||frameSceneKey()!==sceneToken)return;
+    if(detailShown){
+      console.warn('3D refinement:',e.message);
+      toast('3D открыт. Не удалось завершить улучшение кадра.');
+    }else v3FailLoad(e.message);
+  });
 }
 // ----- builders -----
 const WIN_SILL = 0.9, winSill = (o) => o.floor ? 0 : WIN_SILL, winMaxH = (o) => WALL_H - 0.1 - winSill(o), winTop = (o) => Math.min(WALL_H - 0.1, winSill(o) + (o.h || 1.2)),   // «окно в пол» — без подоконника
@@ -13495,7 +13508,7 @@ function drawExposureThumbnail(cv,frame){
   const dest=cv.getContext('2d');dest.imageSmoothingEnabled=true;dest.imageSmoothingQuality='high';dest.drawImage(source,0,0,cv.width,cv.height);
 }
 
-function meterExposure(entry, source, cam, sourceW, sourceH, cancelled) {
+function meterExposure(entry, source, cam, sourceW, sourceH, cancelled, maxTime=0) {
   if (entry.pending) return entry.pending;
   if (entry.measured || performance.now() < entry.due || sceneAssetsPending()||planPreviewMotion()) return null;
   const current = exposureValue(entry);
@@ -13504,7 +13517,20 @@ function meterExposure(entry, source, cam, sourceW, sourceH, cancelled) {
   const busy=()=>planPreviewMotion()||T3.compileBusy||T3.pendingBuild||V3.motionUntil>performance.now()||(mobile3d&&(v3OrbitMoving()||performance.now()-lastAct<(phone3d?1200:250)))||(phone3d&&(performance.now()<(V3.meterNotBefore||0)||v3DisplayBusy()));
   const probeDelay=phone3d?180:mobile3d?85:24;
   const estimate = viewExposure(T3.r, T3.scene, true);
-  const valid = () => !cancelled?.() && exposureState === entry && S.pid === entry.project && exposureLightKey() === entry.token&&(!mobile3d||S.view==='3d');
+  const deadline=maxTime>0?performance.now()+maxTime:Infinity;
+  const valid = () => performance.now()<deadline && !cancelled?.() && exposureState === entry && S.pid === entry.project && exposureLightKey() === entry.token&&(!mobile3d||S.view==='3d');
+  // A driver can leave the asynchronous pixel read pending indefinitely.
+  // This bounded orbit meter must not keep the worker's render queue blocked.
+  const readProbe=(v,value)=>{
+    const task=probeExposureScene(v.pc,v.width,v.height,estimate,value,{...v,asyncRead:mobile3d});
+    if(!maxTime)return task;
+    let timer;
+    const stopped=new Promise(resolve=>{
+      const check=()=>{if(!valid())resolve(null);else timer=setTimeout(check,Math.min(50,Math.max(1,deadline-performance.now())));};
+      check();
+    });
+    return Promise.race([task,stopped]).finally(()=>clearTimeout(timer));
+  };
   const samples = [];
   entry.pending = (async () => {
     const probe=Math.min(.18,Math.max(.06,estimate));
@@ -13518,7 +13544,7 @@ function meterExposure(entry, source, cam, sourceW, sourceH, cancelled) {
       await new Promise(resolve=>setTimeout(resolve,probeDelay));
       while(valid()&&busy())await new Promise(resolve=>setTimeout(resolve,80));
       if(!valid()||!T3.lit)return false;
-      const result=await probeExposureScene(v.pc,v.width,v.height,estimate,probe,{...v,asyncRead:mobile3d});
+      const result=await readProbe(v,probe);
       if(result)samples.push({view:v,stats:result.stats});
     }
     if (!valid() || !samples.length) return false;
@@ -13534,7 +13560,7 @@ function meterExposure(entry, source, cam, sourceW, sourceH, cancelled) {
         await new Promise(resolve=>setTimeout(resolve,probeDelay));
         while(valid()&&busy())await new Promise(resolve=>setTimeout(resolve,80));
         if(!valid()||!T3.lit)return false;
-        const result=await probeExposureScene(v.pc,v.width,v.height,estimate,next,{...v,asyncRead:mobile3d});
+        const result=await readProbe(v,next);
         if(result)row.stats=result.stats;
       }
       const verified=exposureTarget(samples.map(row=>row.stats));

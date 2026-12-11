@@ -5726,12 +5726,12 @@ function renderWorkerStart(){
   if(RENDER_WORKER.worker)return;
   RENDER_WORKER.sceneSent=null;
   const workerURL=new URL('setboard-render.worker.js',document.baseURI);
-  workerURL.searchParams.set('v','mobile-orbit-shadows-2');
+  workerURL.searchParams.set('v','mobile-3d-start-3');
   const worker=RENDER_WORKER.worker=new Worker(workerURL);
   worker.onmessage=e=>{
     const data=e.data;if(data.type==='ready'){RENDER_WORKER.ready=true;return;}
     const job=RENDER_WORKER.pending.get(data.id);if(!job){data.bitmap?.close();return;}
-    if(data.type==='preview'){job.preview?.(data.bitmap);if(!job.preview)data.bitmap?.close();return;}
+    if(data.type==='preview'){job.preview?.(data.bitmap,data.stage);if(!job.preview)data.bitmap?.close();return;}
     RENDER_WORKER.pending.delete(data.id);
     if(data.type==='cancelled'){job.reject(Object.assign(Error('Replaced frame'),{name:'AbortError'}));return;}
     if(data.type==='error'){RENDER_WORKER.error=data.message;job.reject(Error(data.message));return;}
@@ -5808,6 +5808,7 @@ function renderWorkerOrbit(){
   if(V3.workerKey===key){V3.dirty=false;return;}V3.workerPending=key;V3.workerInterrupted=null;V3.workerMoving=moving;V3.dirty=false;
   const poseToken=[V3.az,V3.el,V3.dist,V3.tgt.toArray()].join('|'),project=S.project,input=V3.workerInput,sentAt=performance.now();
   const orbitProxy=proxy3Enabled()&&!V3.fullFrame&&objs().length>0,proxyOnly=orbitProxy&&moving;
+  let detailShown=false;
   const present=(bitmap,draft)=>{
     if(S.view!=='3d'||S.project!==project||frameSceneKey()!==sceneToken||
       (!moving&&(input!==V3.workerInput||v3OrbitMoving()||poseToken!==[V3.az,V3.el,V3.dist,V3.tgt.toArray()].join('|')))||(draft&&V3.fullFrame))return false;
@@ -5820,11 +5821,23 @@ function renderWorkerOrbit(){
     return true;
   };
   renderWorkerRequest('orbit',width,height,{moving,orbitProxy,proxyOnly,lit:V3.lit,pose:{az:V3.az,el:V3.el,dist:V3.dist,tgt:V3.tgt.toArray()},
-    onPreview:bitmap=>{try{present(bitmap,true);}finally{bitmap.close();}}
+    onPreview:(bitmap,stage)=>{try{
+      const detailed=stage==='orbit-detailed';
+      if(present(bitmap,!detailed)&&detailed)detailShown=true;
+    }finally{bitmap.close();}}
   }).then(bitmap=>{
     if(V3.workerPending===key)V3.workerPending=null;
     try{if(present(bitmap,proxyOnly)&&budget&&!proxyOnly)workerOrbitMotionSample(budget,performance.now()-sentAt);}finally{bitmap.close();V3.dirty=true;}
-  }).catch(e=>{if(V3.workerPending===key)V3.workerPending=null;if(e.name==='AbortError')V3.dirty=true;else v3FailLoad(e.message);});
+  }).catch(e=>{
+    if(V3.workerPending!==key)return;
+    V3.workerPending=null;
+    if(e.name==='AbortError'){V3.dirty=true;return;}
+    if(S.view!=='3d'||S.project!==project||frameSceneKey()!==sceneToken)return;
+    if(detailShown){
+      console.warn('3D refinement:',e.message);
+      toast('3D открыт. Не удалось завершить улучшение кадра.');
+    }else v3FailLoad(e.message);
+  });
 }
 
 // ----- builders -----
@@ -11782,7 +11795,7 @@ function drawExposureThumbnail(cv,frame){
   const dest=cv.getContext('2d');dest.imageSmoothingEnabled=true;dest.imageSmoothingQuality='high';dest.drawImage(source,0,0,cv.width,cv.height);
 }
 
-function meterExposure(entry, source, cam, sourceW, sourceH, cancelled) {
+function meterExposure(entry, source, cam, sourceW, sourceH, cancelled, maxTime=0) {
   if (entry.pending) return entry.pending;
   if (entry.measured || performance.now() < entry.due || sceneAssetsPending()||planPreviewMotion()) return null;
   const current = exposureValue(entry);
@@ -11791,7 +11804,20 @@ function meterExposure(entry, source, cam, sourceW, sourceH, cancelled) {
   const busy=()=>planPreviewMotion()||T3.compileBusy||T3.pendingBuild||V3.motionUntil>performance.now()||(mobile3d&&(v3OrbitMoving()||performance.now()-lastAct<(phone3d?1200:250)))||(phone3d&&(performance.now()<(V3.meterNotBefore||0)||v3DisplayBusy()));
   const probeDelay=phone3d?180:mobile3d?85:24;
   const estimate = viewExposure(T3.r, T3.scene, true);
-  const valid = () => !cancelled?.() && exposureState === entry && S.pid === entry.project && exposureLightKey() === entry.token&&(!mobile3d||S.view==='3d');
+  const deadline=maxTime>0?performance.now()+maxTime:Infinity;
+  const valid = () => performance.now()<deadline && !cancelled?.() && exposureState === entry && S.pid === entry.project && exposureLightKey() === entry.token&&(!mobile3d||S.view==='3d');
+  // A driver can leave the asynchronous pixel read pending indefinitely.
+  // This bounded orbit meter must not keep the worker's render queue blocked.
+  const readProbe=(v,value)=>{
+    const task=probeExposureScene(v.pc,v.width,v.height,estimate,value,{...v,asyncRead:mobile3d});
+    if(!maxTime)return task;
+    let timer;
+    const stopped=new Promise(resolve=>{
+      const check=()=>{if(!valid())resolve(null);else timer=setTimeout(check,Math.min(50,Math.max(1,deadline-performance.now())));};
+      check();
+    });
+    return Promise.race([task,stopped]).finally(()=>clearTimeout(timer));
+  };
   const samples = [];
   entry.pending = (async () => {
     const probe=Math.min(.18,Math.max(.06,estimate));
@@ -11805,7 +11831,7 @@ function meterExposure(entry, source, cam, sourceW, sourceH, cancelled) {
       await new Promise(resolve=>setTimeout(resolve,probeDelay));
       while(valid()&&busy())await new Promise(resolve=>setTimeout(resolve,80));
       if(!valid()||!T3.lit)return false;
-      const result=await probeExposureScene(v.pc,v.width,v.height,estimate,probe,{...v,asyncRead:mobile3d});
+      const result=await readProbe(v,probe);
       if(result)samples.push({view:v,stats:result.stats});
     }
     if (!valid() || !samples.length) return false;
@@ -11821,7 +11847,7 @@ function meterExposure(entry, source, cam, sourceW, sourceH, cancelled) {
         await new Promise(resolve=>setTimeout(resolve,probeDelay));
         while(valid()&&busy())await new Promise(resolve=>setTimeout(resolve,80));
         if(!valid()||!T3.lit)return false;
-        const result=await probeExposureScene(v.pc,v.width,v.height,estimate,next,{...v,asyncRead:mobile3d});
+        const result=await readProbe(v,next);
         if(result)row.stats=result.stats;
       }
       const verified=exposureTarget(samples.map(row=>row.stats));
@@ -15590,6 +15616,7 @@ THREE.TextureLoader.prototype.load=function(url,onLoad,_progress,onError){
 };
 let workerQueue=[],workerRunning=false,workerSceneKey='',workerSnapshot=null,workerOrbitInterrupted=0;
 const workerPause=()=>new Promise(r=>setTimeout(r,16));
+const WORKER_FIRST_DETAIL_PIXELS=1000000,WORKER_ORBIT_METER_MS=12000;
 function workerJobObsolete(job){
   if(job.kind==='orbit'&&!job.moving&&job.id<=workerOrbitInterrupted)return true;
   const next=workerQueue[0];
@@ -15598,9 +15625,9 @@ function workerJobObsolete(job){
     next.kind==='orbit'&&next.moving&&job.kind==='orbit'&&!job.moving);
 }
 function workerSuperseded(job){if(!workerJobObsolete(job))return false;self.postMessage({type:'cancelled',id:job.id});return true;}
-function workerPreview(job,output){
+function workerPreview(job,output,stage){
   const preview=new OffscreenCanvas(output.width,output.height);preview.getContext('2d').drawImage(output,0,0);
-  const bitmap=preview.transferToImageBitmap();self.postMessage({type:'preview',id:job.id,bitmap},[bitmap]);
+  const bitmap=preview.transferToImageBitmap();self.postMessage({type:'preview',id:job.id,stage,bitmap},[bitmap]);
 }
 async function workerDraft(job,output,started,quick=false){
   while(true){
@@ -15632,6 +15659,9 @@ async function workerRender(job){
   }
   T3.quality=job.quality;S.view=job.kind==='orbit'?'3d':'cams';S.ov.lit=job.lit;S.activeCam=job.camera?.id||null;
   const started=performance.now(),progressive=job.kind==='camera'&&job.options?.planPreview&&!job.moving;
+  const touchOrbit=job.kind==='orbit'&&job.environment.touch&&!job.moving;
+  const firstDetail=touchOrbit&&job.orbitProxy&&!job.proxyOnly;
+  const firstScale=firstDetail&&t3TouchTablet()?Math.min(1,Math.sqrt(WORKER_FIRST_DETAIL_PIXELS/(job.width*job.height))):1;
   if(!t3init(job.kind==='orbit'&&job.orbitProxy))throw Error('Offscreen WebGL недоступен');
   let output=job.kind==='orbit'&&job.moving&&!job.orbitProxy?null:new OffscreenCanvas(job.width,job.height);
   if(job.kind==='orbit'&&job.orbitProxy){
@@ -15662,6 +15692,8 @@ async function workerRender(job){
   if(job.kind==='orbit'){
     V3.r=T3.r;V3.lit=job.lit;Object.assign(V3,job.pose);V3.tgt=V(...job.pose.tgt);V3.mobileFinal=!job.moving;V3.drag=job.moving?{worker:true}:null;V3.motionUntil=0;V3.exporting=!job.moving;
   }
+  if(firstScale<1)Object.assign(workerEnvironment,{width:Math.max(50,Math.floor(job.width*firstScale)),height:Math.max(50,Math.floor(job.height*firstScale))});
+  let firstDetailSent=false;
   try{
     // Show new geometry/direct lighting before radiosity and exposure metering.
     // Keep the output canvas intact: transferToImageBitmap clears its contents.
@@ -15673,17 +15705,31 @@ async function workerRender(job){
       if(performance.now()-started>120000)throw Error('Не удалось подготовить 3D-кадр');
       const ready=job.kind==='orbit'?draw3():renderFrame(output,job.camera,cameraOptions);
       if(T3.failed)throw Error('Не удалось подготовить WebGL-сцену');
-      if(ready&&!T3.pendingBuild&&!T3.compileBusy&&!V3.firstFrame&&!workerEnvironment.pendingImages)break;
+      if(touchOrbit&&T3.shaderError&&T3.compatLighting)throw Error('Не удалось подготовить материалы в совместимом режиме');
+      if(ready&&!T3.pendingBuild&&!T3.compileBusy&&!V3.firstFrame){
+        // The detailed view is usable before the final size or auto exposure.
+        if(firstDetail&&!firstDetailSent){
+          firstDetailSent=true;
+          workerPreview(job,T3.r.domElement,'orbit-detailed');
+          if(firstScale<1){
+            Object.assign(workerEnvironment,{width:job.width,height:job.height});
+            await workerPause();continue;
+          }
+        }
+        if(!workerEnvironment.pendingImages)break;
+      }
       await workerPause();
     }
     if(progressive){workerPreview(job,output);await workerPause();}
     if(job.lit&&!job.moving&&!job.options?.thumbnail){
       const entry=frameExposure(T3.r,T3.scene);
-      if(!entry.measured){entry.due=0;
+      if(!entry.measured&&(!touchOrbit||!entry.orbitMeterDeferred)){entry.due=0;
       const field=job.kind==='camera'?cameraField(job.camera):null;
       const camera=field?new THREE.PerspectiveCamera(field.vertical/RAD,field.aspect,.05,100):V3.camera;
       if(field)t3aim(camera,job.camera);
-      const changed=await meterExposure(entry,output,camera,job.width,job.height,()=>workerJobObsolete(job));
+      const meterStart=performance.now();
+      const changed=await meterExposure(entry,output,camera,job.width,job.height,()=>workerJobObsolete(job),touchOrbit?WORKER_ORBIT_METER_MS:0);
+      if(touchOrbit&&!entry.measured&&performance.now()-meterStart>=WORKER_ORBIT_METER_MS)entry.orbitMeterDeferred=true;
       if(workerSuperseded(job))return;
       if(changed){if(job.kind==='orbit')draw3();else renderFrame(output,job.camera,cameraOptions);}
       }
