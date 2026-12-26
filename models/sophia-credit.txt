@@ -5,3 +5,7 @@ https://creativecommons.org/licenses/by/4.0/
 
 Adapted for Setboard: compressed base color atlas, standing and seated poses,
 and a material mask for blouse tint and skin color correction.
+Further adaptations include smoothed and simplified meshes, a fixed idle pose,
+roughness and normal maps, and procedural iris shading.
+Setboard also modified the facial geometry and pigmentation, and added
+hair ribbons and directional highlights.
