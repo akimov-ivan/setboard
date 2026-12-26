@@ -1145,8 +1145,6 @@ body[data-view="3d"] .ctrlcard #v3Lit {color:var(--muted);}
 .view-light-switch:after {content:"";position:absolute;top:3px;left:3px;width:13px;height:13px;border-radius:50%;background:var(--muted);}
 #v3Lit[aria-pressed="true"] .view-light-switch {background:var(--brand);}
 #v3Lit[aria-pressed="true"] .view-light-switch:after {left:15px;background:var(--ink);}
-.view-home-icon {margin-left:auto;width:32px;height:32px;display:grid;place-items:center;flex:none;border-radius:var(--r-btn);color:var(--muted);}
-#v3Home:hover .view-home-icon {background:color-mix(in srgb,var(--fg) 11%,transparent);color:var(--fg);}
 body[data-view="plan"] .exposure-control {display:none;}
 body[data-view="cams"] .ctrlcard {display:flex !important;}
 @media(max-width:760px){.exposure-control button {width:40px;height:40px;}body[data-view="3d"] .ctrlcard .d3-only {min-height:42px;}}
@@ -1245,7 +1243,7 @@ body[data-view="plan"] { background:var(--canvas); }
 .tools .rtool:hover { background:var(--steel-lens); color:var(--steel-lens-fg); border-color:var(--steel-edge); box-shadow:0 3px 9px var(--steel-shadow); }
 .tools .rsep { background:var(--hair); }
 .btn,.menu .mi,.lchip,.inspector .del,.pill,.chipb { border-radius:999px; }
-:is(.iconbtn,.mbtn,.ins-x,.light-toggle,.stp,.sub-back,.menu-x,.pip-x,.dlg-close,.ibtn,.camadd,.view-home-icon,.exposure-control button) { border-radius:50%; }
+:is(.iconbtn,.mbtn,.ins-x,.light-toggle,.stp,.sub-back,.menu-x,.pip-x,.dlg-close,.ibtn,.camadd,.exposure-control button) { border-radius:50%; }
 .btn:not(.primary):not(.del),.inspector .stp,.inspector .light-toggle:not([aria-pressed="true"]) { background:var(--steel-tile); border:1px solid var(--hair2); }
 @media(hover:hover) {
   :is(.iconbtn,.mbtn,.ins-x,.sub-back,.menu-x,.pip-x,.dlg-close):hover { background:var(--active); color:var(--fg); }
@@ -1311,11 +1309,32 @@ body[data-view="plan"] { background:var(--canvas); }
 .ctrlcard .rtool { border-radius:50%; background:var(--steel-tile); color:var(--fg); border:1px solid var(--steel-edge); box-shadow:inset 0 1px 1px var(--steel-rim); }
 .ctrlcard .rtool[aria-pressed="true"] { background:var(--steel-lens); color:var(--steel-lens-fg); border-color:var(--steel-input-border); }
 #v3wrap { inset:0; border:0; border-radius:0; box-shadow:none; overflow:hidden; }
+#v3Home {
+  position:absolute;
+  left:max(16px, env(safe-area-inset-left, 0px));
+  bottom:max(16px, env(safe-area-inset-bottom, 0px));
+  z-index:2;
+  box-sizing:border-box;
+  width:44px;
+  height:44px;
+  padding:0;
+  border:1px solid #a1b0c28c;
+  border-radius:50%;
+  background:linear-gradient(145deg,#596d83fc,#35485cfa);
+  color:#f0f5ff;
+  box-shadow:0 6px 16px #0004,inset 0 1px 1px #fff5;
+}
+#v3Home svg { width:22px; height:22px; }
+#v3Home:has(+ #v3Empty:not([hidden])) { display:none; }
+#v3Home:hover { background:#566c82; }
+@media(max-width:700px), (pointer:coarse) and (max-height:520px) {
+  #v3Home { left:max(12px, env(safe-area-inset-left, 0px)); bottom:calc(76px + env(safe-area-inset-bottom, 0px)); }
+}
 body[data-view="cams"] .camview .frame { border-radius:26px; overflow:hidden; }
 body:is([data-view="3d"],[data-view="cams"]) .ctrlcard { --fg:#f0f5ff; --muted:#e0e8f7; --hair:#dbe5ff30; --brand:#91a5b8; --ink:#fff; background:linear-gradient(145deg,#596d83fc,#35485cfa); border:1px solid #a1b0c28c; border-radius:26px; box-shadow:0 10px 24px #0004,inset 0 1px 1px #fff7; }
 .view-light-switch { background:#778492; }
 #v3Lit[aria-pressed="true"] .view-light-switch::after { background:#fff; }
-.exposure-control button,.view-home-icon { border:1px solid #ffffff3d; background:#ffffff0d; }
+.exposure-control button { border:1px solid #ffffff3d; background:#ffffff0d; }
 .exposure-control button:hover:not(:disabled) { background:#ffffff33; }
 .camview .camcard { background:transparent; border:1px solid transparent; padding:7px; border-radius:20px; }
 .camview .camcard[aria-current="true"] { background:var(--steel-lens); color:var(--steel-lens-fg); outline:1px solid var(--steel-edge); border-color:var(--steel-edge); box-shadow:0 4px 9px var(--steel-shadow),inset 0 1px 1px var(--steel-rim); }
@@ -1508,17 +1527,15 @@ body[data-view="cams"] .ctrlcard {
   body:is([data-view="3d"],[data-view="cams"]) .tools #menuBtn { order:-1; margin-right:auto; }
   body:is([data-view="3d"],[data-view="cams"]) .mobile-view-tools { justify-content:flex-end; gap:8px; }
   .mobile-view-tools #mobileLight { order:0; }
-  .mobile-view-tools #mobileHome { order:1; }
   .mobile-view-tools #mobileExp { order:2; }
   .mobile-view-tools .rtool { font-size:14px; }
-  body[data-view="cams"] #mobileHome { display:none; }
   body[data-view="cams"] #mobileLight { display:none; }
   body:is([data-view="3d"],[data-view="cams"]) .ctrlcard { display:none!important; }
   body:is([data-view="3d"],[data-view="cams"]).mobile-exp-open .ctrlcard {
     display:flex!important; position:fixed; right:12px; bottom:calc(80px + env(safe-area-inset-bottom,0px));
     margin:0; width:208px; z-index:65; visibility:visible;
   }
-  body.mobile-exp-open .ctrlcard :is(#v3Lit,#v3Home) { display:none!important; }
+  body.mobile-exp-open .ctrlcard #v3Lit { display:none!important; }
   body.mobile-exp-open .exposure-control { padding-bottom:0; }
   body.mobile-exp-open .exposure-label { display:none; }
   body.mobile-exp-open .exposure-stepper { width:100%; justify-content:space-between; }
@@ -1722,6 +1739,7 @@ body[data-view="plan"] .ctrlcard :is(#lyGrid,#lyCones,#lyLight)[aria-pressed="tr
 
     <section class="main" id="view3d" hidden>
       <div class="stagewrap" id="v3wrap">
+        <button class="rtool" type="button" id="v3Home" title="Исходный вид" aria-label="Исходный вид"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 9V3.8H9M15 3.8h5.2V9M20.2 15v5.2H15M9 20.2H3.8V15"/></svg></button>
         <div class="planempty" id="v3Empty" hidden><p class="t">Сцена пуста</p><p>Расставьте стены, героев, свет и камеры на «Схеме» — здесь они появятся в 3D.</p><button class="btn primary" id="v3ToPlan">Перейти к схеме</button></div>
       </div>
     </section>
@@ -1755,7 +1773,6 @@ body[data-view="plan"] .ctrlcard :is(#lyGrid,#lyCones,#lyLight)[aria-pressed="tr
       <button class="rtool d3-only" id="v3Lit" aria-pressed="true" title="Освещение" aria-label="Освещение"><span>Освещение</span><span class="view-light-switch" aria-hidden="true"></span></button>
 
       <button class="rtool plan-only" id="zFit" title="Исходный вид" aria-label="Исходный вид"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.8 9V3.8H9M15 3.8h5.2V9M20.2 15v5.2H15M9 20.2H3.8V15"/></svg></button>
-      <button class="rtool d3-only" id="v3Home" title="Исходный вид" aria-label="Исходный вид"><span>Исходный вид</span><span class="view-home-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 9V3.8H9M15 3.8h5.2V9M20.2 15v5.2H15M9 20.2H3.8V15"/></svg></span></button>
     </div>
 
     <div class="wallhint" id="wallHint" hidden>
@@ -10380,6 +10397,12 @@ function loadFurniture(){
         const size=geo.boundingBox.getSize(V()),center=geo.boundingBox.getCenter(V());
         if(pack===STUDIO_PACK){
           if(m.name!=='Legs0')geo.translate(-center.x,-center.y,-center.z);
+          // The laptop display uses a CanvasTexture with the opposite V origin
+          // to glTF. Convert the shared panel once, before creating instances.
+          if(m.name==='Glass0'){
+            const uv=geo.attributes.uv;
+            for(let i=0;i<uv.count;i++)uv.setY(i,1-uv.getY(i));
+          }
         }else geo.translate(-center.x,-geo.boundingBox.min.y,-center.z);
         parts.set(m.name,{geo,size});
       });
@@ -17360,13 +17383,12 @@ $('rtPip').onclick = () => addObject('pip');
 document.body.dataset.view = 'plan';
 // Small-screen view controls share the bottom navigation rail.
 const mobileViewTools=document.createElement('span');mobileViewTools.className='mobile-view-tools';
-mobileViewTools.innerHTML=`<button class="rtool" id="mobileExp" aria-label="Коррекция экспозиции" aria-expanded="false" title="Экспозиция">Exp</button><button class="rtool" id="mobileLight" aria-label="Освещение" aria-pressed="true" title="Освещение"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 18h6M10 21h4M8 13a6 6 0 1 1 8 0c-1 1-1 2-1 3H9c0-1 0-2-1-3Z"/></svg></button><button class="rtool" id="mobileHome" aria-label="Исходный вид" title="Исходный вид"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>`;
+mobileViewTools.innerHTML=`<button class="rtool" id="mobileExp" aria-label="Коррекция экспозиции" aria-expanded="false" title="Экспозиция">Exp</button><button class="rtool" id="mobileLight" aria-label="Освещение" aria-pressed="true" title="Освещение"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 18h6M10 21h4M8 13a6 6 0 1 1 8 0c-1 1-1 2-1 3H9c0-1 0-2-1-3Z"/></svg></button>`;
 document.querySelector('.tools').append(mobileViewTools);
 $('mobileExp').onclick=()=>{
   const open=document.body.classList.toggle('mobile-exp-open');
   $('mobileExp').setAttribute('aria-expanded',open);
 };
-$('mobileHome').onclick=()=>$('v3Home').click();
 $('mobileLight').onclick=()=>{
   if(S.view==='3d')$('v3Lit').click();
   else if(S.view==='cams'){S.ov.lit=!S.ov.lit;cameraShadowsCancel(true);renderAll(true);}

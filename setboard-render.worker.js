@@ -8657,6 +8657,12 @@ function loadFurniture(){
         const size=geo.boundingBox.getSize(V()),center=geo.boundingBox.getCenter(V());
         if(pack===STUDIO_PACK){
           if(m.name!=='Legs0')geo.translate(-center.x,-center.y,-center.z);
+          // The laptop display uses a CanvasTexture with the opposite V origin
+          // to glTF. Convert the shared panel once, before creating instances.
+          if(m.name==='Glass0'){
+            const uv=geo.attributes.uv;
+            for(let i=0;i<uv.count;i++)uv.setY(i,1-uv.getY(i));
+          }
         }else geo.translate(-center.x,-geo.boundingBox.min.y,-center.z);
         parts.set(m.name,{geo,size});
       });
@@ -15657,13 +15663,12 @@ $('rtPip').onclick = () => addObject('pip');
 document.body.dataset.view = 'plan';
 // Small-screen view controls share the bottom navigation rail.
 const mobileViewTools=document.createElement('span');mobileViewTools.className='mobile-view-tools';
-mobileViewTools.innerHTML=`<button class="rtool" id="mobileExp" aria-label="Коррекция экспозиции" aria-expanded="false" title="Экспозиция">Exp</button><button class="rtool" id="mobileLight" aria-label="Освещение" aria-pressed="true" title="Освещение"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 18h6M10 21h4M8 13a6 6 0 1 1 8 0c-1 1-1 2-1 3H9c0-1 0-2-1-3Z"/></svg></button><button class="rtool" id="mobileHome" aria-label="Исходный вид" title="Исходный вид"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>`;
+mobileViewTools.innerHTML=`<button class="rtool" id="mobileExp" aria-label="Коррекция экспозиции" aria-expanded="false" title="Экспозиция">Exp</button><button class="rtool" id="mobileLight" aria-label="Освещение" aria-pressed="true" title="Освещение"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 18h6M10 21h4M8 13a6 6 0 1 1 8 0c-1 1-1 2-1 3H9c0-1 0-2-1-3Z"/></svg></button>`;
 document.querySelector('.tools').append(mobileViewTools);
 $('mobileExp').onclick=()=>{
   const open=document.body.classList.toggle('mobile-exp-open');
   $('mobileExp').setAttribute('aria-expanded',open);
 };
-$('mobileHome').onclick=()=>$('v3Home').click();
 $('mobileLight').onclick=()=>{
   if(S.view==='3d')$('v3Lit').click();
   else if(S.view==='cams'){S.ov.lit=!S.ov.lit;cameraShadowsCancel(true);renderAll(true);}
