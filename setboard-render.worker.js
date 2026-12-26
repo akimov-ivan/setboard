@@ -5254,18 +5254,19 @@ function modelsChanged() {
 }
 function loadNeededModels() {
   if(renderWorkerEnabled())return;
-  humansLoad(); plantLoad(); chairLoad(); curtainLoad(); cabinetLoad(); christmasTreeLoad();
+  humansLoad(); plantLoad(); loadFurniture(); armchairLoad(); curtainLoad(); christmasTreeLoad();
 }
 // Не запускаем дорогую первую компиляцию промежуточного комплекта моделей.
 function sceneAssetsPending(){
   if(renderWorkerEnabled())return false;
-  if(humansPending()||modelRefreshTimer)return true;
+  if(STUDIO_PACK.state==="loading"||humansPending()||modelRefreshTimer)return true;
   const objects=objs();
   if(objects.some(o=>o.type==='hero'&&o.sex!=='f')&&(HUMAN.lodState==='loading'||Object.values(TEXL).some(t=>t.userData.loading)))return true;
   return objects.some(o=>o.type==='prop'&&(
-    (o.kind==='plant'&&PLANT.states[plantKey(o)]==='loading')||
+    ((o.kind==='plant'||o.kind==='tree')&&PLANT.states[plantKey(o)]==='loading')||
+    (o.kind==='armchair'&&ARMCHAIR.state==='loading')||
     (o.kind==='christmas_tree'&&CHRISTMAS_TREE.state==='loading')||
-    (o.kind==='ochair'&&CHAIR.state==='loading')||(o.kind==='curtain'&&CURTAIN_MODEL.state==='loading')||(o.kind==='cabinet'&&CABINET.loading)
+    furniturePack(o)?.state==='loading'||(o.kind==='curtain'&&CURTAIN_MODEL.state==='loading')
   ));
 }
 const has3 = () => !!window.THREE && !T3.failed;
@@ -7409,7 +7410,7 @@ function plantSetHeight(o, height) {
 function plantSetVariant(o, key) { o.plant = plantSpec(key)[0]; plantSetHeight(o, plantSpec(key)[2]); }
 const PLANT = { variants: {}, lods: {}, states: {} };
 const PLANT_LOD_KEYS=new Set(['monstera','haworthia','fern']);
-const plantKey = o => plantSpec(o.plant || 'monstera')[0];
+const plantKey = o => o.kind==='tree'?'palm':plantSpec(o.plant || 'monstera')[0];
 function plantStandard(x) {
   if (!x || !x.isMeshPhysicalMaterial) return x;
   const n = new THREE.MeshStandardMaterial().copy(x);
@@ -7426,7 +7427,7 @@ function plantMesh(m) {
   });
 }
 function plantLoad() {
-  const plants = objs().filter(o => o.type === 'prop' && o.kind === 'plant');
+  const plants = objs().filter(o => o.type === 'prop' && (o.kind === 'plant'||o.kind==='tree'));
   if (!plants.length) return;
   if (!has3() || !THREE.GLTFLoader) return;
   const loader = new THREE.GLTFLoader();
@@ -7513,60 +7514,6 @@ function christmasTreeInstance(w, d, h) {
   const scale = V(w / Math.max(size.x, 1e-6), h / Math.max(size.y, 1e-6), d / Math.max(size.z, 1e-6));
   p.scale.copy(scale);p.position.set(-center.x*scale.x,-b.min.y*scale.y,-center.z*scale.z);
   return plantDetailLevels(p,CHRISTMAS_TREE.lod,h);
-}
-const CHAIR = { model: null, started: false, state: 'idle' };
-function chairLoad() {
-  if (!objs().some(o => o.type === 'prop' && o.kind === 'ochair')) return;
-  if (CHAIR.started) return; CHAIR.started = true;
-  if (!has3() || !THREE.GLTFLoader) { CHAIR.state = 'failed'; return; }
-  CHAIR.state = 'loading';
-  new THREE.GLTFLoader().load('models/chair.glb', g => {
-    g.scene.traverse(m => {
-      if (!m.isMesh) return;
-      m.castShadow = true; m.receiveShadow = true; m.userData.shared = true; m.userData.noMerge = true;
-      (Array.isArray(m.material) ? m.material : [m.material]).forEach(x => {
-        if (!x) return;
-        if (x.emissive) { x.emissive.setRGB(0, 0, 0); x.emissiveIntensity = 0; }
-      });
-    });
-    CHAIR.model = g.scene; CHAIR.state = 'ready'; modelsChanged();
-  }, undefined, e => { console.error('chair GLB', e); CHAIR.state = 'failed'; modelsChanged(); });
-}
-function chairInstance(w, d, h) {
-  const p = CHAIR.model.clone(true); p.rotation.y = -85.05 * RAD; p.updateMatrixWorld(true);
-  const b = new THREE.Box3().setFromObject(p), s = b.getSize(new THREE.Vector3());
-  let seat = null; p.traverse(m => { if (m.isMesh && /pellicleSeat/i.test(m.name)) seat = m; });
-  const c = seat ? new THREE.Box3().setFromObject(seat).getCenter(new THREE.Vector3()) : b.getCenter(new THREE.Vector3());
-  const sx = w / Math.max(0.000001, s.x), sy = h / Math.max(0.000001, s.y), sz = d / Math.max(0.000001, s.z);
-  p.scale.set(sx, sy, sz); p.position.set(-c.x * sx, -b.min.y * sy, -c.z * sz);
-  return p;
-}
-const CABINET = { model: null, started: false };
-function cabinetLoad() {
-  if (!objs().some(o => o.type === 'prop' && o.kind === 'cabinet')) return;
-  if (CABINET.started) return; CABINET.started = true;
-  if (!has3() || !THREE.GLTFLoader) return;
-  CABINET.loading=true;
-  new THREE.GLTFLoader().load('models/table_furniture.glb', glb => {
-    glb.scene.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.shared = true; } });
-    CABINET.model = glb.scene; CABINET.loading=false;modelsChanged();
-  }, undefined, e => {CABINET.loading=false;console.error('cabinet GLB',e);modelsChanged();});
-}
-function cabinetInstance(o) {
-  const wrap = new THREE.Group(), n = Math.max(1, Math.round(o.w / 0.6)), cw = o.w / n, col = (furnRow(o) || FURN[1])[2];
-  for (let i = 0; i < n; i++) {
-    const p = CABINET.model.clone(true); p.updateMatrixWorld(true);
-    p.traverse(m => {
-      if (!m.isMesh) return;
-      const name = m.material && m.material.name;
-      if (name === 'blinn2SG' || name === 'initialShadingGroup') m.material = mat('cabinet-body|' + col, col, { roughness: 0.62 });
-      else if (name === 'blinn3SG') m.material = mat('cabinet-handle', '#3A3C40', { roughness: 0.3, metalness: 0.55 });
-    });
-    const b = new THREE.Box3().setFromObject(p), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
-    p.scale.set(cw / Math.max(0.000001, s.x), o.h / Math.max(0.000001, s.y), o.d / Math.max(0.000001, s.z));
-    p.position.set(-o.w / 2 + (i + 0.5) * cw - c.x * p.scale.x, -b.min.y * p.scale.y, -c.z * p.scale.z); wrap.add(p);
-  }
-  return wrap;
 }
 function upholsteryMat(key, col, roughness) {
   const map = canvasTex('fabric-color-v1', 1024, 1024, (c, w, h) => {
@@ -7694,6 +7641,45 @@ async function pictureImageFile(file) {
   } finally { bmp.close(); }
 }
 const FURN_FOOTPRINTS=new Map();
+const ARMCHAIR = { state:'idle', levels:null };
+function armchairLoad() {
+  if (ARMCHAIR.state!=='idle'||!has3()||!THREE.GLTFLoader||!objs().some(o=>o.kind==='armchair')) return;
+  ARMCHAIR.state='loading';
+  new THREE.GLTFLoader().loadAsync('models/armchair.glb').then(({scene})=>{
+    ARMCHAIR.levels=[0,1,2].map(i=>{
+      const body=scene.getObjectByName('Fabric'+i).geometry, feet=scene.getObjectByName('Feet'+i).geometry;
+      body.computeBoundingBox();
+      return {body,feet,size:body.boundingBox.getSize(V()),center:body.boundingBox.getCenter(V())};
+    });
+    ARMCHAIR.state='ready';
+  }).catch(e=>{ARMCHAIR.state='failed';console.warn('Armchair fallback',e);}).finally(modelsChanged);
+}
+function addArmchair(parent,o,fabric) {
+  const lod=new THREE.LOD(), walnut=mat('armchair-walnut','#66412B',{roughness:.52});
+  ARMCHAIR.levels.forEach(({body,feet,size,center},i)=>{
+    const level=new THREE.Group();
+    // Keep the seat and the feet fixed when changing the backrest height.
+    let geo=body;
+    if(o.h!==.9){
+      geo=body.clone();
+      const p=geo.attributes.position,n=geo.attributes.normal,ratio=(o.h-.49)/.41;
+      for(let j=0;j<p.count;j++)if(p.getY(j)>.49){
+        p.setY(j,.49+(p.getY(j)-.49)*ratio);
+        const normal=V(n.getX(j),n.getY(j)/ratio,n.getZ(j)).normalize();
+        n.setXYZ(j,normal.x,normal.y,normal.z);
+      }
+      geo.computeBoundingBox();geo.computeBoundingSphere();
+    }
+    const shell=mesh(level,geo,fabric,0,0,0),legs=mesh(level,feet,walnut,0,0,0);
+    shell.userData.shared=geo===body;legs.userData.shared=true;
+    shell.userData.noMerge=legs.userData.noMerge=true;
+    level.scale.set(o.w/size.x,1,o.d/size.z);
+    level.position.set(-center.x*level.scale.x,0,-center.z*level.scale.z);
+    level.visible=i===0;
+    lod.addLevel(level,[0,4.5,9][i],.1);
+  });
+  parent.add(lod);
+}
 function buildProp(g, o) {
   if (isFlagPanel(o)) {
     const pose=flagPose(o),pivot=V(0,pose.pivotY,0),head=new THREE.Group();head.position.copy(pivot);head.rotation.x=-pose.angle;g.add(head);
@@ -7717,6 +7703,26 @@ function buildProp(g, o) {
     body.userData.bounce='#111112';
     const geo=new THREE.PlaneGeometry(o.w,o.d);floorUV(geo,FLOOR_FIN[floorFin(o)].tex,true);
     const deck=mesh(g,geo,floorMat(o),0,h,0,true);deck.rotation.x=-Math.PI/2;deck.userData.bounce=floorCol(o);deck.userData.bounceFactor=floorFin(o)==='laminate'?.52:.82;deck.name='stage-deck';
+    return;
+  }
+  if(o.kind==='armchair' && ARMCHAIR.levels){
+    return addArmchair(g,o,twillFabric(furnRow(o)[2]));
+  }
+  const pack=furniturePack(o);
+  if(pack?.parts && o.kind!=='wall_shelf')return buildFurniture(g,o,pack);
+  if(pack?.state==='loading'&&o.kind!=='wall_shelf'){
+    // Avoid constructing the full procedural fallback just for a draft frame.
+    const color=(furnRow(o)||FURN[0])[2],draft=mat('furn-draft|'+color,color);
+    const seat=SUPPORT_H[o.kind];
+    if(typeof seat==='number'){
+      mbox(g,o.w,.1,o.d,draft,0,seat-.05,0);
+      mbox(g,o.w,o.h-seat,.08,draft,0,(o.h+seat)/2,.04-o.d/2);
+    }else if(pack.key==='tables'){
+      if(coffeeRound(o)||o.kind==='tround'){
+        const top=mcyl(g,o.w/2,o.w/2,.04,draft,0,o.h-.02,0,24);
+        top.scale.z=o.d/o.w;
+      }else mbox(g,o.w,.04,o.d,draft,0,o.h-.02,0);
+    }else mbox(g,o.w,o.h,o.d,draft,0,o.h/2,0);
     return;
   }
   const outer=g;
@@ -7780,7 +7786,7 @@ function buildProp(g, o) {
   } else if (k === 'christmas_tree') {
     if (CHRISTMAS_TREE.model) g.add(christmasTreeInstance(w, d, h));
     else { mcyl(g, 0, Math.min(hw,hd), h, mat('christmas-tree-placeholder','#245536'), 0, h/2, 0, 12); }
-  } else if (k === 'plant' && PLANT.variants[plantKey(o)]) {
+  } else if ((k === 'plant'||k==='tree') && PLANT.variants[plantKey(o)]) {
     const plant = plantInstance(o, w, d, h); if (plant) g.add(plant);
   } else if (k === 'plant') {   // запасной фикус на время загрузки или при ошибке GLB
     const r = Math.min(hw, hd), ph = Math.max(0.12, h * 0.36), pr = Math.max(0.05, Math.min(0.17, r * 0.5)), sl = pr * 0.45;
@@ -7808,9 +7814,9 @@ function buildProp(g, o) {
     // На столе/тумбе — на центральной подставке; на полу — на мобильной стойке с двумя колоннами, высота регулируется
     const onTable = !o.wall && supportTop(o) > 0.1, base = onTable ? 0 : tvStandH(o) - 0.08, sy = base + 0.08 + h / 2;
     const bez = mat('tvbody', '#111316', { roughness: 0.3, metalness: 0.2 });
-    mbox(g, w, h, 0.012, bez, 0, sy, -0.02);
+    studioPanel('Display',g, w, h, 0.012, bez, 0, sy, -0.02);
     const scr = mesh(g, new THREE.PlaneGeometry(w - 0.02, h - 0.02), mat('tvslide', '#FFFFFF', { map: slideTex(), emissive: c3('#FFFFFF'), emissiveMap: slideTex(), emissiveIntensity: 0.85, roughness: 0.25 }), 0, sy, -0.0265, true); scr.rotation.y = Math.PI;   // на экране — титульный слайд презентации
-    mbox(g, w * 0.78, h * 0.62, 0.03, bez, 0, sy - h * 0.06, 0.0);
+    studioPanel('Rear',g, w * 0.78, h * 0.62, 0.03, bez, 0, sy - h * 0.06, 0.0);
     if (o.wall) {   // на стене: плоский кронштейн за экраном, без стойки
       mbox(g, Math.min(w * 0.4, 0.4), Math.min(h * 0.5, 0.3), 0.04, dark, 0, sy, 0.03);
     } else if (onTable) {
@@ -7821,7 +7827,7 @@ function buildProp(g, o) {
       [-px, px].forEach(x => {
         mbox(g, 0.05, top - 0.07, 0.04, stl, x, 0.07 + (top - 0.07) / 2, 0.045);                 // колонна
         mbox(g, 0.06, 0.03, 0.5, stl, x, 0.05, 0.045);                                           // опора-лыжа вперёд/назад
-        [-0.22, 0.22].forEach(z => { const wh = mcyl(g, 0.025, 0.025, 0.02, dark, x, 0.025, 0.045 + z, 14, true); wh.rotation.z = Math.PI / 2; });   // колёса
+        [-0.22, 0.22].forEach(z => { const wh = studioTube(g, 0.025, 0.025, 0.02, dark, x, 0.025, 0.045 + z, 14, true); wh.rotation.z = Math.PI / 2; });   // колёса
       });
       mbox(g, px * 2 + 0.05, 0.03, 0.03, stl, 0, 0.12, 0.045);                                   // нижняя перемычка
       mbox(g, Math.min(w * 0.7, 0.6), 0.04, 0.02, stl, 0, sy + h * 0.22, 0.025); mbox(g, Math.min(w * 0.7, 0.6), 0.04, 0.02, stl, 0, sy - h * 0.22, 0.025);   // VESA-кронштейн
@@ -7838,8 +7844,6 @@ function buildProp(g, o) {
     mcyl(g, pr * 0.84, pr * 0.84, 0.01, mat('soil', '#3A2A20'), 0, ph * 0.94, 0, 24, true);
     const pg = mesh(g, palmGeo(h, Math.max(r, 0.25), ph * 0.94, pr * 0.5), mat('palmleaf', '#FFFFFF', { roughness: 0.75, side: THREE.DoubleSide, vertexColors: true }), 0, 0, 0);
     pg.userData.shared = true;
-  } else if (k === 'ochair' && CHAIR.model) {
-    g.add(chairInstance(w, d, h));
   } else if (k === 'ochair') {   // запасная модель на время загрузки или при ошибке GLB
     const blk = mat('ochblk', '#1E1F22', { roughness: 0.6, metalness: 0.2 });
     for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, ex = Math.cos(a) * 0.3, ez = Math.sin(a) * 0.3; mrod(g, V(0, 0.1, 0), V(ex, 0.06, ez), 0.018, blk); msph(g, 0.03, blk, ex, 0.03, ez); }
@@ -7863,7 +7867,7 @@ function buildProp(g, o) {
   } else if (k === 'monitor') {   // монитор: подставка, ножка, тонкий экран лицом вперёд
     const blk = mat('monblk', '#1B1C1F', { roughness: 0.4, metalness: 0.3 }), scr = mat('monscr', '#2C3A4A', { emissive: c3('#3E5874'), emissiveIntensity: 0.45, roughness: 0.15 });
     mbox(g, 0.22, 0.012, 0.16, blk, 0, 0.006, -0.02); mbox(g, 0.04, 0.12, 0.025, blk, 0, 0.07, -0.05);
-    const sh = Math.max(0.2, h - 0.1); mbox(g, w, sh, 0.025, blk, 0, 0.1 + sh / 2, -0.02); mbox(g, w - 0.02, sh - 0.02, 0.002, scr, 0, 0.1 + sh / 2, -0.006, true);
+    const sh = Math.max(0.2, h - 0.1); studioPanel('Display',g, w, sh, 0.025, blk, 0, 0.1 + sh / 2, -0.02); mesh(g,new THREE.PlaneGeometry(w-.02,sh-.02),scr,0,.1+sh/2,-.005,true);
   } else if (k === 'books') {
     detailedBookStack(g, o);
   } else if (k === 'cup') {   // чашка с ручкой
@@ -7875,22 +7879,20 @@ function buildProp(g, o) {
       [rim-lip,h],[rim-wall,h-.001],
       [rim-wall-.001,h-.005],[base-wall,.009],[0,.009]
     ].map(([x,y])=>new THREE.Vector2(x,y));
-    cachedMesh(g,'cup-body|'+geoKey([h]),()=>new THREE.LatheGeometry(profile,48),cer,-.012,0,0);
+    studioPart('Cup',g,.084,h,.084,cer,-.012,h/2,0)||cachedMesh(g,'cup-body|'+geoKey([h]),()=>new THREE.LatheGeometry(profile,48),cer,-.012,0,0);
     mcyl(g,rim-wall-.002,rim-wall-.002,.001,mat('coffee','#3B2618',{roughness:.2}),-.012,h*.80,0,40,true);
     const handleH=Math.min(.028,h*.30),handleW=.022,tube=.0055,points=[];
     for(let i=0;i<=24;i++){
       const a=-Math.PI/2+Math.PI*i/24;
       points.push(V(.023+handleW*Math.cos(a),h*.52+handleH*Math.sin(a),0));
     }
-    cachedMesh(g,'cup-handle|'+geoKey([h]),()=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),32,tube,10,false),cer,0,0,0);
-  } else if (k === 'cabinet' && CABINET.model) {
-    g.add(cabinetInstance(o));
+    cachedMesh(g,'cup-handle|'+geoKey([h]),()=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),16,tube,8,false),cer,0,0,0);
   } else if (k === 'mirror') {
     buildFloorMirror(g,o);
   } else if (k === 'picture') {
     const base = pictureMountHeight(o), zb = Math.max(0, hd - 0.015) * -1;   // картина прижата к задней стороне своей зоны (к стене)
     const border = Math.min(.04, w * .15, h * .15), iw = w - 2 * border, ih = h - 2 * border;
-    mbox(g, w, h, 0.03, mat('pframe-white', '#F5F4F0', { roughness: 0.5 }), 0, base + h / 2, zb);
+    studioPanel('Display',g, w, h, 0.03, mat('pframe-white', '#F5F4F0', { roughness: 0.5 }), 0, base + h / 2, zb);
     const image = pictureImageData(o);
     if (image) {
       const ar = +image.w / +image.h, valid = Number.isFinite(ar) && ar > 0, dw = valid ? Math.min(iw, ih * ar) : iw, dh = valid ? dw / ar : ih;
@@ -8158,7 +8160,13 @@ function buildSM7B(g, o) {
   const labelMap = canvasTex('sm7b-label', 512, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#E7E8E8'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '600 60px sans-serif'; c.fillText('SHURE', w / 2, 47); c.font = '32px sans-serif'; c.fillText('SM7B', w / 2, 101); }, true);
   const labelMat = mat('sm7b-label', '#FFFFFF', { map: labelMap, transparent: true, depthWrite: false, roughness: 0.7 });
   const lathe = (profile, material, y) => {
-    const geo = new THREE.LatheGeometry(profile.map(([r, z]) => new THREE.Vector2(r, z)), 64); geo.rotateX(Math.PI / 2);
+    if(profile[0][0]===0&&STUDIO_PACK.parts){
+      const cover=material===foam;
+      const shell=studioPart(cover?'Foam':'Mic',q,cover?.108:.088,cover?.128:.134,cover?.108:.088,material,0,y,cover?.060:-.051);
+      shell.rotation.x=Math.PI/2;
+      return shell;
+    }
+    const geo = new THREE.LatheGeometry(profile.map(([r, z]) => new THREE.Vector2(r, z)), 24); geo.rotateX(Math.PI / 2);
     return mesh(q, geo, material, 0, y, 0);
   };
   lathe([[0, -0.118], [0.022, -0.117], [0.035, -0.111], [0.042, -0.096], [0.044, -0.074], [0.044, 0.008], [0.043, 0.016], [0, 0.016]], body, 0.35);
@@ -8171,14 +8179,14 @@ function buildSM7B(g, o) {
   mcyl(q, 0.014, 0.014, 0.23, body, 0, 0.145, -0.025, 32);
   mcyl(q, 0.023, 0.023, 0.034, edge, 0, 0.215, -0.025, 32);
   for (const sx of [-1, 1]) {
-    const arm = rbox(q, 0.012, 0.17, 0.027, body, sx * 0.065, 0.285, -0.012, 0.005); arm.rotation.z = -sx * 0.09;
+    const arm = studioBox(q, 0.012, 0.17, 0.027, body, sx * 0.065, 0.285, -0.012, 0.005); arm.rotation.z = -sx * 0.09;
     const pivot = mcyl(q, 0.019, 0.019, 0.018, edge, sx * 0.063, 0.35, -0.006, 40); pivot.rotation.z = Math.PI / 2;
     const knob = mcyl(q, 0.014, 0.014, 0.008, body, sx * 0.075, 0.35, -0.006, 32); knob.rotation.z = Math.PI / 2;
     mrod(q, V(sx * 0.06, 0.203, -0.025), V(sx * 0.065, 0.225, -0.012), 0.008, body);
   }
   mrod(q, V(-0.063, 0.202, -0.025), V(0.063, 0.202, -0.025), 0.008, body);
   const cable = new THREE.CatmullRomCurve3([V(0, 0.35, -0.117), V(0, 0.3, -0.15), V(0.018, 0.2, -0.15), V(0.035, 0.06, -0.12), V(0.09, 0.009, -0.04)]);
-  mesh(q, new THREE.TubeGeometry(cable, 48, 0.003, 8, false), edge, 0, 0, 0);
+  mesh(q, new THREE.TubeGeometry(cable, 24, 0.003, 8, false), edge, 0, 0, 0);
   q.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(q), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
   const W = 0.15, D = 0.22, H = 0.26; o.w = W; o.d = D; o.h = H;
   q.scale.set(W / Math.max(0.001, s.x), H / Math.max(0.001, s.y), D / Math.max(0.001, s.z)); q.position.set(-c.x * q.scale.x, -b.min.y * q.scale.y, -c.z * q.scale.z); g.add(q);
@@ -8220,7 +8228,7 @@ function detailedBookStack(g, o) {
     const th = Math.min(0.022 + rnd() * 0.013, o.h - y); if (th < 0.01) break;
     const bw = o.w * (0.88 + rnd() * 0.12), bd = o.d * (0.86 + rnd() * 0.14), b = new THREE.Group();
     b.position.set((rnd() - 0.5) * 0.014, y + th / 2, (rnd() - 0.5) * 0.01); b.rotation.y = (rnd() - 0.5) * 0.22; g.add(b);
-    mbox(b, bw - 0.008, th - 0.006, bd - 0.008, pages, 0.002, 0, 0);
+    studioPanel('Pages',b, bw - 0.008, th - 0.006, bd - 0.008, pages, 0.002, 0, 0);
     const cover = mat('book-cover-' + i, '#FFFFFF', { map: bookCoverTex(i), roughness: 0.58 });
     const spine = mat('book-spine-' + i, '#FFFFFF', { map: bookSpineTex(i), roughness: 0.6 });
     mbox(b, bw, 0.003, bd, cover, 0, th / 2 - 0.0015, 0); mbox(b, bw, 0.003, bd, cover, 0, -th / 2 + 0.0015, 0);
@@ -8253,9 +8261,9 @@ function buildFloorMirror(g,o){
   const frame=mat('floor-mirror-frame','#D7CA9E',{roughness:.34,metalness:.65});
   const back=mat('floor-mirror-back','#373734',{roughness:.85});
   const face=new THREE.Group();face.position.set(0,.008,d*.38);face.rotation.x=-Math.asin(Math.min(.22,d*.48/h));g.add(face);
-  rbox(face,w,h,.022,back,0,h/2,0,.004);
-  for(const x of [-1,1])rbox(face,border,h+.008,.028,frame,x*(w-border)/2,h/2,.007,.003);
-  for(const y of [0,h])rbox(face,w,border,.028,frame,0,y,.007,.003);
+  studioBox(face,w,h,.022,back,0,h/2,0,.004);
+  for(const x of [-1,1])studioBox(face,border,h+.008,.028,frame,x*(w-border)/2,h/2,.007,.003);
+  for(const y of [0,h])studioBox(face,w,border,.028,frame,0,y,.007,.003);
   for(const x of [-1,1]){
     mrod(g,V(x*(w/2-.025),.009,-d*.48),V(x*(w/2-.025),h*.66,d*.38-h*.66*Math.sin(-face.rotation.x)),.009,frame);
     mrod(g,V(x*(w/2-.025),.04,-d*.48),V(x*(w/2-.025),.04,d*.38),.007,frame);
@@ -8376,6 +8384,11 @@ function macbookSurfaceMat(key,color,options){
   const m=mat(key,color,options);m.onBeforeCompile=macbookShadowCompile;return m;
 }
 function macbookPlate(parent,w,h,thickness,material,x,y,z,radius,horizontal=false,notch=false){
+  const panel=studioPart(notch?'Deck':thickness<.002?'Glass':'Lid',parent,w,h,thickness,material,x,y,z);
+  if(panel){
+    if(horizontal)panel.rotation.x=-Math.PI/2;
+    return panel;
+  }
   const key='macbook-plate|'+geoKey([w,h,thickness,radius,+notch]);
   const plate=cachedMesh(parent,key,()=>{
     const shape=new THREE.Shape(),a=w/2,b=h/2,r=Math.min(radius,a/3,b/3);
@@ -8433,7 +8446,7 @@ function buildMacbook(g,o){
   macbookPlate(g,w-.001,d-.001,.0035,edge,0,.004,0,corner,true);
   macbookPlate(g,w,d,.009,aluminium,0,top-.0045,0,corner,true,true).name='macbook-base';
   for(const x of [-w*.37,w*.37])for(const z of [-d*.34,d*.34])
-    mcyl(g,.010,.010,.0025,black,x,.00125,z,24);
+    studioTube(g,.010,.010,.0025,black,x,.00125,z,24);
 
   const keyboardDepth=d*.44,keyboardZ=-d*.15;
   const keyboardMaterial=macbookSurfaceMat('macbook-keys','#FFFFFF',{map:macbookKeyboard(),roughness:.66});
@@ -8457,9 +8470,9 @@ function buildMacbook(g,o){
   // Fill the complete rear strip up to the keyboard, including the corners.
   // A short central barrel left a bright slit along and beside the hinge.
   const clutchDepth=Math.max(.018,d*.14);
-  rbox(g,w-.004,.012,clutchDepth,black,0,top-.001,-d/2+clutchDepth/2-.001,.003).name='macbook-hinge-cover';
+  studioBox(g,w-.004,.012,clutchDepth,black,0,top-.001,-d/2+clutchDepth/2-.001,.003).name='macbook-hinge-cover';
   for(const x of [-w*.31,w*.31]){
-    const hinge=mcyl(g,.0045,.0045,w*.22,black,x,top-.001,-d/2+.006,20);
+    const hinge=studioTube(g,.0045,.0045,w*.22,black,x,top-.001,-d/2+.006,20);
     hinge.rotation.z=Math.PI/2;
   }
   // USB-C, headphone, HDMI and card-slot openings sit flush with the enclosure.
@@ -8514,9 +8527,11 @@ function buildWallShelf(g,o){
   // brighter than a timber reflectance map. Neutral 0.50 attenuation brings
   // it to ~0.46/0.33/0.20 without changing the oak hue or hiding its grain.
   const wood=mat('wall-shelf-oak-v2','#BCBCBC',{map,roughness:.84,metalness:0,aoMap:ao,aoMapIntensity:1,emissive:c3('#000000'),emissiveIntensity:0});
-  const board=rbox(g,w,t,d,wood,0,bottom+t/2,0,.0015);
+  const part=FURN_PACKS.storage.parts?.get('Board0');
+  const board=part?mesh(g,part.geo,wood,0,bottom,0):rbox(g,w,t,d,wood,0,bottom+t/2,0,.0015);
   // Metric UVs keep the grain scale and direction as the board is resized.
   board.geometry=board.geometry.clone();board.userData.shared=false;
+  if(part)board.geometry.scale(w/part.size.x,t/part.size.y,d/part.size.z);
   const p=board.geometry.attributes.position,n=board.geometry.attributes.normal,uv=board.geometry.attributes.uv;
   for(let i=0;i<p.count;i++){
     const end=Math.abs(n.getX(i))>.7,top=Math.abs(n.getY(i))>.7;
@@ -8587,6 +8602,184 @@ function christmasTreeGlow(root){
   const glow=new THREE.Points(geometry,material);glow.name='christmas-garland-glow';glow.userData.shared=true;glow.userData.bulbCount=bulbs.length;root.add(glow);return glow;
 }
 
+// Blender components are shared across matching props. Each pack is requested
+// only when a scene actually contains one of its objects.
+const FURN_PACKS = Object.fromEntries(['chair','ochair','sofa','tables','storage'].map(key=>[key,{key,state:'idle'}]));
+function furniturePack(o){
+  if(o.type!=='prop'||(o.kind==='wardrobe'&&/холод/i.test(o.name||'')))return;
+  switch(o.kind){
+    case 'chair':case 'ochair':case 'sofa':return FURN_PACKS[o.kind];
+    case 'tcoffee':case 'trect':case 'tround':return FURN_PACKS.tables;
+    case 'shelf':case 'cabinet':case 'wardrobe':case 'wall_shelf':return FURN_PACKS.storage;
+  }
+}
+const STUDIO_PACK={key:'studio',state:'idle'};
+const studioKinds=new Set(['laptop','tv','monitor','mic','cup','mirror','picture','books']);
+function studioPack(o){
+  if((o.type==='light'&&o.kind!=='sun')||(o.type==='prop'&&studioKinds.has(o.kind)))return STUDIO_PACK;
+}
+// The studio pack uses centred pivots, except the stand feet which share
+// one origin with their adjustable column.
+function studioPart(id,parent,w,h,d,m,x,y,z,ns){
+  const part=STUDIO_PACK.parts?.get(id+'0');
+  if(!part)return null;
+  const obj=mesh(parent,part.geo,m,x,y,z,ns);
+  obj.scale.set(w/part.size.x,h/part.size.y,d/part.size.z);
+  obj.userData.shared=true;
+  return obj;
+}
+function studioPanel(key,p,w,h,d,m,x,y,z){
+  return studioPart(key,p,w,h,d,m,x,y,z)||mbox(p,w,h,d,m,x,y,z);
+}
+function studioBox(p,w,h,d,m,x,y,z,r,ns){
+  return studioPart(r>=.018?'Housing':'Clamp',p,w,h,d,m,x,y,z,ns)||rbox(p,w,h,d,m,x,y,z,r,ns);
+}
+function studioTube(p,rt,rb,h,m,x,y,z,seg=20,ns){
+  if(rt===rb&&rt>0&&seg>=10){
+    const id=seg<=14?'Tube10':seg<=22?'Tube16':'Tube24';
+    const tube=studioPart(id,p,2*rt,h,2*rt,m,x,y,z,ns);
+    if(tube)return tube;
+  }
+  return mcyl(p,rt,rb,h,m,x,y,z,seg,ns);
+}
+function loadFurniture(){
+  if(!has3()||!THREE.GLTFLoader)return;
+  for(const o of objs()){
+    const pack=furniturePack(o)||studioPack(o);
+    if(!pack||pack.state!=='idle')continue;
+    pack.state='loading';
+    new THREE.GLTFLoader().loadAsync('models/furniture/'+pack.key+'.glb').then(({scene})=>{
+      const parts=new Map();
+      scene.traverse(m=>{
+        if(!m.isMesh)return;
+        const geo=m.geometry;
+        geo.computeBoundingBox();
+        const size=geo.boundingBox.getSize(V()),center=geo.boundingBox.getCenter(V());
+        if(pack===STUDIO_PACK){
+          if(m.name!=='Legs0')geo.translate(-center.x,-center.y,-center.z);
+        }else geo.translate(-center.x,-geo.boundingBox.min.y,-center.z);
+        parts.set(m.name,{geo,size});
+      });
+      pack.parts=parts;
+      pack.state='ready';
+    }).catch(error=>{pack.state='failed';console.warn(pack.key,error);}).finally(modelsChanged);
+  }
+}
+function twillFabric(color){
+  const fabric=mat('armchair-twill|'+color,color,{
+    map:finishTex('twill','models/finishes/twill.png',true,true),
+    normalMap:finishTex('twill-normal','models/finishes/twill-normal.png',false,true),
+    normalScale:new THREE.Vector2(.42,.42),roughness:.92
+  });
+  fabric.map.repeat.set(3,3);fabric.normalMap.repeat.set(3,3);
+  return fabric;
+}
+function buildFurniture(parent,o,pack){
+  const {kind:k,w,d,h}=o, color=(furnRow(o)||FURN[0])[2];
+  const graphite=mat('furn-graphite','#303136',{metalness:.38,roughness:.43});
+  const walnut=mat('armchair-walnut','#66412B',{roughness:.52});
+  const fabric=pack.key!=='tables'&&pack.key!=='storage'?twillFabric(color):null;
+  const lod=new THREE.LOD();
+  // Fit each component individually so that a wider sofa gains cushions,
+  // and wider cabinets gain doors without stretching the hardware.
+  for(let i=0;i<3;i++){
+    const group=new THREE.Group();
+    function part(id,material,x,y,z,width,height,depth){
+      const {geo,size}=pack.parts.get(id+i),m=mesh(group,geo,material,x,y,z);
+      m.scale.set(width/size.x,height/size.y,depth/size.z);
+      m.userData.shared=true;
+      return m;
+    }
+    if(k==='chair'){
+      part('Stand',graphite,0,0,0,w*.91,.404,d*.87);
+      part('Seat',fabric,0,.389,.05*d,w,.086,d*.90);
+      part('Wrap',fabric,0,.417,-.35*d,w,h-.417,.30*d);
+    }else if(k==='ochair'){
+      part('TaskFrame',graphite,0,0,0,w,.90,d);
+      part('TaskSeat',fabric,0,.397,.115*d,.79*w,.103,.77*d);
+      part('TaskBack',fabric,0,.525,-.316*d,.73*w,h-.525,.333*d);
+    }else if(k==='sofa'){
+      const arm=.154,n=Math.max(1,Math.round((w-2*arm)/.7)),span=(w-2*arm)/n;
+      part('Base',fabric,0,.15,.025*d,w-2*arm+.024,.175,.92*d);
+      part('Spine',fabric,0,.15,-.417*d,w-.06,h-.15,.166*d);
+      for(const s of [-1,1]){
+        part('Arm',fabric,s*(w-arm)/2,.15,.04*d,arm,.46+(h-.85)*.35,.91*d);
+        for(const z of [-1,1])part('Foot',walnut,s*(w/2-.086),0,z*(d/2-.085),.059,.17,.059);
+      }
+      for(let j=0;j<n;j++){
+        const x=(j-(n-1)/2)*span;
+        part('Cushion',fabric,x,.318,.106*d,span-.004,.172,.788*d);
+        part('Pillow',fabric,x,.445,-.236*d,span-.005,h-.452,.291*d);
+      }
+    }else if(pack.key==='tables'){
+      const coffee=k==='tcoffee',round=coffeeRound(o)||k==='tround',t=coffee?.046:.035;
+      const top=part(round?'Disc':coffee?'Pebble':'Dining',tableTopMat(o),0,h-t,0,w,t,d);
+      if(coffee&&round)top.name='coffee-round-top';
+      if(coffee){
+        const dx=round?w*.26:w*.39,dz=round?d*.26:d*.37;
+        for(const sx of [-1,1])for(const sz of [-1,1]){
+          part('CoffeeLeg',walnut,sx*dx,0,sz*dz,.042,h-t+.001,.042);
+        }
+      }else if(round){
+        part('Tulip',graphite,0,0,0,w*.56,h-t+.001,d*.56);
+      }else{
+        for(const sx of [-1,1])for(const sz of [-1,1]){
+          part('Taper',graphite,sx*(w/2-.085),0,sz*(d/2-.079),.078,h-t+.001,.078);
+        }
+      }
+    }else{
+      const timber=mat('cabinet-grain|'+color,color,{map:finishTex('furn-veneer','models/finishes/table-oak-top-gray.jpg',true,true),roughness:.58});
+      if(k==='shelf'){
+        const count=shelfCount(o),step=(h-.126)/count;
+        const ivory=mat('furn-ivory','#DAD3C3',{roughness:.76}),earth=mat('furn-clay','#A46547',{roughness:.72});
+        for(const sx of [-1,1])for(const sz of [-1,1])part('Post',graphite,sx*(w/2-.029),0,sz*(d/2-.03),.033,h-.02,.033);
+        for(let j=0;j<=count;j++){
+          const y=.126+j*step;
+          part('Board',timber,0,y-.029,0,w,.029,d);
+          if(j===count)break;
+          const book=(x,col,height)=>part('Books',col,x*w,y,0,Math.min(w*.24,.164),Math.min(step*.7,height),.14);
+          const vase=(x,col,height)=>part('Vase',col,x*w,y,0,height*.55,Math.min(step*.75,height),height*.55);
+          const box=(x,col)=>part('Box',col,x*w,y,0,Math.min(w*.35,.31),.119,.19);
+          switch(j%5){
+            case 0:box(-.21,earth);box(.19,graphite);break;
+            case 1:book(-.26,graphite,.22);book(.01,ivory,.192);vase(.29,earth,.18);break;
+            case 2:vase(-.21,ivory,.24);vase(-.035,graphite,.129);box(.23,earth);break;
+            case 3:book(-.245,earth,.18);book(.11,graphite,.224);book(.29,ivory,.20);break;
+            case 4:vase(-.26,earth,.183);vase(-.085,ivory,.248);book(.245,graphite,.193);break;
+          }
+        }
+      }else{
+        const drawers=k==='cabinet',columns=Math.max(1,Math.round(w/.6)),span=w/columns,rows=drawers?2:1;
+        const rise=(h-.061)/rows;
+        part('Case',graphite,0,0,0,w-.065,.062,d-.085);
+        part('Case',timber,0,.058,-.026,w,h-.058,d-.052);
+        if(drawers)part('Board',timber,0,h,0,w,.03,d);
+        for(let j=0;j<columns;j++)for(let row=0;row<rows;row++){
+          const x=(j-(columns-1)/2)*span,y=.061+rise*row;
+          const front=part('Front',timber,x,y,d/2-.04,span-.005,rise-.005,.023);
+          // Map a continuous sheet of veneer across adjoining fronts.
+          front.geometry=front.geometry.clone();front.userData.shared=false;
+          const uv=front.geometry.attributes.uv;
+          for(let a=0;a<uv.count;a++){
+            const u=(j+.5+(uv.getX(a)-.5)/.6)/columns;
+            const v=(row+.5+(uv.getY(a)-.5)/.55)/rows;
+            uv.setXY(a,drawers?u:v,drawers?v:u);
+          }
+          if(drawers){
+            const pull=part('Pull',graphite,x-.083,y+rise*.64,d/2-.016,.014,.166,.032);
+            pull.rotation.z=-Math.PI/2;
+          }else part('Pull',graphite,x+(j%2?-1:1)*(span/2-.045),h*.47-.185,d/2-.016,.014,.37,.032);
+        }
+      }
+    }
+    t3mergeStatic(group);
+    group.traverse(m=>{if(m.isMesh)m.userData.noMerge=true;});
+    group.visible=i===0;
+    lod.addLevel(group,[0,4.5,9][i],.10);
+  }
+  parent.add(lod);
+}
+
 // герои появляются только когда готовы и модель, и перекрашенные футболки — без «мигания» цвета
 const HUMAN = { m: null, f: null, state: 'idle', fState: 'idle' };
 const heroSex = o => o.sex === 'f' ? 'f' : 'm';
@@ -8596,9 +8789,9 @@ const heroModelPending = o => {
 };
 const humansPending = () => objs().some(o => o.type === 'hero' && heroModelPending(o));
 const HERO_SKIN_REFLECTANCE = 0.75;
-// Match the visible skin brightness of both models under one shared softbox.
-// The female source texture needs a higher gain for the same lit-face level.
-const FEMALE_SKIN_CALIBRATION = 1.44 / 0.75;
+const MALE_SKIN_TONE = 0.90;
+// Linear RGB. Lift the darker scan and soften its orange cast.
+const SOPHIA_SKIN_TONE = [1.12, 1.49, 1.75];
 function heroShadowCompile(shader) {
   THREE.Material.prototype.onBeforeCompile.call(this, shader);
   // Curved/skinned receivers need more self-shadow tolerance. This is local
@@ -8633,13 +8826,14 @@ function humansLoad() {
   if (!has3() || !THREE.GLTFLoader || !THREE.SkeletonUtils) { HUMAN.state = 'failed'; return; }
   let ld; try { ld = new THREE.GLTFLoader(); } catch (e) { HUMAN.state = 'failed'; return; }
   HUMAN.state = 'loading'; shirtLoad();
+  HUMAN.manFlow=texLoad('models/actors/man-flow.webp',false);
   const MAN_TEX = { Body_map: ['BodyMale_Color.webp', 'BodyMale_Normal.webp'], Head_map: ['HeadMale_Color.webp', 'HeadMale_Normal.webp'], outfit_map: ['KARI_Color_1K.webp', 'KARI_Normal_1K.webp'], LeftCornea_map: ['LeftCornea_Color.webp'], RightCornea_map: ['RightCornea_Color.webp'], TeethLower_map: ['Teeth_Color.webp'] };
   const failed = e => { console.error('model GLB', e); HUMAN.state = 'failed'; modelsChanged(); };
-  ld.load('models/man.glb', g => {   // бинарный glTF не требует base64, gunzip и разбора FBX
+  ld.load('models/actors/man.glb', g => {
     try { g.scene.animations = g.animations; HUMAN.m = prepHuman(g.scene, 'models/man/', MAN_TEX); HUMAN.modelReady = true; humansFinish(); } catch (e) { failed(e); }
   }, undefined, failed);
   HUMAN.lodState='loading';
-  ld.load('models/man-lod.glb', g => {   // дальний уровень догружается отдельно и не задерживает появление героев
+  ld.load('models/actors/man-lod.glb', g => {
     try { g.scene.animations = g.animations; HUMAN.mLod = prepHuman(g.scene, 'models/man/', MAN_TEX); HUMAN.lodState='ready'; } catch (e) { HUMAN.lodState='failed';console.warn('model LOD', e); }
     modelsChanged();
   }, undefined, e => {HUMAN.lodState='failed';console.warn('model LOD', e);modelsChanged();});
@@ -8653,12 +8847,21 @@ function womanLoad() {
   if (!has3() || !THREE.GLTFLoader || !THREE.SkeletonUtils) { HUMAN.fState = 'failed'; return; }
   HUMAN.fState = 'loading';
   Promise.all([
-    new THREE.GLTFLoader().loadAsync('models/sophia.glb'),
-    new THREE.TextureLoader().loadAsync('models/sophia-material-mask-v2.webp')
-  ]).then(([gltf, mask]) => {
-    mask.flipY = false;
-    mask.anisotropy = 4;
+    new THREE.GLTFLoader().loadAsync('models/actors/sophia.glb'),
+    new THREE.TextureLoader().loadAsync('models/actors/regions.webp'),
+    new THREE.TextureLoader().loadAsync('models/actors/surface.webp'),
+    new THREE.TextureLoader().loadAsync('models/actors/sophia-flow.webp')
+  ]).then(([gltf, mask, normal, flow]) => {
+    for(const tex of [mask,normal,flow]){tex.flipY=false;tex.anisotropy=4;}
+    HUMAN.womanFlow=flow;
+    const meshes=[];
+    gltf.scene.traverse(m=>{if(m.isSkinnedMesh)meshes.push(m);});
+    const [main,far]=meshes.sort((a,b)=>b.geometry.index.count-a.geometry.index.count);
+    far.removeFromParent();
+    main.material.normalMap=normal;
+    main.material.map.anisotropy=4;
     HUMAN.f = prepWoman(gltf, mask);
+    HUMAN.f.farGeometry=far.geometry;
     HUMAN.fState = 'ready';
     modelsChanged();
   }).catch(failed);
@@ -8726,25 +8929,209 @@ function prepWoman(gltf, mask) {
   seatBase.updateMatrixWorld(true);
   return { stand: root, seatBase, scale, mask };
 }
+// A shadow-casting panel is represented by a spot in Setboard. Intersect
+// the corneal reflection ray with the same finite source used for PCSS.
+// Keep Three's cone falloff, shadow visibility, colour and diffuse term.
+function corneaLights(chunk,mask) {
+  if(!chunk.includes('sbPcssSpots'))return chunk;
+  const spot=chunk.indexOf('getSpotLightInfo( spotLight');
+  const call='RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  if(spot<0)return chunk;
+  return chunk.slice(0,spot)+chunk.slice(spot).replace(call,`
+    {
+      vec3 beforeSpot=reflectedLight.directSpecular;
+      ${call}
+      #if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_SPOT_LIGHT_SHADOWS ) && ( UNROLLED_LOOP_INDEX < 32 )
+        vec2 areaUV=sbPcssSpots[ i ].zw;
+        if(${mask} && directLight.visible && min(areaUV.x,areaUV.y)>0.){
+          float cone=max(.001,spotLight.coneCos);
+          vec2 halfSize=areaUV*2.*sqrt(max(0.,1.-cone*cone))/cone;
+          vec3 toLight=spotLight.position-geometryPosition;
+          vec3 ray=reflect(-geometryViewDir,geometryNormal);
+          vec3 axis=spotLight.direction;
+          float denom=dot(ray,axis);
+          reflectedLight.directSpecular=beforeSpot;
+          if(denom>.001){
+            vec3 up=viewMatrix[1].xyz;
+            if(abs(dot(axis,up))>.999)up=viewMatrix[2].xyz;
+            vec3 across=normalize(cross(up,axis));
+            vec3 hit=ray*(dot(toLight,axis)/denom)-toLight;
+            vec2 offset=abs(vec2(dot(hit,across),dot(hit,cross(axis,across))));
+            float dist=length(toLight);
+            vec2 falloff=1.-smoothstep(halfSize-.045*dist,halfSize+.045*dist,offset);
+            float area=max(.001,4.*halfSize.x*halfSize.y);
+            float radiance=dist*dist/max(area,.012*dist*dist);
+            reflectedLight.directSpecular+=directLight.color*material.specularColor*radiance*falloff.x*falloff.y;
+          }
+        }
+      #endif
+    }`);
+}
+function hairLighting(shader,flow) {
+  const chunks=THREE.ShaderChunk;
+  shader.uniforms.sbHairField={value:flow};
+  // Restrict the specular lobe along the fibres. Keep the existing light
+  // visibility, falloff, area integration and skin BRDF.
+  const physical=chunks.lights_physical_pars_fragment.replace(
+    'irradiance * BRDF_GGX( directLight.direction,',
+    'irradiance * sbStrandLobe(directLight.direction, geometryViewDir, 0.) * BRDF_GGX( directLight.direction,');
+  const lights=chunks.lights_fragment_begin.replace('rectAreaLight.color*fresnel*LTC_Evaluate',
+    'rectAreaLight.color*fresnel*sbStrandLobe(normalize(sbDelta),geometryViewDir,.32)*LTC_Evaluate');
+  shader.fragmentShader=shader.fragmentShader
+    .replace('#include <lights_physical_pars_fragment>',`
+      uniform sampler2D sbHairField;
+      vec3 sbStrand;
+      float sbHair;
+      float sbCoherence;
+      float sbStrandLobe(vec3 light, vec3 view, float spread){
+        if(sbHair<.001) return 1.;
+        vec3 h=light+view;
+        float s=dot(h,sbStrand);
+        float a=s*s/max(.0001,dot(h,h));
+        float band=exp2(-a*mix(19.,5.,spread));
+        return mix(1.,mix(.69,.28+1.14*band,sbCoherence),sbHair);
+      }
+      ${physical}`)
+    .replace('#include <lights_physical_fragment>',`
+      vec3 field=texture2D(sbHairField,vMapUv${flow===HUMAN.womanFlow?'*vec2(.5,1.)':''}).rgb;
+      sbHair=${flow===HUMAN.womanFlow?'vMapUv.x<.56?field.b:0.':'field.b'};
+      sbCoherence=0.;
+      sbStrand=vec3(0.);
+      if(sbHair>.001){
+        vec2 axis=field.rg*2.-1.;
+        sbCoherence=smoothstep(.15,.95,length(axis));
+        float theta=.5*atan(axis.y,axis.x);
+        vec3 strand=tbn[0]*cos(theta)+tbn[1]*sin(theta);
+        sbStrand=strand*inversesqrt(max(.0001,dot(strand,strand)));
+        roughnessFactor=mix(roughnessFactor,.72,sbHair);
+      }
+      #include <lights_physical_fragment>
+      material.specularColor*=mix(vec3(1.),vec3(.46,.43,.40),sbHair);
+      material.specularF90*=mix(1.,.16,sbHair);`)
+    .replace('#include <lights_fragment_begin>',lights);
+}
+function manHeadCompile(shader) {
+  heroShadowCompile.call(this,shader);
+  hairLighting(shader,HUMAN.manFlow);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <lights_physical_fragment>',`
+    diffuseColor.rgb *= mix(${MALE_SKIN_TONE}, 1.0, sbHair);
+    #include <lights_physical_fragment>`);
+}
+function manEyeCompile(shader) {
+  heroShadowCompile.call(this,shader);
+  // Remove the studio reflections in the scanned iris. The outer ring
+  // feathers into the original sclera. Only the BRDF produces glints.
+  shader.fragmentShader=shader.fragmentShader
+    .replace('#include <lights_fragment_begin>',corneaLights(THREE.ShaderChunk.lights_fragment_begin,'true'))
+    .replace('#include <map_fragment>',`#include <map_fragment>
+      vec2 irisPos=(vMapUv-vec2(.507,.493))*7.45;
+      float irisR=length(irisPos);
+      float irisStrand=sin(atan(irisPos.y,irisPos.x)*41.+irisR*4.);
+      vec3 brown=mix(vec3(.006,.004,.003),vec3(.049,.024,.015)*(1.+.17*irisStrand),
+                     smoothstep(.44,.55,irisR))*(1.-.68*smoothstep(.8,1.,irisR));
+      diffuseColor.rgb=mix(brown,diffuseColor.rgb,smoothstep(.89,1.05,irisR));`)
+    .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
+      material.roughness=.135;`);
+}
 function sophiaCompile(shader) {
   heroShadowCompile.call(this, shader);
+  hairLighting(shader,HUMAN.womanFlow);
+  shader.vertexShader='varying vec3 sophiaRest, sophiaAxis;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    sophiaRest = position;
+    sophiaAxis = normalize(normalMatrix * mat3(skinMatrix) * vec3(0.,0.,1.));
+`);
   shader.uniforms.sophiaMask = { value: HUMAN.f.mask };
   shader.uniforms.sophiaBlouse = { value: c3(this.userData.blouseColor) };
-  shader.uniforms.sophiaSkinBrightness = { value: HERO_SKIN_REFLECTANCE * FEMALE_SKIN_CALIBRATION };
+  shader.uniforms.sophiaSkinTone = {
+    value: new THREE.Vector3(...SOPHIA_SKIN_TONE)
+  };
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
       uniform sampler2D sophiaMask;
+      varying vec3 sophiaRest, sophiaAxis;
       uniform vec3 sophiaBlouse;
-      uniform float sophiaSkinBrightness;`)
+      uniform vec3 sophiaSkinTone;`)
     .replace('#include <map_fragment>', `#include <map_fragment>
       #ifdef USE_MAP
-        vec2 regions = texture2D( sophiaMask, vMapUv ).rg;
+        vec3 regions = texture2D( sophiaMask, vMapUv ).rgb;
         float cloth = smoothstep( 0.03, 0.78, regions.r );
+        // The blouse crosses UV seams at the shoulders and neckline.
+        // Recover pale fabric on adjacent skin islands, excluding the face.
         float shade = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
-        vec3 skin = diffuseColor.rgb * vec3( 0.58, 0.79, 0.98 ) * sophiaSkinBrightness;
+        // Pale collar fragments extend onto the neck UV island.
+        if(sophiaRest.y>120. && sophiaRest.y<147.){
+          cloth=max(cloth,smoothstep(.22,.38,diffuseColor.b));
+        }
+        vec3 skin = diffuseColor.rgb * sophiaSkinTone * ${HERO_SKIN_REFLECTANCE};
         diffuseColor.rgb = mix( diffuseColor.rgb, skin, regions.g );
+        // Smooth sleeveless armholes in bind space, independent of the pose.
+        float side = abs(sophiaRest.x+3.45);
+        if(sophiaRest.y>128. && sophiaRest.y<147. && side>13. && vMapUv.x>.62 && vMapUv.y<.56){
+          float arm = smoothstep(17.2,17.65,side);
+          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.382,.216,.149)*sophiaSkinTone,arm*cloth);
+          cloth = 1.-arm;
+          shade = mix(max(shade,.52),shade,arm);
+        }
+        // Project the detail chart in undeformed object coordinates. Both
+        // LODs and the seated pose share it, independent of the view camera.
+        vec4 rest=vec4(sophiaRest,1.);
+        vec2 facePx=vec2(dot(rest,vec4(14.110826,-.5218927,-2.417304,702.476927)),
+                         dot(rest,vec4(.455415,-13.625445,-2.157525,2406.29243))) /
+                    max(.1,dot(rest,vec4(.001738098,-.000887067,-.008286886,1.)));
+        const vec2 fieldSize=vec2(2048.,1024.);
+        // Calibration from the posed side landmarks in tests/characters.cjs.
+        // Mirroring in bind space avoids any view-dependent texture sliding.
+        vec4 flank=vec4(side-3.45,sophiaRest.yz,1.);
+        vec2 profilePx=vec2(dot(flank,vec4(2.21328,-.099562,-27.69613,525.60977)),
+                            dot(flank,vec4(-2.46771,-27.78476,-.404576,4761.46819))) /
+                       max(.1,dot(flank,vec4(-.004436805,-.000201988,-.000731684,1.)));
+        // Continuous coordinates for the two fibre bands in the right
+        // half of the same sampler. Keep derivatives outside the branch.
+        vec2 frontHair=facePx*1.8-vec2(813.6,113.4);
+        // The part sits off centre. Compress the short side at the temple
+        // and let the part travel towards the shoulder with the wave.
+        float shortSide=smoothstep(416.,432.,frontHair.x);
+        float sweep=smoothstep(580.,900.,frontHair.y);
+        frontHair.x=419.-abs(frontHair.x-419.)*(1.+.34*shortSide*(1.-sweep))
+                     -shortSide*sweep*146.;
+        vec2 sideHair=profilePx;
+        sideHair.x+=(1.-smoothstep(530.,924.,profilePx.x))*
+                    (19.+42.*smoothstep(350.,530.,profilePx.y))*(1.-smoothstep(567.,743.,profilePx.y));
+        vec2 hairUV=(vec2(1664.,0.)+clamp(frontHair-vec2(32.,64.),vec2(5.),vec2(379.,1018.)))/fieldSize;
+        vec2 waveUV=(vec2(1024.,0.)+clamp(sideHair-vec2(344.,32.),vec2(5.),vec2(635.,1018.)))/fieldSize;
+        vec2 hairX=dFdx(hairUV),hairY=dFdy(hairUV),waveX=dFdx(waveUV),waveY=dFdy(waveUV);
         diffuseColor.rgb = mix( diffuseColor.rgb, min( vec3( 1.0 ), sophiaBlouse * ( shade / 0.68 ) ), cloth );
-      #endif`);
+      #endif`)
+    .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      #ifdef USE_MAP
+        roughnessFactor = regions.b;
+      #endif`)
+    .replace('#include <lights_physical_fragment>',`
+      if(sbHair>.001 && sophiaRest.y>132.){
+        float sideFacing=1.-smoothstep(.38,.84,abs(dot(normalize(vNormal),normalize(sophiaAxis))));
+        float wave=mix(sideFacing,1.,1.-smoothstep(-6.,-1.,sophiaRest.z));
+        wave*=smoothstep(1.7,5.6,side)*(1.-smoothstep(167.,170.,sophiaRest.y));
+        wave*=max(smoothstep(144.,150.,sophiaRest.y),1.-smoothstep(-9.,-5.,sophiaRest.z));
+        float front=textureGrad(sbHairField,hairUV,hairX,hairY).r;
+        float profile=textureGrad(sbHairField,waveUV,waveX,waveY).r;
+        float variation=mix(front,profile,wave)-128./255.;
+        float ends=1.-smoothstep(142.,166.,sophiaRest.y);
+        float copper=smoothstep(.03,.24,variation);
+        float red=clamp(.161+.156*ends+variation*1.34+.055*copper,.054,.78);
+        vec3 auburn=vec3(red,red*(.498+.081*copper)+.017,red*.301+.031);
+        float blend=smoothstep(132.,142.,sophiaRest.y)*(1.-smoothstep(915.,997.,profilePx.x));
+        blend*=1.-wave*smoothstep(705.,838.,profilePx.y);
+        blend*=1.-smoothstep(158.,168.,sophiaRest.y)*.19;
+        blend*=.79+.21*smoothstep(0.,.09,abs(variation));
+        blend*=1.-smoothstep(164.,169.,sophiaRest.y)*(1.-smoothstep(1.,5.,side))*.78;
+        blend*=max(smoothstep(4.4,5.7,side),smoothstep(159.8,161.5,sophiaRest.y));
+        diffuseColor.rgb=mix(diffuseColor.rgb,sRGBTransferEOTF(vec4(auburn,1.)).rgb,.83*blend*sbHair);
+        roughnessFactor=mix(roughnessFactor,.64,sbHair);
+      }
+      #include <lights_physical_fragment>
+      material.specularColor*=1.-.56*sbHair;
+      material.specularF90*=1.-.54*sbHair;`);
 }
 function sophiaSeatedCompile(shader) {
   sophiaCompile.call(this, shader);
@@ -8774,16 +9161,23 @@ function prepHuman(obj, base, texMap) {
     const nm = arr.map(m => {
       const name = (m && m.name) || ''; const tm = texMap && texMap[name];
       const n = new THREE.MeshStandardMaterial({ color: tm ? new THREE.Color(1, 1, 1) : (m && m.color ? m.color.clone() : new THREE.Color(0.5, 0.5, 0.5)), roughness: /cornea|eye/i.test(name) ? 0.15 : 0.7, flatShading: false });
-      if (tm) { n.map = texLoad(base + tm[0], true); if (tm[1]) n.normalMap = texLoad(base + tm[1], false); }
+      if (name==='Head_map') {
+        n.map=texLoad('models/actors/hair.webp',true);
+        n.normalMap=texLoad('models/actors/head.webp',false);
+      } else if (tm) {
+        n.map=texLoad(base+tm[0],true);
+        if(tm[1])n.normalMap=texLoad(base+tm[1],false);
+      }
       // текстура кожи очень светлая (≈ 225/255) — реальная кожа отражает заметно меньше; без этого лица «выгорают» при любом свете
       if (/^(Body|Head)_map$/.test(name)) {
         n.color.setRGB(0.525, 0.487, 0.465).multiplyScalar(HERO_SKIN_REFLECTANCE);
+        if (name==='Body_map') n.color.multiplyScalar(MALE_SKIN_TONE);
         n.roughness = 0.6;
       }
       // Cast from the nearest surface of thin/open clothing as well as skin.
       // Back-face-only depth exposes collar/cuff interiors in the wall shadow.
       n.shadowSide=THREE.DoubleSide;
-      n.name = name; n.onBeforeCompile = heroShadowCompile; return n;
+      n.name = name; n.onBeforeCompile = name==='Head_map'?manHeadCompile:/cornea/i.test(name)?manEyeCompile:heroShadowCompile; return n;
     });
     o.material = Array.isArray(o.material) ? nm : nm[0]; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
   });
@@ -9054,10 +9448,18 @@ function buildHumanModel(g, o) {
   } else { wrap.position.set(-hp.x, -footY, -hp.z); wrap.updateMatrixWorld(true); alignFeet(c); wrap.position.y += 0.002 - (wrap.position.y + myc(tk + '|stand', () => skinnedMinY(wrap) - wrap.position.y)); }   // стоя: подошвы точно на полу
   g.meterHead = findBone(c, /head$/i);
   const HL = H === HUMAN.m ? HUMAN.mLod : null, tplL = HL && (sit && HL.sit ? HL.sit : HL.stand);
-  if (tplL) {
-    const lc = humanClone(tplL, o), bones = new Map(); c.traverse(b => { if (b.isBone && b.name) bones.set(b.name, b); });
+  if (tplL || H.farGeometry) {
+    const lc = humanClone(tplL||tpl, o), bones = new Map(); c.traverse(b => { if (b.isBone && b.name) bones.set(b.name, b); });
     lc.traverse(b => { const src = b.isBone && bones.get(b.name); if (src) { b.position.copy(src.position); b.quaternion.copy(src.quaternion); b.scale.copy(src.scale); } });
     const lw = new THREE.Group(); lw.scale.copy(wrap.scale); lw.rotation.copy(wrap.rotation); lw.position.copy(wrap.position); lw.add(lc); lw.updateMatrixWorld(true);
+    if(H.farGeometry){
+      const m=lc.getObjectByProperty('isSkinnedMesh',true);
+      m.geometry=H.farGeometry;
+      if(sit){
+        m.geometry=myc(tk+'|farHands|'+heroSeat(o)?.kind,()=>sophiaSeatedGeometry(m));
+        m.material.onBeforeCompile=sophiaSeatedCompile;
+      }
+    }
     const lod = new THREE.LOD(); lod.userData.humanLOD = true; lod.addLevel(wrap, 0, 0.1); lod.addLevel(lw, 9, 0.1); g.add(lod);   // близко — полная детализация, на общем виде — облегчённая
   } else g.add(wrap);
   return true;
@@ -9796,47 +10198,47 @@ function buildPractical(sc, g, o, L, lit, col, emi, budget, hq) {
   const bulb = V(0, 0, 0);
   if (k === 'p_desk') {   // настольная: чёрное круглое основание, хромированная стойка с гибкой шеей, чёрный конус-абажур (внутри белый), светит вперёд-вниз (+z)
     const blk = mat('pdeskblk', '#151618', { roughness: 0.22, metalness: 0.35 }), chr = polishedChrome();
-    mcyl(g, 0.072, 0.078, 0.028, blk, 0, e + 0.014, -0.03, 32);
+    studioTube(g, 0.072, 0.078, 0.028, blk, 0, e + 0.014, -0.03, 32);
     mbox(g, 0.012, 0.006, 0.022, mat('pdeskbtn', '#2A2B2E', { roughness: 0.5 }), 0.035, e + 0.031, 0.01);
-    mcyl(g, 0.016, 0.018, 0.012, chr, 0, e + 0.034, -0.07, 16);
+    studioTube(g, 0.016, 0.018, 0.012, chr, 0, e + 0.034, -0.07, 16);
     const neck = [V(0, e + 0.035, -0.07), V(0, e + 0.2, -0.07), V(0, e + 0.27, -0.068), V(0, e + 0.315, -0.055), V(0, e + 0.338, -0.035)];
     for (let i = 0; i < neck.length - 1; i++) mrod(g, neck[i], neck[i + 1], i ? 0.0065 : 0.0075, chr);
     const sh = new THREE.Group(); sh.position.set(0, e + 0.3, 0.012); sh.rotation.x = -0.92; g.add(sh);   // ось конуса: узкий конец назад-вверх, раструб вперёд-вниз
     mesh(sh, new THREE.CylinderGeometry(0.03, 0.074, 0.13, 36, 1, true), blk, 0, 0, 0);
     mesh(sh, new THREE.CylinderGeometry(0.029, 0.072, 0.128, 36, 1, true), ownMat({ color: c3('#F4F1EA'), emissive: col, emissiveIntensity: lit ? 1.1 : 0.04, roughness: 0.6, side: THREE.BackSide }), 0, 0, 0, true);
-    mcyl(sh, 0.031, 0.031, 0.03, blk, 0, 0.075, 0, 24); mcyl(sh, 0.033, 0.033, 0.006, chr, 0, 0.09, 0, 24);
+    studioTube(sh, 0.031, 0.031, 0.03, blk, 0, 0.075, 0, 24); studioTube(sh, 0.033, 0.033, 0.006, chr, 0, 0.09, 0, 24);
     { const rim = mesh(sh, new THREE.TorusGeometry(0.0735, 0.0025, 6, 48), mat('pdeskrim', '#202124', { roughness: 0.3 }), 0, -0.065, 0, true); rim.rotation.x = Math.PI / 2; }   // кант по краю раструба (кольцо, а не диск — плафон открыт)
     const glow = ownMat({ color: c3('#FFFFFF'), emissive: col, emissiveIntensity: lit ? 1.6 : 0.08, roughness: 1, side: THREE.DoubleSide });
     const disc = mesh(sh, new THREE.CircleGeometry(0.05, 32), glow, 0, 0.0, 0, true); disc.rotation.x = Math.PI / 2;   // светящееся «дно» плафона за лампой
     msph(sh, 0.024, emi, 0, -0.005, 0, true);
     bulb.set(0, e + 0.27, 0.05);
   } else if (k === 'p_torch') {   // торшер: тяжёлая база, тонкая стойка, большой светящийся абажур
-    mcyl(g, 0.16, 0.17, 0.03, metal, 0, 0.015, 0, 28); mcyl(g, 0.012, 0.012, 1.42, brass, 0, 0.74, 0, 10);
+    studioTube(g, 0.16, 0.17, 0.03, metal, 0, 0.015, 0, 28); studioTube(g, 0.012, 0.012, 1.42, brass, 0, 0.74, 0, 10);
     mesh(g, new THREE.CylinderGeometry(0.17, 0.23, 0.3, 32, 1, true), shade, 0, 1.55, 0, true); msph(g, 0.04, emi, 0, 1.5, 0, true); bulb.set(0, 1.5, 0);
   } else if (k === 'p_floor') {   // Continuous arc, low weighted base and an open metal dome.
     const black = mat('pfloor-black', '#202124', { roughness: 0.28, metalness: 0.6 });
     const trim = mat('pfloor-trim', '#101113', { roughness: 0.24, metalness: 0.65 });
     const profile = [[0,.002],[.143,.002],[.150,.004],[.153,.009],[.153,.026],[.150,.032],[.145,.034],[0,.034]].map(([r,y])=>new THREE.Vector2(r,y));
     mesh(g, new THREE.LatheGeometry(profile,64), black, 0, 0, -.25);
-    mcyl(g, .145, .145, .003, trim, 0, .002, -.25, 64);
-    mcyl(g, .013, .014, .014, trim, 0, .041, -.30, 32);
-    mcyl(g, .007, .008, 1.074, black, 0, .583, -.30, 32);
-    mcyl(g, .010, .010, .027, trim, 0, 1.105, -.30, 32);
+    studioTube(g, .145, .145, .003, trim, 0, .002, -.25, 64);
+    studioTube(g, .013, .014, .014, trim, 0, .041, -.30, 32);
+    studioTube(g, .007, .008, 1.074, black, 0, .583, -.30, 32);
+    studioTube(g, .010, .010, .027, trim, 0, 1.105, -.30, 32);
     const arc = new THREE.CubicBezierCurve3(V(0,1.118,-.30),V(0,1.95,-.30),V(0,1.87,.18),V(0,1.635,.25));
     mesh(g, new THREE.TubeGeometry(arc,72,.0065,12,false), black, 0, 0, 0);
     const joint = arc.getPoint(.70), tangent = arc.getTangent(.70);
     mrod(g, joint.clone().addScaledVector(tangent,-.012), joint.clone().addScaledVector(tangent,.012), .009, trim);
-    mcyl(g, .012, .015, .024, trim, 0, 1.625, .25, 32);
-    mesh(g, new THREE.SphereGeometry(.17,64,32,0,Math.PI*2,0,Math.PI/2), black, 0, 1.45, .25);
+    studioTube(g, .012, .015, .024, trim, 0, 1.625, .25, 32);
+    studioPart('Bell',g,.17*2,.17,.17*2,black,0,1.45+.17/2,.25,false)||mesh(g, new THREE.SphereGeometry(.17,64,32,0,Math.PI*2,0,Math.PI/2), black, 0, 1.45, .25);
     const inner = ownMat({color:c3('#F3EEE3'),roughness:.48,side:THREE.BackSide});
-    mesh(g, new THREE.SphereGeometry(.167,64,32,0,Math.PI*2,0,Math.PI/2), inner, 0, 1.45, .25, true);
+    studioPart('Bell',g,.167*2,.167,.167*2,inner,0,1.45+.167/2,.25,true)||mesh(g, new THREE.SphereGeometry(.167,64,32,0,Math.PI*2,0,Math.PI/2), inner, 0, 1.45, .25, true);
     const rim = mesh(g, new THREE.TorusGeometry(.1685,.0015,8,64), black, 0, 1.45, .25);
     rim.rotation.x=Math.PI/2;
-    mcyl(g, .018, .018, .035, trim, 0, 1.565, .25, 24);
+    studioTube(g, .018, .018, .035, trim, 0, 1.565, .25, 24);
     msph(g, .026, emi, 0, 1.53, .25, true);
     bulb.set(0, 1.4, .25);
   } else if (k === 'p_fabric') {
-    mcyl(g, 0.085, 0.095, 0.022, brass, 0, e + 0.011, 0, 40); mcyl(g, 0.009, 0.009, 0.24, brass, 0, e + 0.13, 0, 20);
+    studioTube(g, 0.085, 0.095, 0.022, brass, 0, e + 0.011, 0, 40); studioTube(g, 0.009, 0.009, 0.24, brass, 0, e + 0.13, 0, 20);
     mesh(g, new THREE.CylinderGeometry(0.09, 0.135, 0.17, 48, 1, true), shade, 0, e + 0.29, 0, true); msph(g, 0.028, emi, 0, e + 0.275, 0, true); bulb.set(0, e + 0.28, 0);
   } else if (k === 'p_neon') {
     const D = neonDims(o), text = o.neonText == null ? '' : o.neonText, cy = o.wall ? (o.h || 1.5) : e + D.h / 2 + 0.02; o.w = D.w;
@@ -9844,13 +10246,13 @@ function buildPractical(sc, g, o, L, lit, col, emi, budget, hq) {
     const acrylic = ownMat({ color: c3('#EAF3F4'), transparent: true, opacity: 0.025, roughness: 0.08, metalness: 0, depthWrite: false, side: THREE.DoubleSide });
     mesh(g, new THREE.PlaneGeometry(D.w, D.h), nm, 0, cy, 0.021, true); bulb.set(0, cy, 0.05);
     if (!o.wall) {
-      rbox(g, Math.max(0.2, D.w * 0.55), 0.012, 0.085, acrylic, 0, e + 0.006, 0, 0.004); rbox(g, 0.018, Math.max(0.04, D.h / 2), 0.012, acrylic, 0, e + D.h / 4 + 0.012, -0.008, 0.003);
+      studioBox(g, Math.max(0.2, D.w * 0.55), 0.012, 0.085, acrylic, 0, e + 0.006, 0, 0.004); studioBox(g, 0.018, Math.max(0.04, D.h / 2), 0.012, acrylic, 0, e + D.h / 4 + 0.012, -0.008, 0.003);
     }
   } else if (k === 'p_candle') {
-    const wax = mat('candle-prop-wax', '#E8DFC8', { roughness: 0.88 }); mcyl(g, 0.034, 0.036, 0.12, wax, 0, e + 0.06, 0, 40); mrod(g, V(0, e + 0.116, 0), V(0, e + 0.128, 0), 0.0015, metal, true);
+    const wax = mat('candle-prop-wax', '#E8DFC8', { roughness: 0.88 }); studioTube(g, 0.034, 0.036, 0.12, wax, 0, e + 0.06, 0, 40); mrod(g, V(0, e + 0.116, 0), V(0, e + 0.128, 0), 0.0015, metal, true);
     const flame = msph(g, 0.013, ownMat({ color: c3('#FFD590'), emissive: c3('#FFAD45'), emissiveIntensity: lit ? 2.4 : 0.3, roughness: 0.5 }), 0, e + 0.143, 0, true); flame.scale.set(0.65, 1.5, 0.65);flame.visible=lightEnabled(o); bulb.set(0, e + 0.14, 0);
   } else {   // ночник: латунное основание и светящийся шар
-    mcyl(g, 0.05, 0.06, 0.04, brass, 0, e + 0.02, 0, 20); msph(g, 0.085, shade, 0, e + 0.13, 0, true); bulb.set(0, e + 0.13, 0);
+    studioTube(g, 0.05, 0.06, 0.04, brass, 0, e + 0.02, 0, 20); msph(g, 0.085, shade, 0, e + 0.13, 0, true); bulb.set(0, e + 0.13, 0);
   }
   if (!lit) return;
   g.updateWorldMatrix(true, true);
@@ -9898,23 +10300,27 @@ function buildCStand(g, h) {
   // хромированная колонна: толстая нижняя секция и две тонкие с рычажными зажимами у верха, сверху штырь
   const chrome = rigStandMetal(), knob = rigChrome(), foot = mat('cfoot', '#2F6FB5', { roughness: 0.7 });
   const top = Math.max(0.6, h - 0.03), s1 = Math.max(0.5, top - 0.55), s2 = Math.max(s1 + 0.05, top - 0.3);
-  mcyl(g, 0.01, 0.012, 0.16, chrome, 0, 0.2, 0, 10);
-  mcyl(g, 0.0175, 0.0175, s1 - 0.26, chrome, 0, (0.26 + s1) / 2, 0, 14);
-  mcyl(g, 0.0135, 0.0135, s2 - s1 + 0.04, chrome, 0, (s1 + s2) / 2, 0, 12);
-  mcyl(g, 0.011, 0.011, top - s2 + 0.04, chrome, 0, (s2 + top) / 2, 0, 12);
-  mcyl(g, 0.006, 0.006, 0.05, chrome, 0, top + 0.02, 0, 8);
+  studioTube(g, 0.01, 0.012, 0.16, chrome, 0, 0.2, 0, 10);
+  studioTube(g, 0.0175, 0.0175, s1 - 0.26, chrome, 0, (0.26 + s1) / 2, 0, 14);
+  studioTube(g, 0.0135, 0.0135, s2 - s1 + 0.04, chrome, 0, (s1 + s2) / 2, 0, 12);
+  studioTube(g, 0.011, 0.011, top - s2 + 0.04, chrome, 0, (s2 + top) / 2, 0, 12);
+  studioTube(g, 0.006, 0.006, 0.05, chrome, 0, top + 0.02, 0, 8);
   [s1, s2].forEach(y => {
-    mcyl(g, 0.021, 0.021, 0.035, knob, 0, y, 0, 12);
+    studioTube(g, 0.021, 0.021, 0.035, knob, 0, y, 0, 12);
     mbox(g, 0.045, 0.012, 0.012, knob, 0.035, y + 0.008, 0); mbox(g, 0.012, 0.03, 0.012, knob, 0.056, y + 0.02, 0);
   });
+  const legs=STUDIO_PACK.parts?.get('Legs0');
+  if(legs)mesh(g,legs.geo,chrome,0,0,0).userData.shared=true;
   const rb = 0.06;
   [[0.33, -Math.PI / 2, 0.48], [0.285, -Math.PI / 2 + 2.094, 0.42], [0.24, -Math.PI / 2 + 4.189, 0.42]].forEach(([y0, a, R]) => {
     const ux = Math.cos(a), uz = Math.sin(a), P = (r, y) => V(ux * r, y, uz * r);
-    mcyl(g, 0.026, 0.026, 0.04, knob, 0, y0, 0, 12);
+    studioTube(g, 0.026, 0.026, 0.04, knob, 0, y0, 0, 12);
+    if(!legs){
     mrod(g, P(0.02, y0), P(R - rb, y0), 0.011, chrome);
     let prev = P(R - rb, y0); for (let k = 1; k <= 4; k++) { const th = k / 4 * Math.PI / 2; const q = P(R - rb + Math.sin(th) * rb, y0 - (1 - Math.cos(th)) * rb); mrod(g, prev, q, 0.011, chrome); prev = q; }
     const fx = P(R + 0.03, 0.035); mrod(g, prev, fx, 0.011, chrome);
-    mcyl(g, 0.014, 0.014, 0.035, foot, ux * (R + 0.03), 0.0175, uz * (R + 0.03), 10);
+    }
+    studioTube(g, 0.014, 0.014, 0.035, foot, ux * (R + 0.03), 0.0175, uz * (R + 0.03), 10);
   });
 }
 // наклон прибора в градусах: задан в свойствах, иначе — автоматически «смотрит» на уровень лица (1,2 м) на расстоянии 3 м
@@ -9946,18 +10352,18 @@ function buildAstera(sc, g, o, L, lit, col, emi, budget, hq) {
   const tube = new THREE.Group(); tg.add(tube);
   if (o.horiz) tube.rotation.z = Math.PI / 2;
   else if (base === 0 && showHardware) {
-    mcyl(g, 0.018, 0.022, 0.05, blk, 0, e + 0.045, 0, 14);
+    studioTube(g, 0.018, 0.022, 0.05, blk, 0, e + 0.045, 0, 14);
     for (let i = 0; i < 3; i++) {
       const a = -Math.PI / 2 + i * 2.094, ux = Math.cos(a), uz = Math.sin(a);
       mrod(g, V(ux * 0.015, e + 0.035, uz * 0.015), V(ux * 0.17, e + 0.012, uz * 0.17), 0.007, blk);
-      mcyl(g, 0.012, 0.012, 0.01, blk, ux * 0.175, e + 0.005, uz * 0.175, 10);
+      studioTube(g, 0.012, 0.012, 0.01, blk, ux * 0.175, e + 0.005, uz * 0.175, 10);
     }
   }
-  mcyl(tube, r, r, len - 0.06, emi, 0, 0, 0, 20, true);                                                 // светящийся рассеиватель
-  mcyl(tube, r + 0.001, r + 0.001, 0.03, cap, 0, len / 2 - 0.015, 0, 20, true); mcyl(tube, r + 0.001, r + 0.001, 0.03, cap, 0, -len / 2 + 0.015, 0, 20, true);   // торцы
+  studioTube(tube, r, r, len - 0.06, emi, 0, 0, 0, 20, true);                                                 // светящийся рассеиватель
+  studioTube(tube, r + 0.001, r + 0.001, 0.03, cap, 0, len / 2 - 0.015, 0, 20, true); studioTube(tube, r + 0.001, r + 0.001, 0.03, cap, 0, -len / 2 + 0.015, 0, 20, true);   // торцы
   mbox(tube, 0.012, 0.07, 0.03, blk, 0, -len / 2 + 0.11, r * 0.75, true);                        // панель управления сзади
   if (base > 0 && showHardware) {
-    mcyl(tube,r+.009,r+.009,.045,blk,0,0,0,16,true);
+    studioTube(tube,r+.009,r+.009,.045,blk,0,0,0,16,true);
     const pivot=V(0,base,.047);mbox(g,.032,.038,.041,blk,0,base,.028);g.updateWorldMatrix(true,true);
     const top=new THREE.Box3().setFromObject(tg).max.y, above=mount==='hang'||mount==='boom'&&lightTilt(o)>=60;
     buildDirectFixtureMount(g,o,pivot,above,top+.06);
@@ -9983,13 +10389,13 @@ function buildAstera(sc, g, o, L, lit, col, emi, budget, hq) {
 function cobBody(head) {
   const gry = mat('cobgrey', '#6F7377', { roughness: 0.42, metalness: 0.45 }), dk = mat('cobdk', '#4A4D51', { roughness: 0.5, metalness: 0.3 });
   const AY = COB_OPTICAL_Y, BL = COB_LENGTH, BW = 0.17, BH = 0.18, z0 = -BL / 2;
-  rbox(head, BW, BH, BL, gry, 0, AY, 0, 0.025);                                                   // корпус
+  studioBox(head, BW, BH, BL, gry, 0, AY, 0, 0.025);                                                   // корпус
   mbox(head, BW + 0.004, 0.004, BL * 0.6, dk, 0, AY - 0.005, 0.02, true);                          // шов корпуса
   [[0.045, AY + 0.07], [0.045, AY - 0.07]].forEach(([zz, yy]) => mbox(head, 0.03, 0.018, 0.07, gry, 0, yy, BL / 2 + zz - 0.01, true));   // ручка сзади
   mbox(head, 0.03, 0.16, 0.02, gry, 0, AY, BL / 2 + 0.07, true);
   const yoke=mat('cob-yoke','#292b2e',{roughness:.46,metalness:.38});
-  rbox(head,.074,.014,.071,yoke,0,AY-BH/2-.005,.007,.003); // площадка снизу корпуса
-  for(const x of [-.028,.028])rbox(head,.012,.050,.050,yoke,x,.017,.003,.005); // вилка вокруг оси поворота
+  studioBox(head,.074,.014,.071,yoke,0,AY-BH/2-.005,.007,.003); // площадка снизу корпуса
+  for(const x of [-.028,.028])studioBox(head,.012,.050,.050,yoke,x,.017,.003,.005); // вилка вокруг оси поворота
   head.userData.ay = AY;   // ось оптики выше точки крепления — свет выходим строго по ней
   return { AY, z0, gry, dk };
 }
@@ -10076,16 +10482,22 @@ function buildLight(sc, g, o, lit, shadowBudget) {
     const prof = (u) => [R0 + (R1 - R0) * Math.pow(u, 0.62), Z0 - DEPTH * u];   // параболический профиль: радиус, z
     const pts = []; for (let i = 0; i <= 12; i++) { const [r, z] = prof(i / 12); pts.push(new THREE.Vector2(r, Z0 - z)); }
     const dome = mesh(head, new THREE.LatheGeometry(pts, N), sb, 0, AY, Z0, true); dome.rotation.x = -Math.PI / 2;
-    for (let s = 0; s < N; s++) { const a = s / N * Math.PI * 2; let prev = null;   // светлые спицы по рёбрам
+    const ribs=STUDIO_PACK.parts?.get('Ribs0');
+    if(ribs){
+      const cage=mesh(head,ribs.geo,rib,0,AY,Z0-DEPTH/2,true);
+      cage.rotation.x=Math.PI/2;
+      cage.scale.set((R1*1.012+.004)*2/ribs.size.x,ss,(R1*1.012+.004)*2/ribs.size.z);
+      cage.userData.shared=true;
+    }else for (let s = 0; s < N; s++) { const a = s / N * Math.PI * 2; let prev = null;   // светлые спицы по рёбрам
       for (let i = 0; i <= 8; i++) { const [r, z] = prof(i / 8); const q = V(Math.cos(a) * r * 1.012, AY + Math.sin(a) * r * 1.012, z); if (prev) mrod(head, prev, q, 0.004, rib, true); prev = q; } }
     const f = mesh(head, new THREE.CircleGeometry(R1, N), emi, 0, AY, Z0 - DEPTH - 0.002, true); f.rotation.y = Math.PI;
     const rim = mesh(head, new THREE.RingGeometry(R1 - 0.005, R1 + 0.012, N), rib, 0, AY, Z0 - DEPTH - 0.003, true); rim.rotation.y = Math.PI;
-    const ring = mcyl(head, 0.085, 0.085, 0.035, dark, 0, AY, Z0 + 0.0125, 24, true); ring.rotation.x = Math.PI / 2;   // байонет
+    const ring = studioTube(head, 0.085, 0.085, 0.035, dark, 0, AY, Z0 + 0.0125, 24, true); ring.rotation.x = Math.PI / 2;   // байонет
     head.userData.custom = true;
   } else if (k === 'stripbox') {
     const { w, h: height, depth } = stripboxDims(o);
     const { AY, z0, dk } = cobBody(head), rearZ = z0 - 0.03, frontZ = rearZ - depth;
-    const mount = mcyl(head, 0.09, 0.09, 0.042, dk, 0, AY, (z0 + rearZ) / 2, 24, true);
+    const mount = studioTube(head, 0.09, 0.09, 0.042, dk, 0, AY, (z0 + rearZ) / 2, 24, true);
     mount.rotation.x = Math.PI / 2;
     const recess = 0.04, gridDepth = 0.035, gridGap = 0.004;
     const insetZ = frontZ + recess;
@@ -10148,7 +10560,7 @@ function buildLight(sc, g, o, lit, shadowBudget) {
     const bk = mat('spotblk', '#1D1E21', { roughness: 0.5, metalness: 0.25 }), red = mat('spotred', '#C8252B', { roughness: 0.45 });
     const cyl = (r1, r2, len, m, z) => { const c = mesh(head, new THREE.CylinderGeometry(r1, r2, len, 32), m, 0, AY, z, true); c.rotation.x = Math.PI / 2; return c; };
     cyl(0.07, 0.075, 0.03, dk, z0 - 0.015);                                   // байонет
-    rbox(head, 0.13, 0.13, 0.08, bk, 0, AY, z0 - 0.07, 0.02);                // блок шторок
+    studioBox(head, 0.13, 0.13, 0.08, bk, 0, AY, z0 - 0.07, 0.02);                // блок шторок
     cyl(0.062, 0.062, 0.16, bk, z0 - 0.19);                                  // тубус
     cyl(0.078, 0.078, 0.1, bk, z0 - 0.32);                                   // линзовый блок
     cyl(0.082, 0.082, 0.012, dk, z0 - 0.37);                                 // кольцо фокусировки
@@ -10159,7 +10571,7 @@ function buildLight(sc, g, o, lit, shadowBudget) {
       mbox(head, 0.07, 0.014, 0.022, bk, 0, AY + s * 0.135, z0 - 0.08, true);
     });
     mbox(head, 0.07, 0.012, 0.012, bk, 0.09, AY, z0 - 0.06, true);           // боковая шторка
-    const kn = mcyl(head, 0.024, 0.024, 0.02, red, 0.072, AY + 0.03, z0 - 0.16, 20, true); kn.rotation.z = Math.PI / 2;   // красный фиксатор
+    const kn = studioTube(head, 0.024, 0.024, 0.02, red, 0.072, AY + 0.03, z0 - 0.16, 20, true); kn.rotation.z = Math.PI / 2;   // красный фиксатор
     head.userData.custom = true;
   } else if (k === 'kino') {
     // Kino Flo 4ft 4Bank: корпус ≈1,32 × 0,31 × 0,1 м, белый отражатель внутри, 4 горизонтальные трубки, торцевые колодки,
@@ -10171,8 +10583,8 @@ function buildLight(sc, g, o, lit, shadowBudget) {
     [1, -1].forEach(sy => mbox(head, W, 0.012, D, blk, 0, sy * (H / 2 - 0.006), 0, true));              // верх/низ корпуса
     const blue = mat('kinoblue', '#2F63B8', { roughness: 0.4 });
     for (let i = 0; i < 4; i++) {
-      const y = -0.105 + i * 0.07, tb = mcyl(head, 0.0135, 0.0135, W - 0.1, emi, 0, y, -0.005, 14, true); tb.rotation.z = Math.PI / 2;   // трубка T12
-      const cn = mcyl(head, 0.017, 0.017, 0.03, blue, W / 2 - 0.065, y, 0.012, 12, true); cn.rotation.z = Math.PI / 2;               // разъём
+      const y = -0.105 + i * 0.07, tb = studioTube(head, 0.0135, 0.0135, W - 0.1, emi, 0, y, -0.005, 14, true); tb.rotation.z = Math.PI / 2;   // трубка T12
+      const cn = studioTube(head, 0.017, 0.017, 0.03, blue, W / 2 - 0.065, y, 0.012, 12, true); cn.rotation.z = Math.PI / 2;               // разъём
     }
     [1, -1].forEach(sy => {                                                                             // шторки, раскрыты под ~25°
       const fl = new THREE.Group(); fl.position.set(0, sy * H / 2, -D / 2); fl.rotation.x = sy * 0.45; head.add(fl);
@@ -10180,7 +10592,7 @@ function buildLight(sc, g, o, lit, shadowBudget) {
     });
   } else if (k === 'panel') {
     const W = panelW(o), H = panelH(o);
-    mbox(head, W, H, 0.05, black, 0, 0, 0.02, true);
+    studioPart("Rear",head,W,H,.05,black,0,0,.02,true)||mbox(head, W, H, 0.05, black, 0, 0, 0.02, true);
     const f = mesh(head, new THREE.PlaneGeometry(W - 0.04, H - 0.04), emi, 0, 0, -0.006, true); f.rotation.y = Math.PI;
   } else if (k === 'mat') {
     const W = 0.6, H = 0.6, D = 0.1, T = 0.009, frontBase = upholsteryMat('mat-front', '#F2F1ED', 0.98), backBase = upholsteryMat('mat-back', '#111214', 1), shell = ownMat({ color: c3('#111214'), map: backBase.map, bumpMap: backBase.bumpMap, bumpScale: 0.0012, roughness: 1, metalness: 0, envMapIntensity: 0, side: THREE.DoubleSide });
@@ -10197,7 +10609,7 @@ function buildLight(sc, g, o, lit, shadowBudget) {
     const f = mesh(head, fg, diffuser, 0, 0, -D / 2 + 0.02, true); f.rotation.y = Math.PI;
     const brace = mat('mat-brace', '#1B1D21', { roughness: 0.16, metalness: 0.82, envMapIntensity: 1.2 });
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) mrod(head, V(sx * (W / 2 - 0.045), sy * (H / 2 - 0.045), D / 2 + 0.008), V(0, 0, D / 2 + 0.048), 0.009, brace, true);
-    const hub = mcyl(head, 0.038, 0.038, 0.018, brace, 0, 0, D / 2 + 0.05, 28, true); hub.rotation.x = Math.PI / 2;
+    const hub = studioTube(head, 0.038, 0.038, 0.018, brace, 0, 0, D / 2 + 0.05, 28, true); hub.rotation.x = Math.PI / 2;
     // Штырь — часть крестовины: всегда строго перпендикулярен плоскости ковра.
     const pin=mrod(head,V(0,0,D/2+.058),V(0,0,MAT_PIN_END),.009,rigStandMetal());if(pin)pin.name='mat-fixed-pin';
     head.userData.custom=true;head.userData.matGrip=V(0,0,MAT_GRIP_Z);
@@ -10219,7 +10631,7 @@ function buildLight(sc, g, o, lit, shadowBudget) {
     mesh(head, new THREE.LatheGeometry(bp, 48), blk, 0, 0, 0);
     for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a); for (let j = 0; j < bp.length - 1; j++) mrod(head, V(ca * (bp[j].x + 0.004), bp[j].y, sa * (bp[j].x + 0.004)), V(ca * (bp[j + 1].x + 0.004), bp[j + 1].y, sa * (bp[j + 1].x + 0.004)), 0.005, blue, true); }
     const br = mesh(head, new THREE.TorusGeometry(0.412, 0.006, 6, 64), blue, 0, 0.16, 0, true); br.rotation.x = Math.PI / 2;   // синий кант по краю юбки
-    mcyl(head, 0.07, 0.075, 0.09, rigChrome(), 0, 0.46, 0, 24, true);   // байонет-крепление
+    studioTube(head, 0.07, 0.075, 0.09, rigChrome(), 0, 0.46, 0, 24, true);   // байонет-крепление
     // Тот же COB-корпус, что у софтбокса, оптической осью вертикально вниз.
     // Передняя грань прилегает к байонету фонаря, штатная вилка остаётся сбоку.
     const cobHead = new THREE.Group(); cobHead.position.set(0, .505 + COB_LENGTH/2, COB_OPTICAL_Y); cobHead.rotation.x = -Math.PI/2; head.add(cobHead);
@@ -10253,11 +10665,11 @@ function buildLight(sc, g, o, lit, shadowBudget) {
   let mountPivot=V(0,0,0);
   if(k==='panel') {
     const W=panelW(o),H=panelH(o),z=.02-backShift, y=-H/2-.038,steel=rigDark();
-    if(showHardware){for(const x of [-W/2-.016,W/2+.016]){rigBar(head,V(x,0,z),V(x,y,z),.024,.022,steel);const pin=mcyl(head,.020,.020,.025,steel,x,0,z,16);pin.rotation.z=Math.PI/2;}
+    if(showHardware){for(const x of [-W/2-.016,W/2+.016]){rigBar(head,V(x,0,z),V(x,y,z),.024,.022,steel);const pin=studioTube(head,.020,.020,.025,steel,x,0,z,16);pin.rotation.z=Math.PI/2;}
       rigBar(head,V(-W/2-.016,y,z),V(W/2+.016,y,z),.023,.026,steel);}
     mountPivot=V(0,y,z);
   } else if(k==='kino') {
-    const z=.075-backShift;if(showHardware)rbox(head,.058,.075,.045,rigDark(),0,-.035,z-.018,.005);mountPivot=V(0,-.062,z);
+    const z=.075-backShift;if(showHardware)studioBox(head,.058,.075,.045,rigDark(),0,-.035,z-.018,.005);mountPivot=V(0,-.062,z);
   }
   if(inverted){const ay=head.userData.ay||0;head.position.add(V(0,2*ay,0).applyQuaternion(head.quaternion));head.rotateZ(Math.PI);}
   if(mount==='boom'&&invertible)rollFixtureToBoom(head,o,mountPivot);
@@ -10266,7 +10678,7 @@ function buildLight(sc, g, o, lit, shadowBudget) {
     const top=Math.min(WALL_H-g.position.y,h+pendantCordTop(o));
     const ceiling=Math.max(top,WALL_H-g.position.y);
     if(ceiling-top>.005)mrod(g,V(0,top,0),V(0,ceiling,0),.006,black,true);
-    mcyl(g,.05,.05,.018,black,0,ceiling-.009,0,20,true);
+    studioTube(g,.05,.05,.018,black,0,ceiling-.009,0,20,true);
   }else if(showHardware){
     g.updateWorldMatrix(true,true);const clear=new THREE.Box3().setFromObject(head).max.y+.06;
     if(k==='china'&&mount==='stand'){
@@ -10558,7 +10970,7 @@ function buildPendantModel(head,o,col,lit){
   const type=pendantType(o),on=lit&&lightEnabled(o),dark=mat('pendant-enamel','#24262A',{roughness:.36,metalness:.25});
   const brass=mat('pendant-brass','#A68B60',{roughness:.32,metalness:.8});
   const ring=(radius,tube,y,material)=>{
-    const m=cachedMesh(head,'pendant-ring|'+geoKey([radius,tube]),()=>new THREE.TorusGeometry(radius,tube,8,64),material,0,y,0,true);m.rotation.x=Math.PI/2;return m;
+    const m=cachedMesh(head,'pendant-ring|'+geoKey([radius,tube]),()=>new THREE.TorusGeometry(radius,tube,6,40),material,0,y,0,true);m.rotation.x=Math.PI/2;return m;
   };
   const lathe=(key,profile,material)=>cachedMesh(head,'pendant-'+key,()=>new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),64),material,0,0,0,true);
   const collar=()=>{
@@ -10573,10 +10985,12 @@ function buildPendantModel(head,o,col,lit){
     glass.userData.pendantEnvelope=lit;
     glass.userData.pendantIncandescent=true;
     const profile=[[0,-.106],[.013,-.104],[.028,-.095],[.038,-.079],[.042,-.059],[.041,-.039],[.035,-.016],[.025,.006],[.016,.031],[.014,.052]];
-    const shell=cachedMesh(b,'pendant-bulb-glass',()=>new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),48),glass,0,0,0,true);
+    const shell=studioPart('Bulb',b,.084,.158,.084,glass,0,-.027,0,true)||cachedMesh(b,'pendant-bulb-glass',()=>new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),48),glass,0,0,0,true);
     shell.name='pendant-glass';shell.userData.pendantClear=true;shell.receiveShadow=false;
+    if(!studioPart("Thread",b,.0306,.0265,.0306,brass,0,.06225,0,true)){
     mcyl(b,.014,.014,.027,brass,0,.062,0,28);
     for(let i=0;i<5;i++){const r=cachedMesh(b,'pendant-thread',()=>new THREE.TorusGeometry(.014,.0013,6,32),brass,0,.051+i*.005,0,true);r.rotation.x=Math.PI/2;}
+    }
     const holder=mat('pendant-socket','#202124',{roughness:.48});
     mcyl(b,.020,.019,.052,holder,0,.1,0,32);
     mcyl(b,.012,.014,.017,holder,0,.134,0,24);
@@ -10604,15 +11018,15 @@ function buildPendantModel(head,o,col,lit){
   };
   if(type==='shade'){
     const profile=[];for(let i=0;i<=28;i++){const a=i/28*1.45;profile.push([.225*Math.cos(a),-.055+.245*Math.sin(a)]);}
-    lathe('dome',profile,dark).name='pendant-shade';
+    (studioPart('Bell',head,.45,.245,.45,dark,0,.0675,0,true)||lathe('dome',profile,dark)).name='pendant-shade';
     const inner=ownMat({color:c3('#F2EEE6'),roughness:.72,side:THREE.BackSide});inner.userData.glow=false;
-    lathe('dome-inside',profile.map(([r,y])=>[r-.003,y-.002]),inner);
+    studioPart('Bell',head,.444,.245,.444,inner,0,.0655,0,true)||lathe('dome-inside',profile.map(([r,y])=>[r-.003,y-.002]),inner);
     ring(.224,.003,-.055,dark);collar();
     mcyl(head,.019,.019,.08,dark,0,.15,0,24);
     const b=bulb(.78);b.position.y=.018;
   }else if(type==='globe'){
     const opal=ownMat({color:c3('#F4F1E9'),roughness:.36,emissive:col,emissiveIntensity:lit?1.1:0});
-    cachedMesh(head,'pendant-opal',()=>new THREE.SphereGeometry(.17,48,32),opal,0,0,0,true).name='pendant-globe';
+    (studioPart('Globe',head,.34,.34,.34,opal,0,0,0,true)||cachedMesh(head,'pendant-opal',()=>new THREE.SphereGeometry(.17,48,32),opal,0,0,0,true)).name='pendant-globe';
     mcyl(head,.033,.039,.025,brass,0,.171,0,40);collar();
   }else if(type==='bulb'){
     bulb();
@@ -10622,7 +11036,7 @@ function buildPendantModel(head,o,col,lit){
     for(let i=0;i<12;i++){
       const a=i/12*Math.PI*2,ca=Math.cos(a),sa=Math.sin(a),pts=[];
       for(let j=0;j<=32;j++){const t=j/32,y=.185-t*.37,r=.026+.159*Math.sin(Math.PI*t);pts.push(V(ca*r,y,sa*r));}
-      cachedMesh(head,'pendant-cage-rib|'+i,()=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),32,.0025,6,false),dark,0,0,0,true);
+      cachedMesh(head,'pendant-cage-rib|'+i,()=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),18,.0025,5,false),dark,0,0,0,true);
     }
     ring(.026,.003,.185,dark);ring(.026,.003,-.185,dark);ring(.185,.0025,0,dark);
     head.name='pendant-cage';
@@ -10658,7 +11072,7 @@ function rigBar(g,a,b,w,d,m) {
   q.quaternion.setFromUnitVectors(V(0,1,0),delta.normalize());return q;
 }
 function rigKnob(g,x,y,z,rot=0) {
-  const steel=rigChrome(),dark=rigHandle(); const stem=mcyl(g,.005,.005,.038,steel,x,y,z,10);stem.rotation.z=Math.PI/2;
+  const steel=rigChrome(),dark=rigHandle(); const stem=studioTube(g,.005,.005,.038,steel,x,y,z,10);stem.rotation.z=Math.PI/2;
   const knob=mbox(g,.011,.036,.014,dark,x+.019,y,z);knob.rotation.x=rot;
 }
 // Avenger Combo Stand: три прямые раздвижные ноги, распорки, телескопическая колонна.
@@ -10667,12 +11081,12 @@ function buildComboStand(g,height) {
   const s1=base+(top-base)*.48,s2=base+(top-base)*.76;
   // Колонна заканчивается в нижней распорной муфте, а не на полу.
   const bottom=lower-.025;
-  mcyl(g,.025,.025,s1-bottom+.024,chrome,0,(bottom+s1)/2,0,18);
-  mcyl(g,.016,.016,Math.max(.05,s2-s1+.035),chrome,0,(s2+s1)/2,0,16);
-  mcyl(g,.012,.012,Math.max(.04,top-s2+.025),chrome,0,(top+s2)/2,0,14);
-  mcyl(g,.014,.014,.045,chrome,0,top+.014,0,14);
-  for(const y of [s1,s2]){mcyl(g,.026,.026,.035,chrome,0,y,0,16);rigKnob(g,.033,y,0,.4);}
-  mcyl(g,.043,.043,.058,chrome,0,base,0,18);mcyl(g,.038,.038,.04,chrome,0,lower,0,18);
+  studioTube(g,.025,.025,s1-bottom+.024,chrome,0,(bottom+s1)/2,0,18);
+  studioTube(g,.016,.016,Math.max(.05,s2-s1+.035),chrome,0,(s2+s1)/2,0,16);
+  studioTube(g,.012,.012,Math.max(.04,top-s2+.025),chrome,0,(top+s2)/2,0,14);
+  studioTube(g,.014,.014,.045,chrome,0,top+.014,0,14);
+  for(const y of [s1,s2]){studioTube(g,.026,.026,.035,chrome,0,y,0,16);rigKnob(g,.033,y,0,.4);}
+  studioTube(g,.043,.043,.058,chrome,0,base,0,18);studioTube(g,.038,.038,.04,chrome,0,lower,0,18);
   for(let i=0;i<3;i++){
     const a=-Math.PI/2+i*2*Math.PI/3,ux=Math.cos(a),uz=Math.sin(a),R=i===0?.77:.72;
     const P=(rr,y)=>V(ux*rr,y,uz*rr),upper=P(.046,base),end=P(R,.016),brace=upper.clone().lerp(end,(base-lower)/(base-end.y));
@@ -10680,7 +11094,7 @@ function buildComboStand(g,height) {
     rigBar(g,upper,endCap,.031,.021,chrome);rigBar(g,endCap,end,.034,.023,rubber);
     rigBar(g,P(.030,lower),brace,.019,.013,chrome);
     const hinge=mbox(g,.040,.027,.032,chrome,upper.x,base,upper.z);hinge.rotation.y=-a-Math.PI/2;
-    const joint=mcyl(g,.012,.012,.026,dark,brace.x,brace.y,brace.z,12);joint.rotation.z=Math.PI/2;
+    const joint=studioTube(g,.012,.012,.026,dark,brace.x,brace.y,brace.z,12);joint.rotation.z=Math.PI/2;
   }
 }
 function boomLocalBase(o) {
@@ -10704,17 +11118,17 @@ function buildJuniorBoom(g,o,anchor,clearance,opts={}) {
   mrod(g,rear,rear.clone().addScaledVector(dir,-.0012),.0165,rigRubber()); // открытый тёмный торец трубы
   for(const t of [len*.36,len*.72]){const q=point(t);mrod(g,point(t-.032),point(t+.032),.024,chrome);rigKnob(g,q.x+.013,q.y+.028,q.z);}
   mrod(g,point(-.10),point(.10),.033,dark);
-  const pivotHead=mcyl(g,.049,.049,.035,dark,pivot.x,pivot.y-.027,pivot.z,22);pivotHead.rotation.z=Math.PI/2;
+  const pivotHead=studioTube(g,.049,.049,.035,dark,pivot.x,pivot.y-.027,pivot.z,22);pivotHead.rotation.z=Math.PI/2;
   rigKnob(g,pivot.x+.035,pivot.y-.027,pivot.z,.7);
   const counter=rear.clone().addScaledVector(dir,.095);
   // Литой противовес с ушами по обе стороны трубы, прижимной скобой и болтом сверху.
   const weight=new THREE.Group();weight.position.copy(counter);weight.rotation.y=Math.atan2(dir.x,dir.z);weight.rotateX(-Math.asin(Math.max(-1,Math.min(1,dir.y))));g.add(weight);
   const weightGeo=()=>{const s=new THREE.Shape();s.moveTo(-.068,-.031);s.lineTo(.068,-.031);s.lineTo(.105,-.071);s.lineTo(.073,-.114);s.lineTo(-.073,-.114);s.lineTo(-.105,-.071);s.closePath();return new THREE.ExtrudeGeometry(s,{depth:.096,bevelEnabled:true,bevelSize:.006,bevelThickness:.005,bevelSegments:3});};
   const cast=cachedMesh(weight,'junior-boom-weight-v2',weightGeo,red,-.048,0,0);cast.rotation.y=Math.PI/2;
-  for(const x of [-.033,.033])rbox(weight,.020,.076,.060,red,x,-.025,0,.004);
+  for(const x of [-.033,.033])studioBox(weight,.020,.076,.060,red,x,-.025,0,.004);
   mrod(weight,V(0,0,-.041),V(0,0,.041),.026,dark);
-  rbox(weight,.082,.008,.061,dark,0,.020,0,.002);
-  for(const x of [-.029,.029]){mcyl(weight,.007,.007,.010,chrome,x,.028,0,6);mcyl(weight,.009,.009,.003,chrome,x,.023,0,18);}
+  studioBox(weight,.082,.008,.061,dark,0,.020,0,.002);
+  for(const x of [-.029,.029]){studioTube(weight,.007,.007,.010,chrome,x,.028,0,6);studioTube(weight,.009,.009,.003,chrome,x,.023,0,18);}
   const tip=anchor.clone().addScaledVector(axis,-.024);
   mrod(g,end,tip,.008,chrome);
 }
@@ -10730,12 +11144,12 @@ function buildSuspensionTruss(g,anchor,clearance) {
   for(let i=0;i<=N;i++)for(let j=0;j<4;j++){const k=(j+1)%4;if(i===0||i===N||i===N/2)mrod(g,P(i,j),P(i,k),.0115,chrome);if(i<N){const forward=(i+j)%2===0;mrod(g,P(i,forward?j:k),P(i+1,forward?k:j),.010,chrome);}}
   const clampY=centerY-H/2-.038,top=V(x,clampY,z);
   // Манфротто: двойная головка с ручкой и стальной вертикальный extension.
-  const claw=mcyl(g,.036,.036,.035,chrome,x,clampY+.007,z,24);claw.rotation.z=Math.PI/2;
-  const grip=mcyl(g,.029,.029,.04,dark,x,clampY-.015,z,20);grip.rotation.x=Math.PI/2;
+  const claw=studioTube(g,.036,.036,.035,chrome,x,clampY+.007,z,24);claw.rotation.z=Math.PI/2;
+  const grip=studioTube(g,.029,.029,.04,dark,x,clampY-.015,z,20);grip.rotation.x=Math.PI/2;
   rigKnob(g,x+.043,clampY-.008,z,.8);
   const mid=top.clone().lerp(anchor,.45);mrod(g,top,mid,.0125,chrome);mrod(g,mid.clone().add(V(0,.035,0)),anchor,.0085,chrome);
-  mcyl(g,.017,.017,.035,chrome,mid.x,mid.y,mid.z,16);rigKnob(g,mid.x+.02,mid.y,mid.z);
-  mcyl(g,.017,.017,.035,chrome,anchor.x,anchor.y+.008,anchor.z,16);
+  studioTube(g,.017,.017,.035,chrome,mid.x,mid.y,mid.z,16);rigKnob(g,mid.x+.02,mid.y,mid.z);
+  studioTube(g,.017,.017,.035,chrome,anchor.x,anchor.y+.008,anchor.z,16);
 }
 function buildLightMountRig(g,o,anchor,clearance,opts) {
   const mount=lightMount(o);
@@ -10746,14 +11160,14 @@ function buildLightMountRig(g,o,anchor,clearance,opts) {
 // Корпус вращается вокруг этой оси, гнездо остаётся направлено к стойке/буму.
 function buildFixtureSwivel(g,pivot,fromAbove=false,axis=null,hingeAxis=null) {
   const dark=rigDark(),metal=rigStandMetal(),s=fromAbove?1:-1,j=new THREE.Group();j.position.copy(pivot);g.add(j);
-  const axle=mcyl(j,.029,.029,.075,dark,0,0,0,24);axle.rotation.z=Math.PI/2;
-  for(const x of [-.039,.039]){const cap=mcyl(j,.019,.019,.007,metal,x,0,0,22);cap.rotation.z=Math.PI/2;}
-  mcyl(j,s===1?.018:.023,s===1?.023:.018,.050,dark,0,s*.039,0,20);
-  mcyl(j,.019,.019,.012,dark,0,s*.065,0,20);
-  const lock=mcyl(j,.009,.009,.034,metal,-.020,s*.050,0,12);lock.rotation.z=Math.PI/2;
-  rbox(j,.014,.043,.018,rigHandle(),- .038,s*.050,0,.004);
-  const lever=mcyl(j,.012,.012,.043,dark,.057,0,0,14);lever.rotation.z=Math.PI/2;
-  const handle=rbox(j,.018,.051,.020,rigHandle(),.076,-s*.026,0,.006);handle.rotation.x=.16;
+  const axle=studioTube(j,.029,.029,.075,dark,0,0,0,24);axle.rotation.z=Math.PI/2;
+  for(const x of [-.039,.039]){const cap=studioTube(j,.019,.019,.007,metal,x,0,0,22);cap.rotation.z=Math.PI/2;}
+  studioTube(j,s===1?.018:.023,s===1?.023:.018,.050,dark,0,s*.039,0,20);
+  studioTube(j,.019,.019,.012,dark,0,s*.065,0,20);
+  const lock=studioTube(j,.009,.009,.034,metal,-.020,s*.050,0,12);lock.rotation.z=Math.PI/2;
+  studioBox(j,.014,.043,.018,rigHandle(),- .038,s*.050,0,.004);
+  const lever=studioTube(j,.012,.012,.043,dark,.057,0,0,14);lever.rotation.z=Math.PI/2;
+  const handle=studioBox(j,.018,.051,.020,rigHandle(),.076,-s*.026,0,.006);handle.rotation.x=.16;
   if(axis&&hingeAxis){const y=axis.clone().multiplyScalar(s).normalize(),x=hingeAxis.clone().addScaledVector(y,-hingeAxis.dot(y)).normalize();if(x.lengthSq()>.5)j.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,x.clone().cross(y).normalize()));else j.quaternion.setFromUnitVectors(V(0,s,0),axis);}
   else if(axis)j.quaternion.setFromUnitVectors(V(0,s,0),axis);
   j.name='fixture-swivel';
@@ -10796,16 +11210,16 @@ function buildManfrottoGripHead(parent,point,direction,fromAbove=false,axis=null
   const support=(axis||V(0,sign,0)).clone().normalize(),y=support.clone().multiplyScalar(sign),x=y.clone().cross(direction);
   if(x.lengthSq()<1e-6)x.crossVectors(y,Math.abs(y.x)<.8?V(1,0,0):V(0,0,1));x.normalize();
   const z=x.clone().cross(y).normalize();g.position.copy(point);g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));g.name='mat-griphead';parent.add(g);
-  mcyl(g,.019,.019,.045,steel,0,sign*.028,0,24);
-  rbox(g,.037,.053,.044,steel,.016,sign*.007,0,.005);
+  studioTube(g,.019,.019,.045,steel,0,sign*.028,0,24);
+  studioBox(g,.037,.053,.044,steel,.016,sign*.007,0,.005);
   const jaw=new THREE.Group();jaw.name='mat-griphead-jaw';jaw.rotation.x=Math.atan2(-direction.dot(y),direction.dot(z));g.add(jaw);
-  const disc=(x,r,h,m)=>{const q=mcyl(jaw,r,r,h,m,x,0,0,32);q.rotation.z=Math.PI/2;return q;};
+  const disc=(x,r,h,m)=>{const q=studioTube(jaw,r,r,h,m,x,0,0,32);q.rotation.z=Math.PI/2;return q;};
   disc(-.006,.034,.014,steel);disc(-.019,.033,.009,dark);disc(-.030,.034,.014,steel);
   disc(-.046,.013,.019,steel);disc(-.060,.008,.019,steel);
-  rbox(jaw,.014,.074,.025,dark,-.067,0,0,.004);
-  for(const y of [-.026,.026])rbox(jaw,.018,.025,.027,dark,-.067,y,0,.005);
+  studioBox(jaw,.014,.074,.025,dark,-.067,0,0,.004);
+  for(const y of [-.026,.026])studioBox(jaw,.018,.025,.027,dark,-.067,y,0,.005);
   disc(.042,.010,.022,steel);
-  rbox(jaw,.012,.052,.018,steel,.057,0,0,.003);
+  studioBox(jaw,.012,.052,.018,steel,.057,0,0,.003);
   return point.clone().addScaledVector(support,.0505);
 }
 function buildMatGripMount(g,head,o,clearance) {
@@ -10922,12 +11336,13 @@ function sceneKeyFilter(k, v) { if (k === 'gobo') return undefined; return NON3D
 const STRUCT_T = ['light', 'wall', 'window', 'door', 'floor', 'zone', 'column'], STATIC_T = ['wall', 'window', 'door', 'floor', 'zone', 'column'];
 const KEYS = { rev: -1, full: '', light: '', struct: '', per: new Map() };
 function objectModelKey(o) {
+  if(studioPack(o))return STUDIO_PACK.parts?'studio':'draft';
   if(o.type==='hero')return o.sex==='f'?'f:'+HUMAN.fState:'m:'+HUMAN.state+':'+!!HUMAN.mLod;
   if(o.type!=='prop')return '';
-  if(o.kind==='plant')return PLANT.states[plantKey(o)]==='ready'?'plant:'+plantKey(o):'placeholder';
+  if(o.kind==='plant'||o.kind==='tree')return PLANT.states[plantKey(o)]==='ready'?'plant:'+plantKey(o):'placeholder';
   if(o.kind==='christmas_tree')return CHRISTMAS_TREE.model?'model':'placeholder';
-  if(o.kind==='ochair')return CHAIR.model?'model':'placeholder';
-  if(o.kind==='cabinet')return CABINET.model?'model':'placeholder';
+  const pack=furniturePack(o);if(pack)return pack.parts?'model':'placeholder';
+  if(o.kind==='armchair')return ARMCHAIR.levels?'model':'placeholder';
   if(o.kind==='curtain')return CURTAIN_MODEL.model?'model':'placeholder';
   return '';
 }
@@ -13252,7 +13667,13 @@ function draw3(quiet) {
   if(renderWorkerEnabled()){renderWorkerOrbit();return true;}
   if(!quiet&&v3ProxyDesktop())return true;
   if(!quiet&&V3.firstFrame)return true;
-  if(!quiet&&v3Mobile()&&!V3.exporting&&v3DisplayBusy()){V3.dirty=true;return false;}
+  const moving=!quiet&&!V3.exporting&&v3OrbitMoving();
+  // Keep the first-frame and refinement guards. During navigation the worker
+  // already limits pending frames, so don't also wait on the previous GPU fence.
+  const navigating=moving&&V3.fullFrame&&!VIEW_LOAD.active;
+  const throttleDisplay=!quiet&&!V3.exporting&&!navigating&&t3TouchDevice();
+  if(navigating&&V3.displayFence)v3ClearDisplayFence();
+  if(throttleDisplay&&v3DisplayBusy()){V3.dirty=true;return false;}
   if(!quiet)v3AccumCancelTask();
   // полную сборку (стены, режим света, качество, догрузка моделей) показываем через плашку; точечная правка прибора её не требует
   if (!VIEW_LOAD.active && !quiet) {
@@ -13260,7 +13681,7 @@ function draw3(quiet) {
     if (!T3.scene || (T3.key !== key && (T3.structKey !== K.struct || T3.lit !== V3.lit || T3.buildQ !== T3.quality || !objs().some(o => o.type === 'wall')))) { viewLoadStart('3d'); V3.dirty = true; return false; }
   }
   V3.dirty = false; const wrap = (S.view === '3d' ? $('v3wrap') : $('stagewrap')).getBoundingClientRect(); const W = Math.max(50, Math.floor(wrap.width)), H = Math.max(50, Math.floor(wrap.height));
-  const near = v3Near(W / H), moving = !quiet && !V3.exporting && v3OrbitMoving();
+  const near = v3Near(W / H);
   const dpr = window.devicePixelRatio || 1;
   const interactive=moving&&V3.lit,mobileDraft=interactive&&t3TouchDevice();
   const r = V3.r;
@@ -13329,7 +13750,7 @@ function draw3(quiet) {
   if(!quiet&&v3Mobile()&&VIEW_LOAD.active&&VIEW_LOAD.progress<100&&v3WaitFirstFrame(r,exposure,cam))return true;
   if(!quiet&&v3Mobile()&&!V3.exporting){
     if(VIEW_LOAD.active&&VIEW_LOAD.progress<100)V3.meterNotBefore=performance.now()+2500;
-    v3FenceDisplay(r);
+    if(throttleDisplay)v3FenceDisplay(r);
   }
   if (exposure && !moving && !window.__SETBOARD_RENDER_WORKER__ && (accumulate===0||V3_ACCUM.count===V3_ACCUM_FRAMES)) meterExposure(exposure, r.domElement, cam, r.domElement.width, r.domElement.height);
   if (!quiet) {viewLoadFinish('3d');scheduleShadowRefinement();if(!V3.mobileFinal&&!V3.finalTimer)v3ScheduleMobileFinal();}
@@ -13836,8 +14257,8 @@ async function goboUpload(input) {
   } catch (err) { toast(err && err.message ? err.message : 'Не удалось прочитать изображение'); }
   finally { input.value = ''; }
 }
-async function pictureUpload(input) {
-  const file=input.files?.[0],oid=S.sel,project=S.project;if(!file)return;
+async function pictureUpload(file,oid=S.sel) {
+  const project=S.project;if(!file)return;
   const btn=$('inspector').querySelector('[data-act="picturePick"]');if(btn)btn.disabled=true;
   try {
     const image=await pictureImageFile(file);if(S.project!==project)return;
@@ -13846,7 +14267,7 @@ async function pictureUpload(input) {
     if(S.pid){projWrite(S.pid,S.project);const saved=projRead(S.pid)?.objects.find(p=>p.id===oid);if(saved?.pictureImage?.data!==image.data){toast('Память браузера заполнена. Сохраните проект в файл .setb');return;}}
     toast('Изображение сохранено в проекте');
   } catch(err) {toast(err?.message||'Не удалось загрузить изображение');}
-  finally {input.value='';if(btn?.isConnected)btn.disabled=false;}
+  finally {if(btn?.isConnected)btn.disabled=false;}
 }
 function syncWindowLightInputs(o, editing) {
   const power = windowLightPercent(o);
@@ -13866,7 +14287,7 @@ $('inspector').addEventListener('change', (e) => {
   if(t.id==='inFlagBottom'){const o=byId(S.sel);if(isFlagPanel(o))t.value=flagBottom(o);return;}
   if(t.id==='inFlagTiltN'){const o=byId(S.sel);if(isFlagPanel(o))t.value=flagTilt(o);return;}
   if(t.dataset.propSize){const o=byId(S.sel);if(o?.type==='prop')t.value=o[t.dataset.propSize];return;}
-  if (t.id === 'pictureFile') { pictureUpload(t); return; }
+  if (t.id === 'pictureFile') { pictureUpload(t.files?.[0]); t.value=''; return; }
   if (t.id === 'inSkyPowerN') {
     const o = byId(S.sel);
     if (o?.type === 'window') syncWindowLightInputs(o);
@@ -14335,20 +14756,45 @@ function openJSON(txt) {
 // File-drag feedback is confined to the plan and never becomes a drop target
 // itself, so entering SVG children does not flicker or interrupt the import.
 let projectDragDepth=0;
-const draggingProjectFile=e=>!!e.dataTransfer&&Array.from(e.dataTransfer.types).includes('Files');
+const draggingFile=e=>!!e.dataTransfer&&Array.from(e.dataTransfer.types).includes('Files');
+function pictureDropId(target){
+  if(target.closest?.('#inspector [data-act="picturePick"], #inspector .gobo-image') && $('pictureFile'))return S.sel;
+  const id=target.closest?.('#plan [data-id]')?.dataset.id;
+  return id&&byId(id)?.kind==='picture'?id:null;
+}
 function resetProjectDrag(){projectDragDepth=0;$('projectDropOverlay').hidden=true;}
 function showProjectDrag(e){
+  // During dragover browsers typically expose MIME types but hide file names.
+  const item=Array.from(e.dataTransfer.items||[]).find(i=>i.kind==='file');
+  if(item?.type.startsWith('image/')||pictureDropId(e.target)&&!item?.type){
+    $('projectDropOverlay').hidden=true;
+    return;
+  }
   const bounds=$('stagewrap').getBoundingClientRect();
   $('projectDropOverlay').hidden=!(S.view==='plan'&&e.clientX>=bounds.left&&e.clientX<bounds.right&&e.clientY>=bounds.top&&e.clientY<bounds.bottom);
 }
-window.addEventListener('dragenter',e=>{if(!draggingProjectFile(e))return;e.preventDefault();projectDragDepth++;showProjectDrag(e);});
-window.addEventListener('dragover',e=>{if(!draggingProjectFile(e))return;e.preventDefault();e.dataTransfer.dropEffect='copy';showProjectDrag(e);});
+window.addEventListener('dragenter',e=>{if(!draggingFile(e))return;e.preventDefault();projectDragDepth++;showProjectDrag(e);});
+window.addEventListener('dragover',e=>{if(!draggingFile(e))return;e.preventDefault();e.dataTransfer.dropEffect='copy';showProjectDrag(e);});
 window.addEventListener('dragleave',()=>{if(projectDragDepth>0&&--projectDragDepth===0)resetProjectDrag();});
 window.addEventListener('dragend',resetProjectDrag);
 window.addEventListener('blur',resetProjectDrag);
 window.addEventListener('keydown',e=>{if(e.key==='Escape')resetProjectDrag();},true);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)resetProjectDrag();});
-window.addEventListener('drop', (e) => { resetProjectDrag();const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (!f) return; e.preventDefault(); const r = new FileReader(); r.onload = () => openJSON(String(r.result)); r.readAsText(f); });
+window.addEventListener('drop', e=>{
+  resetProjectDrag();
+  const file=e.dataTransfer?.files[0];
+  if(!file)return;
+  e.preventDefault();
+  if(file.type.startsWith('image/')||/\.(jpe?g|png|webp)$/i.test(file.name)){
+    const id=pictureDropId(e.target);
+    if(id)pictureUpload(file,id);
+    return;
+  }
+  if(!/\.(setb|setboard|json)$/i.test(file.name)&&file.type!=='application/json')return;
+  const reader=new FileReader();
+  reader.onload=()=>openJSON(String(reader.result));
+  reader.readAsText(file);
+});
 $('fileIn').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => openJSON(String(r.result)); r.readAsText(f); e.target.value = ''; });
 
 
