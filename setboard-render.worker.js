@@ -4625,12 +4625,18 @@ function stageElevation(o,stages=objs().filter(isStage)) {
   if(o.type==='hero'&&o.pose==='sit'){const seat=heroSeat(o);if(seat)h=Math.max(h,stageElevation(seat,stages));}
   return h;
 }
+function supportContains(p, o) {
+  const angle = (p.rot || 0) * RAD, dx = o.x - p.x, dy = o.y - p.y;
+  if (coffeeRound(p)) return Math.hypot(dx, dy) <= p.w / 2;
+  const x = dx * Math.cos(angle) + dy * Math.sin(angle);
+  const y = -dx * Math.sin(angle) + dy * Math.cos(angle);
+  return Math.abs(x) <= p.w / 2 && Math.abs(y) <= p.d / 2;
+}
 function supportTop(o) {
   const base=stageElevation(o);let top = 0;
   objs().forEach(p => {
     if (p.type !== 'prop' || p === o || SUPPORT_H[p.kind] === undefined) return;
-    const a = (p.rot || 0) * RAD, dx = o.x - p.x, dy = o.y - p.y, lx = dx * Math.cos(a) + dy * Math.sin(a), ly = -dx * Math.sin(a) + dy * Math.cos(a);
-    if (coffeeRound(p)?Math.hypot(lx,ly)<=p.w/2:Math.abs(lx) <= p.w / 2 && Math.abs(ly) <= p.d / 2) { const s = SUPPORT_H[p.kind],local=p.kind==='wall_shelf'?wallShelfMountHeight(p)+wallShelfThickness(p):p.kind === 'carpet' ? carpetHeight(p) : s == null ? p.h : s === 'cab' ? p.h + 0.03 : s; top = Math.max(top,stageElevation(p)+local-base); }
+    if (supportContains(p, o)) { const s = SUPPORT_H[p.kind],local=p.kind==='wall_shelf'?wallShelfMountHeight(p)+wallShelfThickness(p):p.kind === 'carpet' ? carpetHeight(p) : s == null ? p.h : s === 'cab' ? p.h + 0.03 : s; top = Math.max(top,stageElevation(p)+local-base); }
   });
   return top;
 }
@@ -5722,12 +5728,33 @@ function t3bounds() {
 
 // Main-thread side: only project snapshots, input and finished bitmaps live here.
 const RENDER_WORKER={worker:null,next:0,pending:new Map(),ready:false,error:null,frames:0,cache:new Map(),inflight:new Map()};
-function renderWorkerEnabled(){return !window.__SETBOARD_RENDER_WORKER__&&!window.__SETBOARD_DISABLE_RENDER_WORKER__&&(t3TouchDevice()||S.view==='plan')&&typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined';}
+function renderWorkerEnabled(){
+  return !window.__SETBOARD_RENDER_WORKER__ && !window.__SETBOARD_DISABLE_RENDER_WORKER__ &&
+    !RENDER_WORKER.fallback && typeof Worker!=='undefined' && typeof OffscreenCanvas!=='undefined';
+}
+function renderWorkerFallback(){
+  RENDER_WORKER.fallback=true;
+  if(V3.r && V3.r!==T3.r){
+    V3.r.domElement.remove();
+    V3.r=null;
+    V3.fullFrame=false;
+  }
+  renderAll(true);
+}
+function cancelViewRenders(){
+  const worker=RENDER_WORKER.worker;
+  if(!worker)return;
+  worker.postMessage({type:'cancel-view',through:RENDER_WORKER.next});
+  // Isolate callbacks even if the user reopens the same view before cancellation arrives.
+  RENDER_WORKER.inflight=new Map();
+  V3.workerPending=null;
+  $('mainCanvas')._workerPending=null;
+}
 function renderWorkerStart(){
   if(RENDER_WORKER.worker)return;
   RENDER_WORKER.sceneSent=null;
   const workerURL=new URL('setboard-render.worker.js',document.baseURI);
-  workerURL.searchParams.set('v','mobile-3d-start-3');
+  workerURL.searchParams.set('v','shared-renderer-12');
   const worker=RENDER_WORKER.worker=new Worker(workerURL);
   worker.onmessage=e=>{
     const data=e.data;if(data.type==='ready'){RENDER_WORKER.ready=true;return;}
@@ -5736,6 +5763,7 @@ function renderWorkerStart(){
     RENDER_WORKER.pending.delete(data.id);
     if(data.type==='cancelled'){job.reject(Object.assign(Error('Replaced frame'),{name:'AbortError'}));return;}
     if(data.type==='error'){RENDER_WORKER.error=data.message;job.reject(Error(data.message));return;}
+    if(!data.stats?.proxy)RENDER_WORKER.readyScene=job.sceneKey;
     RENDER_WORKER.frames++;RENDER_WORKER.last=data.stats;job.resolve(data.bitmap);
   };
   worker.onerror=e=>{RENDER_WORKER.error=e.message;for(const p of RENDER_WORKER.pending.values())p.reject(Error(e.message));RENDER_WORKER.pending.clear();};
@@ -5747,27 +5775,41 @@ function renderWorkerRequest(kind,width,height,details={}){
   if(RENDER_WORKER.sceneSent!==sceneKey){RENDER_WORKER.worker.postMessage({type:'scene',sceneKey,project:S.project});RENDER_WORKER.sceneSent=sceneKey;}
   const job={type:'render',id,kind,width,height,pid:S.pid,sceneKey,quality:T3.quality,lit:details.lit??true,priority:details.options?.exportFrame?4:kind==='orbit'?3:details.options?.thumbnail?1:2,...payload,
     environment:{base:document.baseURI,screenWidth:screen.width,screenHeight:screen.height,touch:t3TouchDevice()}};
-  const promise=new Promise((resolve,reject)=>RENDER_WORKER.pending.set(id,{resolve,reject,preview:onPreview}));RENDER_WORKER.worker.postMessage(job);return promise;
+  const promise=new Promise((resolve,reject)=>RENDER_WORKER.pending.set(id,{resolve,reject,preview:onPreview,sceneKey}));RENDER_WORKER.worker.postMessage(job);return promise;
 }
 function renderWorkerFrameKey(cv,cam,options={}){return [S.pid,camFrameKey(cam.id),JSON.stringify(cam),cv.width,cv.height,options.lit??true,!!options.dof,!!options.thumbnail,!!options.planMotion].join('|');}
 function renderWorkerFrame(cv,cam,options={}){
+  const inflight=RENDER_WORKER.inflight;
   const key=renderWorkerFrameKey(cv,cam,options);
-  const cached=RENDER_WORKER.cache.get(key);if(cached){if(cv!==cached)cv.getContext('2d').drawImage(cached,0,0,cv.width,cv.height);cv._workerKey=key;cv._workerHasFrame=true;return true;}
+  const cached=RENDER_WORKER.cache.get(key);if(cached){cv._workerPending=null;if(cv!==cached)cv.getContext('2d').drawImage(cached,0,0,cv.width,cv.height);cv._workerKey=key;cv._workerHasFrame=true;return true;}
   if(cv._workerKey===key)return true;
-  if(cv._workerPending===key)return false;
+  if(cv._workerPending===key&&inflight.has(key))return false;
   cv._workerPending=key;
+  const currentTarget=()=>inflight===RENDER_WORKER.inflight&&cv._workerPending===key&&
+    (cv!==$('mainCanvas')||(S.view==='cams'&&S.activeCam===cam.id));
   const frameKey=(options.planMotion?'motion|':'')+camFrameKey(cam.id);
-  let pending=RENDER_WORKER.inflight.get(key);
-  if(!pending){const listeners=new Set();pending=renderWorkerRequest('camera',cv.width,cv.height,{onPreview:bitmap=>{const image=document.createElement('canvas');image.width=bitmap.width;image.height=bitmap.height;image.getContext('2d').drawImage(bitmap,0,0);bitmap.close();for(const show of listeners)show(image);},priority:options.background?0:options.thumbnail?1:2,moving:!!options.planMotion,camera:JSON.parse(JSON.stringify(cam)),options:{planPreview:S.view==='plan',dof:!!options.dof,thumbnail:!!options.thumbnail,directThumbnail:!!options.directThumbnail,planFinal:!!options.planFinal},lit:options.lit??true}).then(bitmap=>{const image=document.createElement('canvas');image.width=bitmap.width;image.height=bitmap.height;image.getContext('2d').drawImage(bitmap,0,0);bitmap.close();RENDER_WORKER.cache.set(key,image);while(RENDER_WORKER.cache.size>24)RENDER_WORKER.cache.delete(RENDER_WORKER.cache.keys().next().value);return image;}).finally(()=>{listeners.clear();RENDER_WORKER.inflight.delete(key);});pending.previews=listeners;RENDER_WORKER.inflight.set(key,pending);}
-  pending.previews.add(image=>{if(cv._workerPending!==key)return;stopLoadingFrame(cv);cv.getContext('2d').drawImage(image,0,0,cv.width,cv.height);cv._workerHasFrame=true;cv._workerPreviewKey=key;});
+  let pending=inflight.get(key);
+  if(!pending){const listeners=new Set();pending=renderWorkerRequest('camera',cv.width,cv.height,{onPreview:bitmap=>{const image=document.createElement('canvas');image.width=bitmap.width;image.height=bitmap.height;image.getContext('2d').drawImage(bitmap,0,0);bitmap.close();for(const show of listeners)show(image);},priority:options.background?0:options.thumbnail?1:2,moving:!!options.planMotion,camera:JSON.parse(JSON.stringify(cam)),options:{planPreview:S.view==='plan',dof:!!options.dof,thumbnail:!!options.thumbnail,directThumbnail:!!options.directThumbnail,planFinal:!!options.planFinal},lit:options.lit??true}).then(bitmap=>{const image=document.createElement('canvas');image.width=bitmap.width;image.height=bitmap.height;image.getContext('2d').drawImage(bitmap,0,0);bitmap.close();RENDER_WORKER.cache.set(key,image);while(RENDER_WORKER.cache.size>24)RENDER_WORKER.cache.delete(RENDER_WORKER.cache.keys().next().value);return image;}).finally(()=>{listeners.clear();inflight.delete(key);});pending.previews=listeners;inflight.set(key,pending);}
+  pending.previews.add(image=>{if(!currentTarget())return;cv._workerKey=null;stopLoadingFrame(cv);cv.getContext('2d').drawImage(image,0,0,cv.width,cv.height);cv._workerHasFrame=true;cv._workerPreviewKey=key;
+    if(cv===$('mainCanvas')&&S.view==='cams'&&S.activeCam===cam.id)viewLoadFinish('cams');});
   pending.then(image=>{
-    if(cv._workerPending!==key)return;
+    if(inflight!==RENDER_WORKER.inflight)return;
+    if(!currentTarget()){
+      if(cv._workerPending===key)cv._workerPending=null;
+      return;
+    }
     cv._workerPending=null;cv._workerKey=key;stopLoadingFrame(cv);cv.getContext('2d').drawImage(image,0,0,cv.width,cv.height);cv._workerHasFrame=true;
     cv._frameKey=frameKey;if(S.view==='plan'){positionPreview();schedPipDraw();}else if(S.view==='cams')renderCams();
-  }).catch(e=>{if(cv._workerPending===key){cv._workerPending=null;stopLoadingFrame(cv);if(S.view==='plan'){positionPreview();schedPipDraw();}}if(e.name!=='AbortError')console.warn('Background camera:',e.message);});return false;
+  }).catch(e=>{if(inflight!==RENDER_WORKER.inflight)return;if(cv._workerPending===key){cv._workerPending=null;stopLoadingFrame(cv);if(S.view==='plan'){positionPreview();schedPipDraw();}}if(e.name!=='AbortError'){
+      console.warn('Background camera:',e.message);
+      if(S.view==='cams'&&cv===$('mainCanvas')&&!t3TouchDevice()){
+        renderWorkerFallback();
+      }
+    }});return false;
 }
 function renderWorkerPrewarmCams(){
   if(S.view!=='cams'||!CAM_MAIN.final)return;
+  if(objs().some(o=>o.type==='hero')&&objs().filter(o=>o.type==='light'&&lightEnabled(o)&&lightPower(o)>0).length>3)return;
   for(const cam of cams()){
     if(cam.id===S.activeCam)continue;
     const size=cameraShadowMainSize(cam),key=renderWorkerFrameKey(size,cam,{lit:S.ov.lit,dof:true});if(RENDER_WORKER.cache.has(key)||RENDER_WORKER.inflight.has(key))continue;
@@ -5802,16 +5844,19 @@ function renderWorkerOrbit(){
   const budget=moving&&t3TouchTablet()?workerOrbitBudget():null;
   const rect=$('v3wrap').getBoundingClientRect(),pixels=moving?(budget?WORKER_ORBIT_PIXEL_TIERS[budget.tier]:V3_PHONE_PIXELS):V3_MOBILE_FINAL_PIXELS;
   if(V3.workerPending&&(!moving||V3.workerMoving))return;
-  const ratio=moving?Math.min(1,Math.sqrt(pixels/(rect.width*rect.height))):Math.min(devicePixelRatio||1,Math.sqrt(pixels/(rect.width*rect.height)));
+  // The worker already adapts desktop motion resolution to GPU timings.
+  const native=moving?1:Math.min(devicePixelRatio||1,T3.quality==='high'?2:1);
+  const ratio=t3TouchDevice()?Math.min(moving?1:devicePixelRatio||1,Math.sqrt(pixels/(rect.width*rect.height))):native;
   const width=Math.max(50,Math.floor(rect.width*ratio)),height=Math.max(50,Math.floor(rect.height*ratio));
   const sceneToken=frameSceneKey();
   const key=[S.pid,sceneToken,width,height,moving,V3.az,V3.el,V3.dist,V3.tgt.toArray(),V3.lit].join('|');
-  if(V3.workerKey===key){V3.dirty=false;return;}V3.workerPending=key;V3.workerInterrupted=null;V3.workerMoving=moving;V3.dirty=false;
+  if(V3.workerKey===key){V3.dirty=false;if(!moving)viewLoadFinish('3d');return;}V3.workerPending=key;V3.workerInterrupted=null;V3.workerMoving=moving;V3.dirty=false;
   const poseToken=[V3.az,V3.el,V3.dist,V3.tgt.toArray()].join('|'),project=S.project,input=V3.workerInput,sentAt=performance.now();
-  const orbitProxy=proxy3Enabled()&&!V3.fullFrame&&objs().length>0,proxyOnly=orbitProxy&&moving;
+  const orbitProxy=proxy3Enabled()&&RENDER_WORKER.readyScene!==S.pid+'|'+sceneToken&&!V3.fullFrame&&objs().length>0,proxyOnly=orbitProxy&&moving;
+  const viewRequests=RENDER_WORKER.inflight;
   let detailShown=false;
   const present=(bitmap,draft)=>{
-    if(S.view!=='3d'||S.project!==project||frameSceneKey()!==sceneToken||
+    if(viewRequests!==RENDER_WORKER.inflight||S.view!=='3d'||S.project!==project||frameSceneKey()!==sceneToken||
       (!moving&&(input!==V3.workerInput||v3OrbitMoving()||poseToken!==[V3.az,V3.el,V3.dist,V3.tgt.toArray()].join('|')))||(draft&&V3.fullFrame))return false;
     const cv=V3.r.domElement;if(cv.width!==bitmap.width)cv.width=bitmap.width;if(cv.height!==bitmap.height)cv.height=bitmap.height;
     cv.getContext('2d').drawImage(bitmap,0,0);
@@ -5821,23 +5866,28 @@ function renderWorkerOrbit(){
     if(!draft||proxyOnly)V3.workerKey=key;
     return true;
   };
-  renderWorkerRequest('orbit',width,height,{moving,orbitProxy,proxyOnly,lit:V3.lit,pose:{az:V3.az,el:V3.el,dist:V3.dist,tgt:V3.tgt.toArray()},
+  renderWorkerRequest('orbit',width,height,{
+    moving,orbitProxy,proxyOnly,lit:V3.lit,
+    initialView: !V3.fullFrame,
+    pose:{az:V3.az,el:V3.el,dist:V3.dist,tgt:V3.tgt.toArray()},
     onPreview:(bitmap,stage)=>{try{
       const detailed=stage==='orbit-detailed';
       if(present(bitmap,!detailed)&&detailed)detailShown=true;
     }finally{bitmap.close();}}
   }).then(bitmap=>{
+    if(viewRequests!==RENDER_WORKER.inflight){bitmap.close();return;}
     if(V3.workerPending===key)V3.workerPending=null;
     try{if(present(bitmap,proxyOnly)&&budget&&!proxyOnly)workerOrbitMotionSample(budget,performance.now()-sentAt);}finally{bitmap.close();V3.dirty=true;}
   }).catch(e=>{
-    if(V3.workerPending!==key)return;
+    if(viewRequests!==RENDER_WORKER.inflight||V3.workerPending!==key)return;
     V3.workerPending=null;
     if(e.name==='AbortError'){V3.dirty=true;return;}
     if(S.view!=='3d'||S.project!==project||frameSceneKey()!==sceneToken)return;
     if(detailShown){
       console.warn('3D refinement:',e.message);
       toast('3D открыт. Не удалось завершить улучшение кадра.');
-    }else v3FailLoad(e.message);
+    }else if(!t3TouchDevice())renderWorkerFallback();
+    else v3FailLoad(e.message);
   });
 }
 
@@ -5983,25 +6033,177 @@ function bakeLightVisibility(s,g,blockers,ceilings) {
   return data;
 }
 function bakeSurfaceVisibility(s,g,blockers,ceilings) {
-  if(s.objectBlockers) blockers=blockers.concat(s.objectBlockers);
   if(!s.samples)return bakeLightVisibility(s,g,blockers,ceilings);
   const sum=new Uint16Array(g.nx*g.ny*g.nz);
   for(const [x,y,z] of s.samples){
     const data=bakeLightVisibility({...s,x,y,z},g,blockers,ceilings);
     for(let i=0;i<data.length;i++)sum[i]+=data[i];
   }
-  return Uint8Array.from(sum,v=>Math.round(v/s.samples.length));
+  const result=new Uint8Array(sum.length), count=s.samples.length;
+  for(let i=0;i<sum.length;i++)result[i]=Math.round(sum[i]/count);
+  return result;
 }
-function packLightVisibility(slots,grid,blockerKey) {
+// Reuse the draft model parts without creating any meshes or draw calls.
+// Store coordinates in atlas cell units. Axes are X, Z, Y as in wallTex.
+// Capture individual pieces before static batching joins the legs and body.
+// Store object-local transforms so moving a fixture reuses the same shapes.
+function captureShadowParts(group) {
+  const pieces = [];
+  group.updateWorldMatrix(true, true);
+  const inverse = group.matrixWorld.clone().invert();
+  group.traverseVisible(mesh => {
+    if (!mesh.isMesh || !mesh.castShadow) return;
+    const geometry = mesh.geometry;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    const matrix = new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld);
+    // Keep the space below the arched lamp arm open.
+    if (geometry.type === 'TubeGeometry' && geometry.parameters?.path) {
+      const points = geometry.parameters.path.getPoints(8);
+      const diameter = 2 * geometry.parameters.radius;
+      for (let i=1; i<points.length; i++) {
+        const a = points[i-1], b = points[i], delta = b.clone().sub(a);
+        const length = delta.length();
+        if (!length) continue;
+        const rotation = new THREE.Quaternion().setFromUnitVectors(V(0,1,0),delta.normalize());
+        const segment = new THREE.Matrix4().compose(a.clone().lerp(b,.5), rotation, V(diameter,length,diameter));
+        pieces.push({matrix: matrix.clone().multiply(segment), round: false});
+      }
+      return;
+    }
+    const size = geometry.boundingBox.getSize(V());
+    const center = geometry.boundingBox.getCenter(V()).applyMatrix4(matrix);
+    matrix.scale(size);
+    const extent = new THREE.Vector3().setFromMatrixScale(matrix);
+    if (Math.max(extent.x, extent.y, extent.z) < .04) return;
+    matrix.setPosition(center);
+    const round = geometry.type === 'SphereGeometry' || geometry.type === 'CylinderGeometry';
+    pieces.push({matrix, round,shadowOpacity:mesh.userData.shadowOpacity});
+  });
+  group.userData.shadowParts = pieces;
+}
+
+function shadowParts(grid){
+  const parts=[],m=new THREE.Matrix4(),e=new THREE.Euler();
+  const all=objs().filter(o=>['hero','camera','light','prop'].includes(o.type)&&!isFlagPanel(o)&&o.kind!=='sun');
+  const covered = new Set();
+  for (const o of all) {
+    const group = T3.byId?.[o.id];
+    const pieces = group?.userData.shadowParts;
+    if (!pieces?.length) continue;
+    covered.add(o.id);
+    group.updateWorldMatrix(true, false);
+    for (const piece of pieces) {
+      const r = m.multiplyMatrices(group.matrixWorld, piece.matrix).elements;
+      const axis = i => [r[i]*.5/grid.dx, r[i+2]*.5/grid.dz, r[i+1]*.5/grid.dy];
+      parts.push({
+        id: o.id, round: piece.round,shadowOpacity:piece.shadowOpacity,
+        p: [(r[12]-grid.x0)/grid.dx, (r[14]-grid.z0)/grid.dz, (r[13]-grid.y0)/grid.dy],
+        axes: [axis(0),axis(4),axis(8)]
+      });
+    }
+  }
+  emitSceneParts(all,covered,{
+    add(shape,x,y,z,w,h,d,color,rx=0,ry=0,rz=0){
+      if(![x,y,z,w,h,d,rx,ry,rz].every(Number.isFinite)||Math.min(w,h,d)<=0)return;
+      const o=this.owner;
+      // The upholstered base reaches below the thin preview cushion.
+      if((o.kind==='sofa'||o.kind==='armchair')&&w>o.w*.9&&d>o.d*.8){
+        y-=.13;h+=.26;
+      }
+      const r=m.makeRotationFromEuler(e.set(rx,ry,rz,'YXZ')).elements;
+      const axis=(i,size)=>[r[i]*size*.46/grid.dx,r[i+2]*size*.46/grid.dz,r[i+1]*size*.46/grid.dy];
+      parts.push({id:o.id,p:[(x-grid.x0)/grid.dx,(z-grid.z0)/grid.dz,(y-grid.y0)/grid.dy],
+        axes:[axis(0,w),axis(4,h),axis(8,d)],round:shape!=='box',
+        soft:['plant','christmas_tree','tree'].includes(o.kind)});
+    }
+  });
+  return parts;
+}
+
+// Stamp a projected silhouette into the existing visibility volume. Sweep
+// along the largest ray component so even grazing lights cast side shadows.
+function projectPartShadows(atlas,g,offset,s,parts){
+  const light=[(s.x-g.x0)/g.dx,(s.z-g.z0)/g.dz,(s.y-g.y0)/g.dy];
+  const size=[g.nx,g.nz,g.ny],stride=[1,g.width,g.width*g.height];
+  for(const part of parts){
+    if(s.l.userData.oid!=null&&part.id===s.l.userData.oid)continue;
+    const {p,axes,round}=part;
+    let a=0;
+    for(let i=1;i<3;i++)if(Math.abs(p[i]-light[i])>Math.abs(p[a]-light[a]))a=i;
+    const b=(a+1)%3,c=(a+2)%3,dist=p[a]-light[a],len=Math.abs(dist);
+    if(len<.5)continue;
+    const db=(p[b]-light[b])/dist,dc=(p[c]-light[c])/dist;
+    // Orient the silhouette along the longest projected edge.
+    let ux=0,uy=0,depth=0;
+    for(const axis of axes){
+      depth+=Math.abs(axis[a]);
+      const x=axis[b]-axis[a]*db,y=axis[c]-axis[a]*dc;
+      if(x*x+y*y>ux*ux+uy*uy){ux=x;uy=y;}
+    }
+    if(len<=depth+.1)continue;
+    const u=Math.sqrt(ux*ux+uy*uy);
+    if(!u)continue;
+    const co=ux/u,sn=uy/u;
+    let w=0,h=0;
+    for(const axis of axes){
+      const x=axis[b]-axis[a]*db,y=axis[c]-axis[a]*dc;
+      w+=Math.abs(x*co+y*sn);h+=Math.abs(y*co-x*sn);
+    }
+    const dir=Math.sign(dist),start=dir>0?Math.ceil(p[a]+depth):Math.floor(p[a]-depth);
+    const strength=(s.l.userData.bounce ? .4 : part.soft ? .55 : 1)*(part.shadowOpacity ?? 1);
+    const fw=.75*Math.hypot(1,db*co+dc*sn),fh=.75*Math.hypot(1,dc*co-db*sn);
+    const span=Math.max(w,h);
+    const maxScale=Math.min(8,1+Math.max(14,span*6)/len);
+    const end=dir>0?Math.min(size[a]-1,Math.floor(light[a]+dist*maxScale)):Math.max(0,Math.ceil(light[a]+dist*maxScale));
+    for(let i=start;dir>0?i<=end:i>=end;i+=dir){
+      if(i<0||i>=size[a])continue;
+      const k=(i-light[a])/dist;
+      const x=light[b]+db*(i-light[a]),y=light[c]+dc*(i-light[a]);
+      // Fractional coverage in the existing volume, including thin parts
+      // between samples. Project the filter onto the two silhouette axes.
+      const opacity=255*strength*Math.min(1,w*k/.65)*Math.min(1,h*k/.65);
+      const hw=Math.max(.55,w*k),hh=Math.max(.55,h*k);
+      const rx=Math.abs(co)*(hw+fw)+Math.abs(sn)*(hh+fh);
+      const ry=Math.abs(sn)*(hw+fw)+Math.abs(co)*(hh+fh);
+      const x0=Math.max(0,Math.ceil(x-rx)),x1=Math.min(size[b]-1,Math.floor(x+rx));
+      const y0=Math.max(0,Math.ceil(y-ry)),y1=Math.min(size[c]-1,Math.floor(y+ry));
+      const invW=1/hw,invH=1/hh,scaleW=.5/fw,scaleH=.5/fh;
+      for(let j=y0;j<=y1;j++){
+        const row=offset+i*stride[a]+j*stride[c];
+        for(let l=x0;l<=x1;l++){
+          const index=row+l*stride[b];
+          if(atlas[index]===0)continue;
+          const du=Math.abs((l-x)*co+(j-y)*sn),dv=Math.abs((j-y)*co-(l-x)*sn);
+          let coverage;
+          if(round){
+            const u=du*invW,v=dv*invH,r=Math.sqrt(u*u+v*v);
+            // Convert radial distance to cell units along the ellipse normal.
+            const gu=u*fw*invW,gv=v*fh*invH;
+            const gradient=Math.sqrt(gu*gu+gv*gv);
+            coverage=r>0 ? .5+.5*(1-r)*r/gradient : 1;
+          }else{
+            coverage=.5+Math.min((hw-du)*scaleW,(hh-dv)*scaleH);
+          }
+          if(coverage>0)atlas[index]=Math.min(atlas[index],255-Math.round(opacity*Math.min(1,coverage)));
+        }
+      }
+    }
+  }
+}
+function packLightVisibility(slots,grid,blockerKey,parts) {
   const {nx,ny,nz,cols,rows,width,height,depth}=grid,plane=nx*nz,ceil=WOCC.C.slice(0,WOCC.nc);
   const atlas=new Uint8Array(width*height*depth).fill(255);WOCC.origins.fill(-1);
   const gridKey=JSON.stringify(grid);
   slots.forEach((s,index)=>{
-    const key=blockerKey+'|'+gridKey+'|'+[s.x,s.y,s.z,s.reach].join(',')+'|'+JSON.stringify(s.samples||null)+'|'+JSON.stringify(s.objectBlockers||null),u=s.l.userData;
+    const key=blockerKey+'|'+gridKey+'|'+[s.x,s.y,s.z,s.reach].join(',')+'|'+JSON.stringify(s.samples||null),u=s.l.userData;
     if(u.visibilityKey!==key){u.visibility=bakeSurfaceVisibility(s,grid,WOCC.blockers,ceil);u.visibilityKey=key;}
     const tx=index%cols*nx,tz=Math.floor(index/cols)%rows*nz,ty=Math.floor(index/(cols*rows))*ny;
     WOCC.origins.set([tx/width,tz/height,ty/depth,s.l.userData.surfaceBounce?1:0],s.slot*4);
     for(let iy=0;iy<ny;iy++)for(let iz=0;iz<nz;iz++)atlas.set(u.visibility.subarray(iy*plane+iz*nx,iy*plane+(iz+1)*nx),((ty+iy)*height+tz+iz)*width+tx);
+    // A window's paired spot already supplies mesh visibility to its area light.
+    // Keep architectural occlusion but never multiply a second object silhouette.
+    if(!(u.windowArea&&s.slot>=64&&WINDOW_RECT_SLOTS[s.slot-64]>=0))
+      projectPartShadows(atlas,grid,(ty*height+tz)*width+tx,s,parts);
   });
   if(WOCC.tex.image.width!==width||WOCC.tex.image.height!==height||WOCC.tex.image.depth!==depth){WOCC.tex.dispose();WOCC.tex=visibilityTexture(atlas,width,height,depth);WOCC_U.wallTex.value=WOCC.tex;}else WOCC.tex.image.data=atlas;
   WOCC.tex.needsUpdate=true;WOCC_U.wallGridMin.value.set(grid.x0,grid.y0,grid.z0);WOCC_U.wallGridStep.value.set(grid.dx,grid.dy,grid.dz);WOCC_U.wallGridSize.value.set(nx,ny,nz);WOCC_U.wallAtlasSize.value.set(width,height,depth);
@@ -6028,23 +6230,10 @@ function t3softSync(sc,directOnly=false) {
     return {...p,reflector:isReflector(o),ax:x-dx,az:z-dz,bx:x+dx,bz:z+dz,y0:y-dy,y1:y+dy};
   });
   const flags=panels.filter(p=>!p.reflector);
-  // Finite emitter visibility: conservative object silhouettes, sampled across
-  // the actual window/tube surface. A single atlas still serves the render.
-  const areaObjects=[];
-  for(const o of objs()){
-    if(o.type!=='hero'&&(o.type!=='prop'||isFlagPanel(o)||isStage(o)||['carpet','picture','cup','books'].includes(o.kind)))continue;
-    const hero=o.type==='hero',w=hero?.38:o.w,d=hero?.24:o.d,h=hero?(o.pose==='sit'?1.22:1.72):o.h;
-    if(!(w>0&&d>0&&h>.09))continue;
-    const base=stageElevation(o)+(o.type==='prop'&&ON_TABLE.includes(o.kind)&&!o.wall?supportTop(o):0),a=(o.rot||0)*RAD,c=Math.cos(a),sn=Math.sin(a);
-    // Shrink proxy slightly to avoid shading the visible object's own surface.
-    const points=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z])=>[o.x+x*w*.43*c-z*d*.43*sn,o.y+x*w*.43*sn+z*d*.43*c]);
-    for(let i=0;i<4;i++){const p=points[i],q=points[(i+1)%4];areaObjects.push({ax:p[0],az:p[1],bx:q[0],bz:q[1],y0:base+.02,y1:base+h*.94});}
-  }
   for(const s of slots)if(s.l.isRectAreaLight&&(s.l.userData.areaOcclusion||s.l.userData.windowArea)){
     const q=s.l.getWorldQuaternion(new THREE.Quaternion()),right=V(1,0,0).applyQuaternion(q),up=V(0,1,0).applyQuaternion(q);
     const nx=directOnly?2:3,ny=directOnly?2:3;s.samples=[];
     for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)s.samples.push(V(s.x,s.y,s.z).addScaledVector(right,((i+.5)/nx-.5)*s.l.width).addScaledVector(up,((j+.5)/ny-.5)*s.l.height).toArray());
-    if(s.l.userData.areaOcclusion)s.objectBlockers=areaObjects;
   }
   if(directOnly)WOCC_U.flagFillEnabled.value=0;else syncFlagFill(flags,sc.userData.lit===true);
   if(flags.length)for(const s of slots)if(s.l.isRectAreaLight&&s.l.userData.surfaceBounce){
@@ -6053,10 +6242,11 @@ function t3softSync(sc,directOnly=false) {
     for(const a of [-1,1])for(const b of [-1,1])s.samples.push(V(s.x,s.y,s.z).addScaledVector(right,a).addScaledVector(up,b).toArray());
   }
   const blockerKey = JSON.stringify(panels) + '|' + WOCC.ver + '|' + WALL_H + '|' + JSON.stringify(WOCC.C.slice(0,WOCC.nc));
-  const grid=visibilityGrid(slots,directOnly), key = blockerKey + '|' + JSON.stringify(grid) + '|' + slots.map(s => [s.slot, s.x,s.y,s.z,s.reach,!!s.l.userData.surfaceBounce,JSON.stringify(s.samples||null),JSON.stringify(s.objectBlockers||null)].join(',')).join(';'); if (key === WOCC.key) return; WOCC.key = key;
+  const grid=visibilityGrid(slots,directOnly),parts=slots.length?shadowParts(grid):[];
+  const key = blockerKey + '|' + JSON.stringify(parts) + '|' + JSON.stringify(grid) + '|' + slots.map(s => [s.slot, s.x,s.y,s.z,s.reach,!!s.l.userData.surfaceBounce,JSON.stringify(s.samples||null),s.l.userData.oid,!!s.l.userData.bounce].join(',')).join(';'); if (key === WOCC.key) return; WOCC.key = key;
   WOCC.blockers = WOCC.list.concat(panels);
-  WOCC_U.wallCnt.value = WOCC.blockers.length||areaObjects.length&&slots.some(s=>s.objectBlockers) ? 1 : 0;
-  if(WOCC_U.wallCnt.value||WOCC.nc)packLightVisibility(slots,grid,blockerKey);else WOCC.origins.fill(-1);
+  WOCC_U.wallCnt.value = WOCC.blockers.length||parts.length ? 1 : 0;
+  if(WOCC_U.wallCnt.value||WOCC.nc)packLightVisibility(slots,grid,blockerKey,parts);else WOCC.origins.fill(-1);
 }
 // Keep the Three lighting chunks (including our legacy falloff calibration)
 // for drivers that cannot link the larger custom lighting program.
@@ -6111,7 +6301,8 @@ float flagFillVis(const in vec3 p,const in vec3 normal) {
       vec3 n=sbWorldNormal/(abs(sbWorldNormal.x)+abs(sbWorldNormal.y)+abs(sbWorldNormal.z));
       vec2 oct=n.z>=0.?n.xy:(1.-abs(n.yx))*mix(vec2(-1.),vec2(1.),step(vec2(0.),n.xy));
       vec2 encoded=floor((oct*.5+.5)*255.+.5);
-      float flags=step(.5,sbPlanarReceiver)+2.*step(.01,sbReceiverBias)+8.*step(1.5,sbPlanarReceiver)+16.*(1.-step(-.5,sbPlanarReceiver));
+      float flags=step(.5,sbPlanarReceiver)+2.*step(.0045,sbReceiverBias)+8.*step(1.5,sbPlanarReceiver)+16.*(1.-step(-.5,sbPlanarReceiver));
+      if(sbReceiverBias>.0045 && sbReceiverBias<.01)flags+=32.;
       #ifdef USE_SHADOWMAP
         flags+=receiveShadow?4.:0.;
       #endif
@@ -6363,8 +6554,12 @@ float sbPcssShadow(sampler2D map,vec2 mapSize,float intensity,float bias,float r
   }
   // Rotate the sub-texel centre together with the temporal disk so contact
   // hardening cannot expose the same nearest-depth texel edge in all samples.
-  vec2 centerUv=finiteSource?mix(q.xy,(floor((q.xy+initialDir*texel*.48)*mapSize)+.5)*texel,planeWeight):q.xy;
-  float centerProbe=q.z+bias+(finiteSource?dot(slope,centerUv-q.xy):0.);
+  // Spread the centre comparison across neighbouring texels on curved
+  // receivers too. Keep character contact shadows and planar sampling intact.
+  float jitter = sbReceiverBias < .0045 ? 1. : planeWeight;
+  vec2 centerUv = mix(q.xy, (floor(q.xy*mapSize + initialDir*.48)+.5)*texel, jitter);
+  float centerDelta = dot(slope,centerUv-q.xy);
+  float centerProbe = q.z+bias+(finiteSource ? centerDelta : -abs(centerDelta));
   float center=unpackRGBAToDepth(texture2D(map,centerUv));
   float centerGap=finiteSource?max(0.,sbLinearShadowDepth(centerProbe,pcss.xy)-sbLinearShadowDepth(center,pcss.xy)):0.;
   vec2 penumbra=texel*abs(radius)*1.1;
@@ -6398,14 +6593,18 @@ float sbPcssShadow(sampler2D map,vec2 mapSize,float intensity,float bias,float r
   int taps=finiteSource?(sbOrbitDraft>1.5?4:sbOrbitDraft>.5?8:draft||sparseBlocker?16:sbShadowPairs<8?24:48):2*(sbMotionShadow>.5?min(sbShadowPairs,4):sbShadowPairs);
   stride=48./float(taps);turn=2.39996323*stride;direction=initialDir;
   rotationStep=mat2(cos(turn),sin(turn),-sin(turn),cos(turn));
-  float vis=step(centerProbe,center);
+  // The disk already covers wide penumbras. A fixed centre tap would
+  // superimpose a hard, pixel-sized silhouette on top of the filtered edge.
+  float centerWeight = sbReceiverBias < .0045 && sbPlanarReceiver == 0.
+    ? 1. - smoothstep(1., 3., max(penumbra.x*mapSize.x,penumbra.y*mapSize.y)) : 1.;
+  float vis=centerWeight*step(centerProbe,center);
   for(int i=0;i<taps;i++){vec2 off=direction*sqrt((float(i)*stride+.5)/48.)*penumbra,uv=q.xy+off;
     direction=rotationStep*direction;
     if(finiteSource&&planeWeight>0.){uv=mix(uv,(floor(uv*mapSize)+.5)*texel,planeWeight);off=uv-q.xy;}
     float z=q.z+bias+(finiteSource?dot(slope,off):-abs(dot(slope,off)));
     vis+=(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))||z<0.)?1.:texture2DCompare(map,uv,z);
   }
-  return mix(1.,vis/float(1+taps),intensity);
+  return mix(1.,vis/(centerWeight+float(taps)),intensity);
  #else
   return getShadow(map,mapSize,intensity,bias,radius,coord);
  #endif
@@ -7827,7 +8026,7 @@ function buildProp(g, o) {
       [-px, px].forEach(x => {
         mbox(g, 0.05, top - 0.07, 0.04, stl, x, 0.07 + (top - 0.07) / 2, 0.045);                 // колонна
         mbox(g, 0.06, 0.03, 0.5, stl, x, 0.05, 0.045);                                           // опора-лыжа вперёд/назад
-        [-0.22, 0.22].forEach(z => { const wh = studioTube(g, 0.025, 0.025, 0.02, dark, x, 0.025, 0.045 + z, 14, true); wh.rotation.z = Math.PI / 2; });   // колёса
+        [-0.22, 0.22].forEach(z => { const wh = studioTube(g, 0.025, 0.025, 0.02, dark, x, 0.025, 0.045 + z, 14); wh.rotation.z = Math.PI / 2; });   // колёса
       });
       mbox(g, px * 2 + 0.05, 0.03, 0.03, stl, 0, 0.12, 0.045);                                   // нижняя перемычка
       mbox(g, Math.min(w * 0.7, 0.6), 0.04, 0.02, stl, 0, sy + h * 0.22, 0.025); mbox(g, Math.min(w * 0.7, 0.6), 0.04, 0.02, stl, 0, sy - h * 0.22, 0.025);   // VESA-кронштейн
@@ -8129,10 +8328,10 @@ function buildCurtain(g, o) {
   const fabric = new THREE.MeshPhysicalMaterial({ color: base.color, map: base.map, bumpMap: base.bumpMap, bumpScale: base.bumpScale, roughness: 0.93, sheen: 0.42, sheenColor: base.color, sheenRoughness: 0.82, side: THREE.DoubleSide }); fabric.userData.own = true;
   const metal = mat('curtain-rod', '#36302B', { roughness: 0.32, metalness: 0.78 });
   const rope = mat('curtain-rope', '#887253', { roughness: 0.88 });
-  const rod = mcyl(g, 0.009, 0.009, w + 0.12, metal, 0, h - 0.035, -0.055, 24, true); rod.rotation.z = Math.PI / 2;
+  const rod = mcyl(g, 0.009, 0.009, w + 0.12, metal, 0, h - 0.035, -0.055, 24); rod.rotation.z = Math.PI / 2;
   for (const side of [-1, 1]) {
-    msph(g, 0.018, metal, side * (w / 2 + 0.07), h - 0.035, -0.055, true);
-    mrod(g, V(side * (w / 2 - 0.03), h - 0.04, -0.055), V(side * (w / 2 - 0.03), h - 0.04, -0.01), 0.005, metal, true);
+    msph(g, 0.018, metal, side * (w / 2 + 0.07), h - 0.035, -0.055);
+    mrod(g, V(side * (w / 2 - 0.03), h - 0.04, -0.055), V(side * (w / 2 - 0.03), h - 0.04, -0.01), 0.005, metal);
   }
   const model = curtainInstance(o); if (model) g.add(model);
   for (const side of single ? [0] : [-1, 1]) {
@@ -8798,27 +8997,30 @@ const HERO_SKIN_REFLECTANCE = 0.75;
 const MALE_SKIN_TONE = 0.90;
 // Linear RGB. Lift the darker scan and soften its orange cast.
 const SOPHIA_SKIN_TONE = [1.12, 1.49, 1.75];
+// Convert the projected texel to metres in both shadow passes.
+const heroShadowBiasGLSL = `
+  float heroSpotNormalBias(mat4 projection, vec3 point, float resolution, float face, float bias) {
+    vec3 x = vec3(projection[0].x, projection[1].x, projection[2].x);
+    vec3 w = vec3(projection[0].w, projection[1].w, projection[2].w);
+    float depth = abs((projection * vec4(point, 1.)).w);
+    float texel = depth / max(1., resolution * length(x - 0.5*w));
+    float wide = 1.0 - smoothstep(.09, .5, length(x - .5*w));
+    float bodyBias = max(bias, .008) + wide * .025;
+    return mix(bodyBias, clamp(1.5 * texel, .002, .012), face);
+  }`;
+const heroReceiverBias = .006;
 function heroShadowCompile(shader) {
+  compileCharacterShadows.call(this,shader,'0.0');
+}
+function compileCharacterShadows(shader, faceMask) {
   THREE.Material.prototype.onBeforeCompile.call(this, shader);
-  // Curved/skinned receivers need more self-shadow tolerance. This is local
-  // to their materials; floors/tables keep their millimetre contact bias.
-  shader.uniforms.sbReceiverBias={value:.015};
-  // У широкого прожектора тексель карты покрывает больше поверхности. На шее и плечах
-  // это даёт полосы самозатенения при скользящем свете. Поправка нужна только героям.
-  const projectBias = `
-    float heroSpotNormalBias( mat4 projection, float bias ) {
-      // Убираем из строки X смещение на полтекстуры. Её длина равна половине котангенса полуугла луча.
-      vec3 x = vec3( projection[0].x, projection[1].x, projection[2].x );
-      vec3 w = vec3( projection[0].w, projection[1].w, projection[2].w );
-      float wide = 1.0 - smoothstep( 0.09, 0.5, length( x - 0.5 * w ) );
-      return max( bias, 0.008 ) + wide * 0.025;
-    }`;
+  shader.uniforms.sbReceiverBias={value:faceMask==='0.0' ? .015 : heroReceiverBias};
   const vertex = THREE.ShaderChunk.shadowmap_vertex.replace(
     'spotLightShadows[ i ].shadowNormalBias',
-    'heroSpotNormalBias( spotLightMatrix[ i ], spotLightShadows[ i ].shadowNormalBias )'
+    `heroSpotNormalBias( spotLightMatrix[ i ], worldPosition.xyz, spotLightShadows[ i ].shadowMapSize.x, ${faceMask}, spotLightShadows[ i ].shadowNormalBias )`
   );
   shader.vertexShader = shader.vertexShader
-    .replace('#include <shadowmap_pars_vertex>', '#include <shadowmap_pars_vertex>\n' + projectBias)
+    .replace('#include <shadowmap_pars_vertex>', '#include <shadowmap_pars_vertex>\n' + heroShadowBiasGLSL)
     .replace('#include <shadowmap_vertex>', vertex);
 }
 function humansFinish() {
@@ -9017,14 +9219,14 @@ function hairLighting(shader,flow) {
     .replace('#include <lights_fragment_begin>',lights);
 }
 function manHeadCompile(shader) {
-  heroShadowCompile.call(this,shader);
+  compileCharacterShadows.call(this,shader,'1.0');
   hairLighting(shader,HUMAN.manFlow);
   shader.fragmentShader=shader.fragmentShader.replace('#include <lights_physical_fragment>',`
     diffuseColor.rgb *= mix(${MALE_SKIN_TONE}, 1.0, sbHair);
     #include <lights_physical_fragment>`);
 }
 function manEyeCompile(shader) {
-  heroShadowCompile.call(this,shader);
+  compileCharacterShadows.call(this,shader,'1.0');
   // Remove the studio reflections in the scanned iris. The outer ring
   // feathers into the original sclera. Only the BRDF produces glints.
   shader.fragmentShader=shader.fragmentShader
@@ -9040,7 +9242,18 @@ function manEyeCompile(shader) {
       material.roughness=.135;`);
 }
 function sophiaCompile(shader) {
-  heroShadowCompile.call(this, shader);
+  compileCharacterShadows.call(this, shader,'smoothstep(145., 151., position.y)');
+  // The female figure uses one skinned mesh for the head and clothing.
+  const shadowChunk = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
+    'uniform float sbReceiverBias;',
+    'varying float sbReceiverBias;'
+  );
+  shader.fragmentShader=shader.fragmentShader.replace('#include <shadowmap_pars_fragment>',shadowChunk);
+  shader.vertexShader='varying float sbReceiverBias;\n'+shader.vertexShader.replace(
+    '#include <begin_vertex>',
+    `#include <begin_vertex>
+     sbReceiverBias=mix(.015,${heroReceiverBias},smoothstep(145.,151.,position.y));`
+  );
   hairLighting(shader,HUMAN.womanFlow);
   shader.vertexShader='varying vec3 sophiaRest, sophiaAxis;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
@@ -10197,11 +10410,20 @@ function buildUrsaMiniBody(head,o,k){
 
 // бытовые светильники: геометрия от пола (или от столешницы), лампа — точечный источник у абажура
 function polishedChrome(key='chrome2') { return mat(key, '#D9DBDE', { roughness: 0.14, metalness: 0.95 }); }
+const TORCH_DOWN={height:1.56,half:62};
 function buildPractical(sc, g, o, L, lit, col, emi, budget, hq) {
   const k = o.kind, e = ON_TABLE.includes(k) && !o.wall ? supportTop(o) : 0;
   const metal = mat('pmetal', '#3A3C40', { roughness: 0.35, metalness: 0.7 }), brass = mat('pbrass', '#B08D57', { roughness: 0.35, metalness: 0.75 });
   const shade = ownMat({ color: col, emissive: col, emissiveIntensity: lit ? 0.55 : 0.12, roughness: 0.9, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
   const bulb = V(0, 0, 0);
+  // The shade and bulb cast onto other fixtures' maps, never their own.
+  function addDiffuser(radius, y, shell, shellY) {
+    const diffuser = new THREE.Group();
+    g.add(diffuser);
+    if (shell) mesh(diffuser, shell, shade, 0, e + shellY, 0).userData.shadowOpacity=.25;
+    msph(diffuser, radius, shell ? emi : shade, 0, e + y, 0).userData.shadowOpacity=shell ? .08 : .2;
+    fixtureHeadShadows(diffuser, o.id);
+  }
   if (k === 'p_desk') {   // настольная: чёрное круглое основание, хромированная стойка с гибкой шеей, чёрный конус-абажур (внутри белый), светит вперёд-вниз (+z)
     const blk = mat('pdeskblk', '#151618', { roughness: 0.22, metalness: 0.35 }), chr = polishedChrome();
     studioTube(g, 0.072, 0.078, 0.028, blk, 0, e + 0.014, -0.03, 32);
@@ -10216,11 +10438,13 @@ function buildPractical(sc, g, o, L, lit, col, emi, budget, hq) {
     { const rim = mesh(sh, new THREE.TorusGeometry(0.0735, 0.0025, 6, 48), mat('pdeskrim', '#202124', { roughness: 0.3 }), 0, -0.065, 0, true); rim.rotation.x = Math.PI / 2; }   // кант по краю раструба (кольцо, а не диск — плафон открыт)
     const glow = ownMat({ color: c3('#FFFFFF'), emissive: col, emissiveIntensity: lit ? 1.6 : 0.08, roughness: 1, side: THREE.DoubleSide });
     const disc = mesh(sh, new THREE.CircleGeometry(0.05, 32), glow, 0, 0.0, 0, true); disc.rotation.x = Math.PI / 2;   // светящееся «дно» плафона за лампой
-    msph(sh, 0.024, emi, 0, -0.005, 0, true);
+    msph(sh, 0.024, emi, 0, -0.005, 0, true).userData.shadowOpacity=.08;
+    fixtureHeadShadows(sh, o.id);
     bulb.set(0, e + 0.27, 0.05);
   } else if (k === 'p_torch') {   // торшер: тяжёлая база, тонкая стойка, большой светящийся абажур
     studioTube(g, 0.16, 0.17, 0.03, metal, 0, 0.015, 0, 28); studioTube(g, 0.012, 0.012, 1.42, brass, 0, 0.74, 0, 10);
-    mesh(g, new THREE.CylinderGeometry(0.17, 0.23, 0.3, 32, 1, true), shade, 0, 1.55, 0, true); msph(g, 0.04, emi, 0, 1.5, 0, true); bulb.set(0, 1.5, 0);
+    addDiffuser(.04, 1.5, new THREE.CylinderGeometry(.17, .23, .3, 32, 1, true), 1.55);
+    bulb.set(0, 1.5, 0);
   } else if (k === 'p_floor') {   // Continuous arc, low weighted base and an open metal dome.
     const black = mat('pfloor-black', '#202124', { roughness: 0.28, metalness: 0.6 });
     const trim = mat('pfloor-trim', '#101113', { roughness: 0.24, metalness: 0.65 });
@@ -10245,7 +10469,8 @@ function buildPractical(sc, g, o, L, lit, col, emi, budget, hq) {
     bulb.set(0, 1.4, .25);
   } else if (k === 'p_fabric') {
     studioTube(g, 0.085, 0.095, 0.022, brass, 0, e + 0.011, 0, 40); studioTube(g, 0.009, 0.009, 0.24, brass, 0, e + 0.13, 0, 20);
-    mesh(g, new THREE.CylinderGeometry(0.09, 0.135, 0.17, 48, 1, true), shade, 0, e + 0.29, 0, true); msph(g, 0.028, emi, 0, e + 0.275, 0, true); bulb.set(0, e + 0.28, 0);
+    addDiffuser(.028, .275, new THREE.CylinderGeometry(.09, .135, .17, 48, 1, true), .29);
+    bulb.set(0, e + 0.28, 0);
   } else if (k === 'p_neon') {
     const D = neonDims(o), text = o.neonText == null ? '' : o.neonText, cy = o.wall ? (o.h || 1.5) : e + D.h / 2 + 0.02; o.w = D.w;
     const tex = neonTextTex(text, col, D.w / D.h), nm = ownMat({ color: c3(lightEnabled(o)?'#FFFFFF':'#666666'), map: tex, emissive: c3('#FFFFFF'), emissiveMap: tex, emissiveIntensity: lit ? 3.2 : 0.25, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.5, blending: lightEnabled(o)?THREE.AdditiveBlending:THREE.NormalBlending, toneMapped: lightEnabled(o)?false:true });
@@ -10258,7 +10483,7 @@ function buildPractical(sc, g, o, L, lit, col, emi, budget, hq) {
     const wax = mat('candle-prop-wax', '#E8DFC8', { roughness: 0.88 }); studioTube(g, 0.034, 0.036, 0.12, wax, 0, e + 0.06, 0, 40); mrod(g, V(0, e + 0.116, 0), V(0, e + 0.128, 0), 0.0015, metal, true);
     const flame = msph(g, 0.013, ownMat({ color: c3('#FFD590'), emissive: c3('#FFAD45'), emissiveIntensity: lit ? 2.4 : 0.3, roughness: 0.5 }), 0, e + 0.143, 0, true); flame.scale.set(0.65, 1.5, 0.65);flame.visible=lightEnabled(o); bulb.set(0, e + 0.14, 0);
   } else {   // ночник: латунное основание и светящийся шар
-    studioTube(g, 0.05, 0.06, 0.04, brass, 0, e + 0.02, 0, 20); msph(g, 0.085, shade, 0, e + 0.13, 0, true); bulb.set(0, e + 0.13, 0);
+    studioTube(g, 0.05, 0.06, 0.04, brass, 0, e + 0.02, 0, 20); addDiffuser(.085, .13); bulb.set(0, e + 0.13, 0);
   }
   if (!lit) return;
   g.updateWorldMatrix(true, true);
@@ -10272,7 +10497,7 @@ function buildPractical(sc, g, o, L, lit, col, emi, budget, hq) {
   if (k === 'p_desk') {   // настольная — направленный конус из плафона вперёд-вниз
     withShadow(spot(1.6, L.len * 2.5, 45, 0.65, Wp(0, bulb.y + 0.02, bulb.z - 0.02), Wp(0, bulb.y - 0.62, bulb.z + 0.79)));
   } else if (k === 'p_torch') {   // торшер: абажур-барабан открыт сверху и снизу — мягкий свет вниз и вверх, ткань светится слабо, тени мягкие
-    withShadow(spot(1.0, 5, 62, 1, Wp(0, bulb.y + 0.06, 0), Wp(0, bulb.y - 3, 0)));
+    withShadow(spot(1.0, 5, TORCH_DOWN.half, 1, Wp(0, TORCH_DOWN.height, 0), Wp(0, bulb.y - 3, 0)));
     spot(0.6, 4, 48, 1, Wp(0, bulb.y - 0.04, 0), Wp(0, bulb.y + 3, 0));
     glow(0.18, 3, Wp(0, bulb.y + 0.05, 0));
   } else if (k === 'p_floor') {   // напольная: купол закрыт сверху — светит только вниз
@@ -10374,6 +10599,7 @@ function buildAstera(sc, g, o, L, lit, col, emi, budget, hq) {
     const top=new THREE.Box3().setFromObject(tg).max.y, above=mount==='hang'||mount==='boom'&&lightTilt(o)>=60;
     buildDirectFixtureMount(g,o,pivot,above,top+.06);
   }
+  fixtureHeadShadows(tube,o.id);
   if (!lit) return;
   g.updateWorldMatrix(true, true);
   // свет идёт сплошной мягкой полосой по всей длине трубки: прямоугольный (площадной) источник, обращённый вперёд
@@ -10381,7 +10607,6 @@ function buildAstera(sc, g, o, L, lit, col, emi, budget, hq) {
   const L2 = len - 0.06;
   // Integrate the emitting strip instead of concentrating its energy at the centre.
   // Each selected tube reserves its maps in shadowPicks, within the GPU budget.
-  fixtureHeadShadows(tube,o.id);
   const shadow=shadowOK(o,budget), n=shadow?Math.min(3,budget.n):3;
   for(let i=0;i<n;i++){
     const p=tube.localToWorld(V(0,n===1?0:((i+.5)/n-.5)*L2,0));
@@ -10406,27 +10631,29 @@ function cobBody(head) {
   return { AY, z0, gry, dk };
 }
 function fixtureHeadShadows(head,owner){
-  const skipFixture={value:0};
+  // Use the same mask on both sides of a shell, fixed in shadow-map space.
+  // Opaque hardware still writes every texel. The light's own head writes none.
+  const shadowOpacity={value:1};
+  const mask='#include <packing>\nuniform float shadowOpacity;void main(){if(shadowOpacity<1. && fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=shadowOpacity)discard;';
   const depth=new THREE.ShaderMaterial({side:THREE.DoubleSide,
-    uniforms:{skipFixture},
+    uniforms:{shadowOpacity},
     vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'#include <packing>\nuniform float skipFixture;void main(){if(skipFixture>.5)discard;gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}'
+    fragmentShader:mask+'gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}'
   });depth.userData.own=true;
   // Point lights use radial distance maps, not customDepthMaterial. Match
   // their native packing while excluding only this fixture's own emitter.
   const distance=new THREE.ShaderMaterial({side:THREE.DoubleSide,
-    uniforms:{skipFixture,shadowOrigin:{value:V()},shadowNear:{value:.04},shadowFar:{value:7}},
+    uniforms:{shadowOpacity,shadowOrigin:{value:V()},shadowNear:{value:.04},shadowFar:{value:7}},
     vertexShader:'varying vec3 fixtureWorld;void main(){fixtureWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'#include <packing>\nuniform float skipFixture;uniform vec3 shadowOrigin;uniform float shadowNear;uniform float shadowFar;varying vec3 fixtureWorld;void main(){if(skipFixture>.5)discard;float distanceToLight=clamp((length(fixtureWorld-shadowOrigin)-shadowNear)/max(.0001,shadowFar-shadowNear),0.,1.);gl_FragColor=packDepthToRGBA(distanceToLight);}'
+    fragmentShader:'uniform vec3 shadowOrigin;uniform float shadowNear;uniform float shadowFar;varying vec3 fixtureWorld;\n'+mask+'float distanceToLight=clamp((length(fixtureWorld-shadowOrigin)-shadowNear)/max(.0001,shadowFar-shadowNear),0.,1.);gl_FragColor=packDepthToRGBA(distanceToLight);}'
   });distance.userData.own=true;
   head.traverse(m=>{
     if(!m.isMesh)return;
-    if(m.userData.pendantClear){m.castShadow=false;return;}
     m.geometry.computeBoundingBox();const size=m.geometry.boundingBox.getSize(V(0,0,0)).toArray().sort((a,b)=>b-a);
     if(size[1]<.025)return; // ribs/trim do not add a second silhouette
     m.castShadow=true;m.userData.noMerge=true;m.userData.fixtureHeadOwner=owner;m.customDepthMaterial=depth;m.customDistanceMaterial=distance;
     m.onBeforeShadow=(_r,_o,_camera,shadowCamera)=>{
-      skipFixture.value=shadowCamera.userData.fixtureOwner===owner?1:0;
+      shadowOpacity.value=shadowCamera.userData.fixtureOwner===owner ? 0 : (m.userData.shadowOpacity ?? 1);
       shadowCamera.getWorldPosition(distance.uniforms.shadowOrigin.value);
       distance.uniforms.shadowNear.value=shadowCamera.near;
       distance.uniforms.shadowFar.value=shadowCamera.far;
@@ -10632,7 +10859,7 @@ function buildLight(sc, g, o, lit, shadowBudget) {
     const N = 12, lobes = (geo) => { const a = geo.attributes.position; for (let v = 0; v < a.count; v++) { const x = a.getX(v), z = a.getZ(v), th = Math.atan2(z, x), f = 0.965 + 0.035 * Math.abs(Math.cos(th * N / 2)); a.setX(v, x * f); a.setZ(v, z * f); } geo.computeVertexNormals(); return geo; };
     const wp = [[0.001, -0.4], [0.17, -0.385], [0.3, -0.33], [0.39, -0.24], [0.44, -0.12], [0.45, -0.02], [0.44, 0.08], [0.41, 0.16]].map(q => new THREE.Vector2(q[0], q[1]));
     const bp = [[0.41, 0.16], [0.33, 0.24], [0.23, 0.32], [0.14, 0.38], [0.075, 0.42]].map(q => new THREE.Vector2(q[0], q[1]));
-    mesh(head, lobes(new THREE.LatheGeometry(wp, 48)), emi, 0, 0, 0, true);
+    mesh(head, lobes(new THREE.LatheGeometry(wp, 48)), emi, 0, 0, 0, true).userData.shadowOpacity=.25;
     const blk = mat('lantblk', '#1C1E22', { roughness: 0.75, side: THREE.DoubleSide }), blue = mat('lantblue', '#3E82DA', { roughness: 0.55 });
     mesh(head, new THREE.LatheGeometry(bp, 48), blk, 0, 0, 0);
     for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a); for (let j = 0; j < bp.length - 1; j++) mrod(head, V(ca * (bp[j].x + 0.004), bp[j].y, sa * (bp[j].x + 0.004)), V(ca * (bp[j + 1].x + 0.004), bp[j + 1].y, sa * (bp[j + 1].x + 0.004)), 0.005, blue, true); }
@@ -10683,8 +10910,8 @@ function buildLight(sc, g, o, lit, shadowBudget) {
   if(k==='practical'){
     const top=Math.min(WALL_H-g.position.y,h+pendantCordTop(o));
     const ceiling=Math.max(top,WALL_H-g.position.y);
-    if(ceiling-top>.005)mrod(g,V(0,top,0),V(0,ceiling,0),.006,black,true);
-    studioTube(g,.05,.05,.018,black,0,ceiling-.009,0,20,true);
+    if(ceiling-top>.005)mrod(g,V(0,top,0),V(0,ceiling,0),.006,black);
+    studioTube(g,.05,.05,.018,black,0,ceiling-.009,0,20);
   }else if(showHardware){
     g.updateWorldMatrix(true,true);const clear=new THREE.Box3().setFromObject(head).max.y+.06;
     if(k==='china'&&mount==='stand'){
@@ -10992,7 +11219,7 @@ function buildPendantModel(head,o,col,lit){
     glass.userData.pendantIncandescent=true;
     const profile=[[0,-.106],[.013,-.104],[.028,-.095],[.038,-.079],[.042,-.059],[.041,-.039],[.035,-.016],[.025,.006],[.016,.031],[.014,.052]];
     const shell=studioPart('Bulb',b,.084,.158,.084,glass,0,-.027,0,true)||cachedMesh(b,'pendant-bulb-glass',()=>new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),48),glass,0,0,0,true);
-    shell.name='pendant-glass';shell.userData.pendantClear=true;shell.receiveShadow=false;
+    shell.name='pendant-glass';shell.userData.shadowOpacity=.08;shell.receiveShadow=false;
     if(!studioPart("Thread",b,.0306,.0265,.0306,brass,0,.06225,0,true)){
     mcyl(b,.014,.014,.027,brass,0,.062,0,28);
     for(let i=0;i<5;i++){const r=cachedMesh(b,'pendant-thread',()=>new THREE.TorusGeometry(.014,.0013,6,32),brass,0,.051+i*.005,0,true);r.rotation.x=Math.PI/2;}
@@ -11032,7 +11259,8 @@ function buildPendantModel(head,o,col,lit){
     const b=bulb(.78);b.position.y=.018;
   }else if(type==='globe'){
     const opal=ownMat({color:c3('#F4F1E9'),roughness:.36,emissive:col,emissiveIntensity:lit?1.1:0});
-    (studioPart('Globe',head,.34,.34,.34,opal,0,0,0,true)||cachedMesh(head,'pendant-opal',()=>new THREE.SphereGeometry(.17,48,32),opal,0,0,0,true)).name='pendant-globe';
+    const globe=studioPart('Globe',head,.34,.34,.34,opal,0,0,0,true)||cachedMesh(head,'pendant-opal',()=>new THREE.SphereGeometry(.17,48,32),opal,0,0,0,true);
+    globe.name='pendant-globe';globe.userData.shadowOpacity=.2;
     mcyl(head,.033,.039,.025,brass,0,.171,0,40);collar();
   }else if(type==='bulb'){
     bulb();
@@ -11277,17 +11505,115 @@ function neonTextTex(text, col, aspect) {
 // яркость прибора × близость к герою × попадание героя в луч. Без героев — по яркости и близости к центру площадки.
 const ROOM_FILL_SCALE = 1/4, ROOM_FILL_BASE = .28 * ROOM_FILL_SCALE;
 const SHADOW_KINDS_OFF = ['sun', 'reflector', 'p_small', 'p_neon', 'p_candle'];
+function shadowFace(hero) {
+  const [dx,dz] = dirOf(hero.rot || 0);
+  const height = (hero.pose === 'sit' ? 1.28 : 1.65) - (hero.sex === 'f' ? .1 : 0);
+  return V(hero.x + dx*.08, stageElevation(hero) + height, hero.y + dz*.08);
+}
+
+// Ray parameter t = 1 at the target. The same wall segments used by the
+// lighting volume leave gaps for openings and include lintels and sills.
+function shadowWallHit(origin, dx, dy, dz, limit = Infinity) {
+  let nearest = limit;
+  for (const wall of WOCC.list) {
+    const ex = wall.bx - wall.ax, ez = wall.bz - wall.az;
+    const det = dx * ez - dz * ex;
+    if (Math.abs(det) < 1e-8) continue;
+    const x = wall.ax - origin.x, z = wall.az - origin.z;
+    const t = (x * ez - z * ex) / det;
+    if (t <= .001 || t >= nearest) continue;
+    const u = (x * dz - z * dx) / det;
+    const y = origin.y + t * dy;
+    if (u >= 0 && u <= 1 && y >= wall.y0 && y <= wall.y1) nearest = t;
+  }
+  return nearest;
+}
+
+function shadowInView(camera, point, size) {
+  const local = point.clone().applyMatrix4(camera.matrixWorldInverse);
+  const depth = -local.z;
+  if (depth <= camera.near || depth >= camera.far) return 0;
+  const projection = camera.projectionMatrix.elements;
+  const halfWidth = depth / projection[0], halfHeight = depth / projection[5];
+  const radius = size * .5;
+  if (Math.abs(local.x) > halfWidth + radius || Math.abs(local.y) > halfHeight + radius) return 0;
+  const eye = camera.position;
+  if (shadowWallHit(eye, point.x-eye.x, point.y-eye.y, point.z-eye.z, 1) < .995) return 0;
+  return Math.min(1, radius / halfHeight * 4);
+}
+
+// Estimate the footprint of a prop's shadow on the first wall or floor.
+// A centre ray can miss a partially visible silhouette, so keep a base score.
+function shadowPropWeight(origin, dx, dy, dz, size, camera) {
+  const floor = dy < 0 ? -origin.y / dy : Infinity;
+  const hit = shadowWallHit(origin, dx, dy, dz, floor);
+  if (hit < .99) return 0;
+  if (!camera) return 1;
+  let visibility = 0;
+  if (Number.isFinite(hit)) {
+    const receiver = V(origin.x + dx*hit, origin.y + dy*hit, origin.z + dz*hit);
+    visibility = shadowInView(camera, receiver, size * hit);
+  }
+  if (visibility < .5) {
+    const prop = V(origin.x + dx, origin.y + dy, origin.z + dz);
+    visibility = Math.max(visibility, .5 * shadowInView(camera, prop, size));
+  }
+  return .45 + .95 * visibility;
+}
+
+function shadowSubjects(camera) {
+  if (!camera) return [];
+  camera.updateMatrixWorld();
+  const subjects = [];
+  for (const hero of objs()) {
+    if (hero.type !== 'hero') continue;
+    const face = shadowFace(hero);
+    const [dx,dz] = dirOf(hero.rot || 0);
+    const toward = camera.position.clone().sub(face).normalize();
+    if (dx*toward.x + dz*toward.z < -.1) continue;
+    const depth = -face.applyMatrix4(camera.matrixWorldInverse).z;
+    if (depth <= camera.near || depth >= camera.far) continue;
+    const projection = camera.projectionMatrix.elements;
+    if (Math.abs(face.x) <= depth/projection[0]+.08 && Math.abs(face.y) <= depth/projection[5]+.1)
+      subjects.push(hero.id);
+  }
+  return subjects;
+}
+
 function shadowPicks(n, hq) {
   const heroes = objs().filter(o => o.type === 'hero');
+  const faces = heroes.map(hero => ({
+    point: shadowFace(hero), facing: dirOf(hero.rot || 0),
+    inShot: T3.shadowSubjects?.includes(hero.id)
+  }));
   const b = t3bounds(), cx = (b.minx + b.maxx) / 2, cy = (b.miny + b.maxy) / 2;
   const targets = (heroes.length ? heroes.map(h => [h.x, h.y, stageElevation(h)+(h.pose === 'sit' ? 1.1 : 1.5)]) : [[cx, cy, 1.2+stageElevationAt(cx,cy)]]).concat(objs().filter(o=>isReflector(o)||o.type==='light'&&o.kind==='reflector').map(r=>{if(isReflector(r)){const [x,y,z]=flagPose(r).center;return [x,z,y];}return [r.x,r.y,stageElevation(r)+(r.h||2)-.5];}));
-  const props=objs().filter(o=>o.type==='prop'&&!isStage(o)).map(o=>[o.x,o.y,stageElevation(o)+(o.h||1)*.65]);
+  const props = objs().filter(o => o.type === 'prop' && !isStage(o)).map(o => ({
+    prop: o, height: stageElevation(o) + (o.kind === 'tv'
+      ? (o.wall ? tvStandH(o) : supportTop(o) || tvStandH(o)) + o.h / 2
+      : (o.h || 1) * .65),
+    size: Math.max(o.w || 0, o.d || 0, o.h || .3)
+  }));
   const cand = objs().filter(o => o.type === 'light' && !SHADOW_KINDS_OFF.includes(o.kind)).map(o => {
     const L = LIGHTS[o.kind] || LIGHTS.fresnel, prac = PRAC_FIXED.includes(o.kind) || o.kind === 'practical';
-    const beam = lightBeam(o), omni = beam.omni && !L.rotIcon;
+    const beam = lightBeam(o);
+    // Rate the actual shadow-casting emitter, including the lamp's support.
+    const onTable = ON_TABLE.includes(o.kind) && !o.wall;
+    if (o.kind === 'p_fabric') {
+      beam.origin = [o.x,stageElevation(o) + (onTable ? supportTop(o) : 0) + .28,o.y];
+      beam.direction = [0,-1,0];
+      beam.half = 62;
+      beam.omni = false;
+    }
+    if(o.kind==='p_torch'){
+      beam.origin=[o.x,stageElevation(o)+TORCH_DOWN.height,o.y];
+      beam.direction=[0,-1,0];beam.half=TORCH_DOWN.half;beam.omni=false;
+    }
+    const omni = beam.omni && !L.rotIcon;
     if (!hq && (omni || prac)) return null;   // в быстром режиме тени есть только у направленных приборов
     const base = o.kind === 'p_desk' ? 2.2 : prac ? 1.4 : L.omni ? 1.8 : 2.6;
     const [ox,oy,oz] = beam.origin, [ax,ay,az] = beam.direction;
+    const origin = V(ox,oy,oz);
     const power = beam.power;
     if (!power) return null;
     let s = 0;
@@ -11296,18 +11622,45 @@ function shadowPicks(n, hq) {
       const d2 = vx*vx + vy*vy + vz*vz;
       let cone = 1;
       if (!omni) { const ang = Math.acos(Math.max(-1, Math.min(1, (vx * ax + vy * az + vz * ay) / (Math.sqrt(d2) || 1e-3)))) / RAD, half = beam.half || 45; cone = ang <= half ? 1 : Math.max(0, 1 - (ang - half) / 35); }
-      s += cone / (0.5 + d2);
+      if (cone > 0 && shadowWallHit(origin,vx,vz,vy,1) >= .99) s += cone / (0.5 + d2);
     });
+    const bodyScore = heroes.length ? s : 0;
+    let faceScore = 0;
+    for (const {point, facing, inShot} of faces) {
+      const x = ox-point.x, y = oy-point.y, z = oz-point.z;
+      const distance = Math.max(.01, Math.hypot(x,y,z));
+      const cosine = -(x*ax + y*ay + z*az)/distance;
+      const edge = Math.cos((beam.half || 45)*RAD);
+      const coverage = omni ? 1 : Math.max(0, Math.min(1, (cosine-edge)/Math.max(.01,(1-edge)*.35)));
+      const incidence = Math.max(0, Math.min(1, .32 + (x*facing[0]+z*facing[1])/distance));
+      if (!coverage || !incidence || shadowWallHit(origin,-x,-y,-z,1) < .99) continue;
+      faceScore = Math.max(faceScore, coverage*incidence*(inShot ? 12 : 3)/(.5+distance*distance));
+    }
     // A fixture lighting a nearby prop must not lose its depth map simply
     // because its beam misses the actors. Preserve visible set-dressing shadows.
-    for(const [x,y,z] of props){
-      const vx=x-ox,vy=y-oz,vz=z-oy,d2=vx*vx+vy*vy+vz*vz;
+    const hardBeam = o.kind==='fresnel'||o.kind==='spot';
+    for (const {prop, height, size} of props) {
+      const {x, y, kind} = prop;
+      // A lamp's own tabletop receives its light. Its centre isn't a separate caster.
+      if (onTable && SUPPORT_H[kind] !== undefined && supportContains(prop,o)) continue;
+      const vx=x-ox,vy=y-oz,vz=height-oy,d2=vx*vx+vy*vy+vz*vz;
       const cosine=(vx*ax+vy*az+vz*ay)/(Math.sqrt(d2)||1e-3);
       const cone=omni?1:Math.max(0,1-Math.max(0,Math.acos(Math.max(-1,Math.min(1,cosine)))/RAD-(beam.half||45))/15);
-      s=Math.max(s,2*cone/(.5+d2));
+      // Open shelves and foliage lose their negative space in the coarse grid.
+      // Weight only the prop term, leaving subject/face priority intact.
+      const detailed=hardBeam&&['shelf','plant','tree','christmas_tree'].includes(kind);
+      // The torch has full penumbra, so props at the rim get almost no light.
+      const falloff=(o.kind==='p_torch'||o.kind==='p_fabric')?THREE.MathUtils.smoothstep(cosine,Math.cos(beam.half*RAD),1):cone;
+      const propScore = (detailed ? 4 : 2) * falloff / (.5 + d2);
+      if (propScore * 1.4 > s) {
+        const weight = shadowPropWeight(origin,vx,vz,vy,size,T3.shadowView);
+        s = Math.max(s, propScore * weight);
+      }
     }
-    return { id: o.id, cost:o.kind==='astera'?Math.min(3,n):1, sharp: ['fresnel','spot'].includes(o.kind)&&s>.01?1:0, score: base * power * (s + 0.0001) };
-  }).filter(Boolean).sort((a, b) => b.sharp-a.sharp || b.score - a.score);
+    // Prefer a hard edge at comparable illumination, never at any power.
+    const edgeWeight = hardBeam ? 1.5 : 1;
+    return { id: o.id, cost:o.kind==='astera'?Math.min(3,n):1, score: edgeWeight * base * power * (s + bodyScore + faceScore + 0.0001) };
+  }).filter(Boolean).sort((a, b) => b.score - a.score);
   const picks=new Set();let remaining=n;
   for(const c of cand){if(c.cost>remaining)continue;picks.add(c.id);remaining-=c.cost;}
   return picks;
@@ -11384,7 +11737,22 @@ function t3finishDeferredBounce(sc,lit){
   if(dirty&&lit){t3bounceReset(sc);try{t3bounce(sc);}catch(e){console.error('bounce',e);}T3.ver=(T3.ver||0)+1;}
   else t3softSync(sc);
 }
-function t3build(lit, sync, directOnly=false) {
+function t3build(lit, sync, directOnly=false, camera=undefined) {
+  if (lit && camera !== null && (!directOnly || !T3.scene)) {
+    // Cache the pose separately because the orbit camera is mutated in place.
+    camera?.updateMatrixWorld();
+    const pose = camera ? camera.matrixWorld.elements.concat(camera.projectionMatrix.elements).join(',') : '';
+    if (pose !== T3.shadowPose) {
+      T3.shadowPose = pose;
+      T3.shadowView = camera?.clone();
+      T3.shadowPriorityDirty = true;
+    }
+    const subjects = shadowSubjects(camera);
+    if (subjects.join('|') !== (T3.shadowSubjects || []).join('|')) {
+      T3.shadowSubjects = subjects;
+      T3.shadowPriorityDirty = true;
+    }
+  }
   const key = sceneKeys().full + '|' + lit + '|' + T3.quality;
   const baseKey=sceneKeys().base+'|'+lit+'|'+T3.quality;
   if (T3.pendingBuild) {
@@ -11516,6 +11884,10 @@ function t3obj(sc, o, lit, budget) {
       if (!NO_COLOR.includes(o.kind)) t3lightUpdate(o, true);
     }
   } catch (e) { console.error('3D object', o.type, o.kind, e); }
+  if ((o.type === 'light' && (PRAC_FIXED.includes(o.kind) || o.kind === 'astera')) ||
+      (o.type === 'prop' && ['tv','monitor','laptop'].includes(o.kind))) {
+    captureShadowParts(g);
+  }
   if (o.type === 'prop' || o.type === 'camera' || o.type === 'light') { try { t3mergeStatic(g); } catch (e) { console.error('merge', o.type, o.kind, e); } }
 }
 function t3drop(sc, id) {
@@ -12300,16 +12672,22 @@ function meterExposure(entry, source, cam, sourceW, sourceH, cancelled, maxTime=
   return entry.pending;
 }
 
+function shadowViewCamera(cam, aspect) {
+  const optics = cameraField(cam, cam.aspect == null ? aspect : aspectOf(cam));
+  const pc = new THREE.PerspectiveCamera(optics.vertical / RAD, optics.aspect, 0.05, 100);
+  t3aim(pc, cam);
+  return pc;
+}
+
 function renderFrame3(cv, cam, opts) {
   const lit = opts && opts.lit !== undefined ? opts.lit : true;
   const motion=opts?.planMotion===true;
-  const sc = t3build(lit,motion||opts?.sync,motion); if (!sc||T3.pendingBuild) return false;
   const q = opts && opts.q > 0 && opts.q < 1 ? opts.q : 1, W = Math.max(8, Math.round(cv.width * q)), H = Math.max(8, Math.round(cv.height * q)); const r = T3.r;   /* q < 1 — быстрый черновой кадр пониженного разрешения */
+  const pc = shadowViewCamera(cam,W/H);
+  const sc = t3build(lit,motion||opts?.sync,motion,opts?.thumbnail ? null : pc); if (!sc||T3.pendingBuild) return false;
   const BW = Math.max(r.domElement.width, cv.width), BH = Math.max(r.domElement.height, cv.height);
   t3size(r, BW, BH);   /* буфер только растёт: черновой/полный кадр и миниатюры не пересоздают его */
   r.setViewport(0, BH - H, W, H); r.setScissor(0, BH - H, W, H); r.setScissorTest(true);   /* область у верхнего левого угла canvas */
-  const optics = cameraField(cam, cam.aspect == null ? W / H : aspectOf(cam));
-  const pc = new THREE.PerspectiveCamera(optics.vertical / RAD, optics.aspect, 0.05, 100); t3aim(pc, cam);
   const own = T3.byId[cam.id]; if (own) own.visible = false; if (T3.helpers) T3.helpers.visible = false;
   setCuts(null); (T3.corr || []).forEach(c => c.visible = true); (T3.ceil || []).forEach(c => c.visible = true);
   const cameraHdr = opts?.dof || (opts?.thumbnail && !opts?.directThumbnail);
@@ -12790,7 +13168,7 @@ function proxy3Scene(){
   scene.background=new THREE.Color('#21262f').multiplyScalar(PROXY3_LIGHT_GAIN);
   scene.add(new THREE.HemisphereLight(0xfffaf3,0x8996ab,1.52*PROXY3_LIGHT_GAIN));
   const key=new THREE.DirectionalLight(0xfff0de,1.52*PROXY3_LIGHT_GAIN);key.position.set(3,8,5);scene.add(key);
-  const own=[],cuts=[],ceil=[],covered=new Set(),m=new THREE.Matrix4(),v=new THREE.Vector3(),q=new THREE.Quaternion(),k=new THREE.Vector3(),axis=new THREE.Vector3(0,1,0),e=new THREE.Euler(),tint=new THREE.Color();
+  const own=[],cuts=[],ceil=[],covered=new Set(),m=new THREE.Matrix4(),v=new THREE.Vector3(),q=new THREE.Quaternion(),k=new THREE.Vector3(),e=new THREE.Euler(),tint=new THREE.Color();
   const batch=(parent)=>{
     const data=new Map();
     return {
@@ -12881,11 +13259,20 @@ function proxy3Scene(){
     const sign=plus!==minus?(plus?-1:1):((x-centerX)*s.nx+(z-centerZ)*s.ny>=0?1:-1);
     cuts.push({x,z,nx:sign*s.nx,nz:sign*s.ny,part:plus&&minus,shell,stub});
   }
-  const objects=batch(scene),stages=all.filter(isStage);
+  const objects=batch(scene);
   for(const op of openings.get(null)||[])opening(op,objects);
+  emitSceneParts(all,covered,objects);
+  objects.finish();
+  return {scene,own,cuts,ceil,inside,covered};
+}
+
+// Shared dimensions and transforms for preview rendering and shadow baking.
+function emitSceneParts(all,covered,objects){
+  const stages=all.filter(isStage),axis=V(0,1,0),q=new THREE.Quaternion(),v=new THREE.Vector3(),e=new THREE.Euler();
   const steel='#515966', black='#2d313a', screen='#657485',wood='#a98a6e',plant='#467c58';
   for(const o of all){
     if(covered.has(o.id)||['wall','door','window','floor','zone','note','stroke'].includes(o.type)||![o.x,o.y].every(Number.isFinite))continue;
+    objects.owner=o;
     const spec=PROPS[o.kind],size=(p,f)=>Number.isFinite(o[p])&&o[p]>0?o[p]:f;
     const w=size('w',spec?.w||.45),d=size('d',spec?.d||.45),h=size('h',spec?.h||1);
     const a=-(o.rot||0)*RAD,cs=Math.cos(a),sn=Math.sin(a);
@@ -12926,23 +13313,36 @@ function proxy3Scene(){
     }else if(o.type==='column'){
       const top=WALL_H,z=columnSize(o);part(o.shape==='round'?'tube':'box',0,top/2,0,z,top,z,wallCol(o));
     }else if(o.type==='light'){
-      const kind=o.kind,omega=(o.ltilt||0)*RAD,mount=lightMount(o),y=Math.max(.08,o.h||(LIGHTS[kind]?.prac?1.35:1.8));
+      const kind=o.kind,omega=lightTilt(o)*RAD,mount=lightMount(o),y=Math.max(.08,o.h||(LIGHTS[kind]?.prac?1.35:1.8));
       const face=lightEnabled(o)?'#f2d89e':'#868b94';
       if(kind==='sun'){blob(0,1.15,0,.32,.32,.32,face);}
       else{
-        if(mount==='hang')rod(0,y,0,0,Math.max(y+.02,WALL_H),0,.017,black);
-        else if(mount==='boom'){
+        if(mount==='hang'||kind==='practical')rod(0,y,0,0,Math.max(y+.02,WALL_H-base),0,.017,black);
+        else if(mount==='boom'&&o.stand!==false){
           const [dx,dz]=boomOffset(o),x=dx*cs-dz*sn,z=dx*sn+dz*cs;
           const ground=stageElevationAt(o.x+dx,o.y+dz,stages)-base;
           stand(Math.max(y-.2,ground+.22),x,z,.34,ground);rod(x,Math.max(y-.2,ground+.22),z,0,y,0,.039,steel);
-        }else if(lightMountable(o)||y>.5)stand(Math.max(.12,y-.055),0,0,y>.6 ? .27 : .1);
-        if(['china','practical','p_small'].includes(kind))blob(0,y,0,kind==='china' ? .5 : .23,kind==='china' ? .5 : .26,kind==='china' ? .5 : .23,face);
+        }else if(o.stand!==false&&(lightMountable(o)||y>.5))stand(Math.max(.12,y-.055),0,0,y>.6 ? .27 : .1);
+        if(kind==='china')blob(0,y,0,.9,.82,.9,face);
+        else if(kind==='practical'||kind==='p_small')blob(0,y,0,.23,.26,.23,face);
         else if(['spot','fresnel','pot'].includes(kind))tube(0,y,-.08,.24,.31,.24,black,Math.PI/2-omega);
         else if(kind==='astera')part('box',0,y,0,o.horiz?o.alen||1:.07,o.horiz?.07:o.alen||1,.08,face,-omega);
         else {
-          const W=kind==='panel'?panelW(o):kind==='stripbox'?.31:kind==='softbox'?emitOf(kind,o):.52;
-          const H=kind==='panel'?panelH(o):kind==='stripbox'?1.1:kind==='softbox'?W:kind==='mat'?.48:.29;
-          box(0,y,0,W,H,.14,steel,-omega);box(0,y,-.08,W*.94,H*.94,.032,face,-omega);
+          const strip = kind==='stripbox' ? stripboxDims(o) : null;
+          const soft = kind==='softbox';
+          const panel = kind==='panel';
+          const width = panel ? panelW(o) : strip?.w ?? (soft ? softboxSize(o)/100 : .6);
+          const height = panel ? panelH(o) : strip?.h ?? width;
+          const depth = panel ? .05 : strip?.depth ?? (soft ? width*2/3 : .1);
+          const offset = panel ? -.12 - height*.45 : 0;
+          const z = soft || strip ? -COB_LENGTH/2 - .03 - depth/2 : panel ? .02 : 0;
+          const center = soft || strip ? COB_OPTICAL_Y : 0;
+          const at = distance => [
+            y + center*Math.cos(omega) - distance*Math.sin(omega),
+            offset + center*Math.sin(omega) + distance*Math.cos(omega)
+          ];
+          box(0,...at(z),width,height,depth,steel,omega);
+          box(0,...at(z-depth/2),width*.94,height*.94,.01,face,omega);
         }
       }
     }else if(o.type==='prop'){
@@ -13010,8 +13410,6 @@ function proxy3Scene(){
     }else box(0,h/2,0,w,h,d,'#8997a7');
     covered.add(o.id);
   }
-  objects.finish();
-  return {scene,own,cuts,ceil,inside,covered};
 }
 function proxy3Dispose(p){
   if(!p)return;
@@ -13136,7 +13534,7 @@ function shadowHistoryResources(r,sc,a,w,h){
     pcss=pcss.replace('uniform float sbReceiverBias;','float sbReceiverBias;').replace('uniform float sbPlanarReceiver;','float sbPlanarReceiver;');
     const calls=[0,1,2,3].map(i=>`if(settings${i}.w>.5){
       float nb=settings${i}.z;
-      if(hero){vec3 x=vec3(projection${i}[0].x,projection${i}[1].x,projection${i}[2].x),w=vec3(projection${i}[0].w,projection${i}[1].w,projection${i}[2].w);nb=max(nb,.008)+(1.-smoothstep(.09,.5,length(x-.5*w)))*.025;}
+      if(hero)nb=heroSpotNormalBias(projection${i},p.xyz,mapSize${i}.x,face,nb);
       visibility[${i}]=sbPcssShadow(shadow${i},mapSize${i},settings${i}.x,settings${i}.y,radius${i},projection${i}*vec4(p.xyz+normal*nb,1.),parameters${i});
     }`).join('\n');
     const uniforms={receiverPosition:{value:null},previousShadows:{value:null},layer:{value:0},weight:{value:1},depthOnly:{value:0},receiverEye:{value:new THREE.Vector3()},sbMotionShadow:{value:0},sbShadowPairs:{value:8},sbShadowPhase:SHADOW_PHASE};
@@ -13144,7 +13542,7 @@ function shadowHistoryResources(r,sc,a,w,h){
     a.filter=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,uniforms,
       defines:{USE_SHADOWMAP:'',SHADOWMAP_TYPE_PCF:'',NUM_DIR_LIGHT_SHADOWS:0,NUM_POINT_LIGHT_SHADOWS:0,NUM_SPOT_LIGHT_SHADOWS:0,NUM_SPOT_LIGHT_COORDS:0},
       vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',
-      fragmentShader:'#include <common>\n#include <packing>\n'+declarations+'\n'+pcss+`\nvoid main(){
+      fragmentShader:'#include <common>\n#include <packing>\n'+declarations+'\n'+pcss+heroShadowBiasGLSL+`\nvoid main(){
         vec4 p=texture2D(receiverPosition,uv0),visibility=vec4(1.);
         if(depthOnly>.5){gl_FragColor=p.w>0.?packDepthToRGBA(distance(p.xyz,receiverEye)/1024.):vec4(0.);return;}
         float encoded=max(0.,p.w-1.),flags=floor(encoded/65536.);
@@ -13154,7 +13552,8 @@ function shadowHistoryResources(r,sc,a,w,h){
           if(normal.z<0.)normal.xy=(1.-abs(normal.yx))*mix(vec2(-1.),vec2(1.),step(vec2(0.),normal.xy));
           normal=normalize(normal);bool hero=mod(floor(flags/2.),2.)>.5;
           sbCycNormalY=abs(normal.y);
-          sbReceiverBias=hero?.015:.0015;sbPlanarReceiver=mod(floor(flags/16.),2.)>.5?-1.:mod(flags,2.)*(1.+mod(floor(flags/8.),2.));
+          float face=mod(floor(flags/32.),2.);
+          sbReceiverBias=hero ? mix(.015,${heroReceiverBias},face) : .0015;sbPlanarReceiver=mod(floor(flags/16.),2.)>.5?-1.:mod(flags,2.)*(1.+mod(floor(flags/8.),2.));
           ${calls}
         }
         if(weight<1.)visibility=mix(texture(previousShadows,vec3(uv0,layer)),visibility,weight);
@@ -13669,6 +14068,23 @@ function draw3Fast(r, sc, cam) {
     r.shadowMap.enabled = shadows;
   }
 }
+// Zoom moves the eye along the same sightline. Keep a single reference
+// view for shadow selection until the user pans or turns the orbit camera.
+function orbitShadowView(camera, target) {
+  const previous = V3.shadowReference;
+  const direction = camera.position.clone().sub(target).normalize();
+  if (previous && previous.project === S.project &&
+      previous.camera.aspect === camera.aspect &&
+      previous.target.distanceToSquared(target) < .01 &&
+      previous.direction.dot(direction) > Math.cos(3 * RAD)) {
+    return previous.camera;
+  }
+  V3.shadowReference = {
+    project: S.project, camera: camera.clone(), target: target.clone(), direction
+  };
+  return V3.shadowReference.camera;
+}
+
 function draw3(quiet) {
   if(renderWorkerEnabled()){renderWorkerOrbit();return true;}
   if(!quiet&&v3ProxyDesktop())return true;
@@ -13691,7 +14107,13 @@ function draw3(quiet) {
   const dpr = window.devicePixelRatio || 1;
   const interactive=moving&&V3.lit,mobileDraft=interactive&&t3TouchDevice();
   const r = V3.r;
-  viewLoadProgress(32); const sc = t3build(V3.lit); if (T3.pendingBuild) return false;
+  const cam=V3.camera||(V3.camera=new THREE.PerspectiveCamera(45,W/H,.05,200));
+  if(cam.aspect!==W/H){cam.aspect=W/H;cam.updateProjectionMatrix();}const t=V3.tgt;
+  cam.position.set(t.x + V3.dist * Math.cos(V3.el) * Math.cos(V3.az), t.y + V3.dist * Math.sin(V3.el), t.z + V3.dist * Math.cos(V3.el) * Math.sin(V3.az)); cam.lookAt(t);
+  viewLoadProgress(32);
+  const shadowView = moving || !V3.lit ? null : orbitShadowView(cam, t);
+  const sc = t3build(V3.lit, false, false, shadowView);
+  if (T3.pendingBuild) return false;
   if(V3.gpuSceneVer!==T3.ver){V3.gpuSceneVer=T3.ver;V3.gpuScale=1;V3.gpuSlow=V3.gpuFast=0;V3.gpuFrame=0;}
   v3GpuPoll(r,interactive);
   const nativeRatio=Math.min(T3.quality==='high'?2:1,dpr);
@@ -13701,9 +14123,6 @@ function draw3(quiet) {
   // pinch instead of reallocating it and compiling a new render path.
   const ratio=finalRatio??(v3Phone()&&!quiet&&!V3.exporting?Math.min(mobileRatio,1):moving?Math.min(mobileRatio,v3MotionRatio(W,H,near,V3.lit,dpr)):mobileRatio);
   if (T3.helpers) T3.helpers.visible = false;
-  const cam=V3.camera||(V3.camera=new THREE.PerspectiveCamera(45,W/H,.05,200));
-  if(cam.aspect!==W/H){cam.aspect=W/H;cam.updateProjectionMatrix();}const t=V3.tgt;
-  cam.position.set(t.x + V3.dist * Math.cos(V3.el) * Math.cos(V3.az), t.y + V3.dist * Math.sin(V3.el), t.z + V3.dist * Math.cos(V3.el) * Math.sin(V3.az)); cam.lookAt(t);
   setCuts(cam.position, near); (T3.corr || []).forEach(c => c.visible = false); (T3.ceil || []).forEach(c => c.visible = cam.position.y < WALL_H - 0.05);
   if (V3.fastStart && !quiet) {
     V3.fastStart = false;
@@ -14464,7 +14883,7 @@ function renderMenus() {
     h += `<div class="menu" role="menu" style="left:132px;top:64px;min-width:236px">
       <button class="mi" role="menuitem" data-m="new">${MI.new}Новый проект</button>
       <button class="mi" role="menuitem" data-m="savefile">${MI.save}Скачать проект</button>
-      <button class="mi" role="menuitem" data-m="open">${MI.open}Открыть…</button>
+      <label class="mi project-file-open">${MI.open}Открыть…<input type="file" id="fileIn" aria-label="Открыть проект из файла" accept=".setb,.json,.setboard,application/json"></label>
       <button class="mi" role="menuitem" data-m="projects">${MI.projects}Мои проекты…</button>
       <div class="sep"></div>
       <button class="mi" role="menuitem" data-m="quality">${MI.quality}Качество 3D: ${T3.quality === 'high' ? 'высокое' : 'быстрое'}</button>`;
@@ -14689,7 +15108,6 @@ function menuAction(a) {
   if (a === 'new') { if(switchProject(null, { v: 1, name: 'Новый проект', objects: [] })) toast('Создан новый проект · прежний сохранён в «Мои проекты»'); }
   if (a === 'projects') projectsDialog();
   if (a === 'keys') keysDialog();
-  if (a === 'open') $('fileIn').click();
   if (a === 'savefile') saveProjectFile();
   if (a === 'export') exportCams();
   if (a === 'quality') { T3.quality = T3.quality === 'high' ? 'fast' : 'high'; store.set(t3TouchTablet()?'setboard-tablet-q':'setboard-q', T3.quality); T3.key = ''; V3.dirty = true; V3.loadFailed=false;$('v3LoadError')?.remove();renderAll(true); toast(T3.quality === 'high' ? 'Качество 3D: высокое' : 'Качество 3D: быстрое'); }
@@ -14801,7 +15219,16 @@ window.addEventListener('drop', e=>{
   reader.onload=()=>openJSON(String(reader.result));
   reader.readAsText(file);
 });
-$('fileIn').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => openJSON(String(r.result)); r.readAsText(f); e.target.value = ''; });
+$('menus').addEventListener('change', e => {
+  if (e.target.id !== 'fileIn') return;
+  const file = e.target.files?.[0];
+  if (!file) return;
+  S.pop = null;
+  renderMenus();
+  const reader = new FileReader();
+  reader.onload = () => openJSON(String(reader.result));
+  reader.readAsText(file);
+});
 
 
 // ---------- plan interaction ----------
@@ -15275,7 +15702,7 @@ $('tab-plan').onclick = () => setView('plan'); $('tab-cams').onclick = () => set
 $('v3Home').onclick = () => { v3HomeView(); if(v3Mobile())v3CameraMoved(); V3.dirty = true; };
 $('v3Lit').onclick = () => {
   V3.lit=!V3.lit;v3AccumReset(true);cameraShadowsCancel(true);
-  if(V3.r){V3.r.shadowMap.enabled=true;V3.r.userData.shadowSyncState=null;}
+  if(V3.r?.shadowMap){V3.r.shadowMap.enabled=true;V3.r.userData.shadowSyncState=null;}
   T3.scene?.traverse(l=>{if(l.shadow){l.userData.shv={};l.shadow.needsUpdate=true;}});
   $('v3Lit').setAttribute('aria-pressed',V3.lit);V3.dirty=true;
 };
@@ -15365,7 +15792,7 @@ async function exportPlan() {
 }
 async function export3D() {
   if(renderWorkerEnabled()){
-    const home=v3HomePose(16/9),bitmap=await renderWorkerRequest('orbit',1920,1080,{lit:V3.lit,moving:false,pose:{az:home.az,el:home.el,dist:home.dist,tgt:home.tgt.toArray()}});
+    const home=v3HomePose(16/9),bitmap=await renderWorkerRequest('orbit',1920,1080,{options:{exportFrame:true},lit:V3.lit,moving:false,pose:{az:home.az,el:home.el,dist:home.dist,tgt:home.tgt.toArray()}});
     const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;canvas.getContext('2d').drawImage(bitmap,0,0);bitmap.close();
     await saveFile('3D-вид.png',await toBlob(canvas));return;
   }
@@ -15683,6 +16110,7 @@ $('saveBackup').onclick = saveProjectFile;
 
 // ---------- camera view ----------
 function setView(v) {
+  if(v!==S.view)cancelViewRenders();
   if(v!=='plan'&&t3TouchTablet()&&T3.quality!==t3TabletQuality()){
     T3.quality=t3TabletQuality();T3.key='';V3.dirty=true;
   }
@@ -15717,7 +16145,7 @@ const THUMB = {}; let THUMB_T = 0, THUMB_G = 0, CAMD = 0, THUMB_PROJECT = null;
 const CAM_MAIN={key:'',final:false};
 function mainCamKey(c,w,h,lit){
   const e=lit&&exposureState?.project===S.pid?exposureValue(exposureState):0;
-  return [S.pid,c.id,w,h,lit,frameSceneKey(),T3.ver,(T3.exposureRev||0),Math.round(e*1000)].join('|');
+  return [S.pid,c.id,w,h,lit,frameSceneKey(),(T3.exposureRev||0),Math.round(e*1000)].join('|');
 }
 // One cancelable GPU history for the whole tab, with completed images cached
 // on the CPU. Never allocate eight histories per camera or publish partials.
@@ -15879,6 +16307,27 @@ function renderCams() {
       Object.assign(CAM_MAIN,{key,final:true,cam:c.id,w,h});firstFrameDone=true;stopLoadingFrame(mc);viewLoadFinish('cams');cameraShadowsRequest();return;
     }
     if(!resized&&CAM_MAIN.key===key&&CAM_MAIN.final&&!meterDue){viewLoadFinish('cams');scheduleShadowRefinement();cameraShadowsRequest();return;}
+    if(renderWorkerEnabled()){
+      // Reuse the visible target so an early frame can appear while shadows
+      // converge. A later selection supersedes pending draws on this canvas.
+      if(resized)sizeCanvas(mc,w,h,1.5);
+      if(CAM_MAIN.cam!==c.id && THUMB[c.id]?.key===base){
+        const thumb=THUMB[c.id].cv;
+        const size=cameraShadowThumbSize(c,thumb);
+        mc.getContext('2d').drawImage(thumb,Math.round((thumb.width-size.width)/2),
+          Math.round((thumb.height-size.height)/2),size.width,size.height,0,0,mc.width,mc.height);
+        mc._workerKey=null;
+      }
+      const done=renderWorkerFrame(mc,c,{lit:S.ov.lit,dof:true});
+      Object.assign(CAM_MAIN,{key,final:done,cam:c.id,w,h});
+      if(done){
+        firstFrameDone=true;
+        stopLoadingFrame(mc);
+        viewLoadFinish('cams');
+        cameraShadowsRequest();
+      }
+      return;
+    }
     const canvas = resized ? document.createElement('canvas') : mc;
     sizeCanvas(canvas, w, h, 1.5);
     // Сначала обычный кадр без ГРИП, если постэффект ещё не подготовлен. После
@@ -16068,7 +16517,19 @@ THREE.TextureLoader.prototype.load=function(url,onLoad,_progress,onError){
 let workerQueue=[],workerRunning=false,workerSceneKey='',workerSnapshot=null,workerOrbitInterrupted=0;
 const workerPause=()=>new Promise(r=>setTimeout(r,16));
 const WORKER_FIRST_DETAIL_PIXELS=1000000,WORKER_ORBIT_METER_MS=12000;
+let cancelledViewThrough=0;
+// Keep at most one refinement pass in flight so gestures can preempt the rest.
+function workerShadowBusy(history){
+  if(!history.fence)return false;
+  const gl=T3.r.getContext();
+  if(gl.clientWaitSync(history.fence,0,0)===gl.TIMEOUT_EXPIRED)return true;
+  gl.deleteSync(history.fence);
+  history.fence=null;
+  return false;
+}
 function workerJobObsolete(job){
+  if(job.options?.exportFrame)return false;
+  if(job.id<=cancelledViewThrough)return true;
   if(job.kind==='orbit'&&!job.moving&&job.id<=workerOrbitInterrupted)return true;
   const next=workerQueue[0];
   return !!next&&next.priority>=2&&(next.priority>job.priority||next.sceneKey!==job.sceneKey||
@@ -16081,12 +16542,13 @@ function workerPreview(job,output,stage){
   const bitmap=preview.transferToImageBitmap();self.postMessage({type:'preview',id:job.id,stage,bitmap},[bitmap]);
 }
 async function workerDraft(job,output,started,quick=false){
+  const view=shadowViewCamera(job.camera,output.width/output.height);
   while(true){
     if(workerSuperseded(job))return false;
     if(performance.now()-started>120000)throw Error('Не удалось подготовить предпросмотр');
     // The first draft also creates the scene: the normal motion path expects
     // it to exist already. No radiosity or exposure metering at this stage.
-    if(!T3.compileBusy){t3build(job.lit,true,true);const options={lit:job.lit,planMotion:true,q:.65};const ready=quick?renderFrame3(output,job.camera,{...options,fastPreview:true,sync:true}):renderFrame(output,job.camera,options);if(ready&&!T3.pendingBuild&&!T3.compileBusy){workerPreview(job,output);return true;}}
+    if(!T3.compileBusy){t3build(job.lit,true,true,view);const options={lit:job.lit,planMotion:true,q:.65};const ready=quick?renderFrame3(output,job.camera,{...options,fastPreview:true,sync:true}):renderFrame(output,job.camera,options);if(ready&&!T3.pendingBuild&&!T3.compileBusy){workerPreview(job,output);return true;}}
     await workerPause();
   }
 }
@@ -16111,8 +16573,9 @@ async function workerRender(job){
   T3.quality=job.quality;S.view=job.kind==='orbit'?'3d':'cams';S.ov.lit=job.lit;S.activeCam=job.camera?.id||null;
   const started=performance.now(),progressive=job.kind==='camera'&&job.options?.planPreview&&!job.moving;
   const touchOrbit=job.kind==='orbit'&&job.environment.touch&&!job.moving;
-  const firstDetail=touchOrbit&&job.orbitProxy&&!job.proxyOnly;
-  const firstScale=firstDetail&&t3TouchTablet()?Math.min(1,Math.sqrt(WORKER_FIRST_DETAIL_PIXELS/(job.width*job.height))):1;
+  // After navigation keep the last motion frame until shadow refinement finishes.
+  const firstDetail = job.kind === 'orbit' && job.initialView && !job.moving && !job.options?.exportFrame;
+  const firstScale=firstDetail&&job.orbitProxy&&t3TouchTablet()?Math.min(1,Math.sqrt(WORKER_FIRST_DETAIL_PIXELS/(job.width*job.height))):1;
   if(!t3init(job.kind==='orbit'&&job.orbitProxy))throw Error('Offscreen WebGL недоступен');
   let output=job.kind==='orbit'&&job.moving&&!job.orbitProxy?null:new OffscreenCanvas(job.width,job.height);
   if(job.kind==='orbit'&&job.orbitProxy){
@@ -16128,6 +16591,10 @@ async function workerRender(job){
   }
   if(workerOrbitProxy&&workerOrbitProxyKey!==job.sceneKey){proxy3Dispose(workerOrbitProxy);workerOrbitProxy=null;workerOrbitProxyKey='';}
   loadNeededModels();
+  // Give the selected camera a cheap first frame before the models, metering
+  // and depth of field are ready. Keep the final render at the requested size.
+  const selectedCamera=job.kind==='camera'&&job.priority===2&&job.options?.dof;
+  if(selectedCamera&&!T3.scene&&!await workerDraft(job,output,started,true))return;
   const quickStart=progressive&&(!T3.scene||T3.scene.userData.sceneProject!==S.pid||sceneAssetsPending());
   if(progressive&&!await workerDraft(job,output,started,quickStart))return;
   let draftRev=T3.modelRev||0,draftAt=performance.now();
@@ -16172,6 +16639,11 @@ async function workerRender(job){
       await workerPause();
     }
     if(progressive){workerPreview(job,output);await workerPause();}
+    if(selectedCamera){
+      workerPreview(job,output,'camera');
+      await workerPause();
+      if(workerSuperseded(job))return;
+    }
     if(job.lit&&!job.moving&&!job.options?.thumbnail){
       const entry=frameExposure(T3.r,T3.scene);
       if(!entry.measured&&(!touchOrbit||!entry.orbitMeterDeferred)){entry.due=0;
@@ -16188,15 +16660,23 @@ async function workerRender(job){
     if(job.kind==='camera'&&job.options?.dof&&t3SupportsShadowHistory(T3.r)){
       const history={count:0,source:null,history:null,fence:null};
       try{
-        while(history.count<V3_ACCUM_FRAMES){if(workerSuperseded(job))return;renderFrame(output,job.camera,{lit:job.lit,shadowStep:history});await workerPause();}
+        while(history.count<V3_ACCUM_FRAMES){
+          if(workerSuperseded(job))return;
+          if(workerShadowBusy(history)){await workerPause();continue;}
+          renderFrame(output,job.camera,{lit:job.lit,shadowStep:history});
+          await workerPause();
+        }
         renderFrame(output,job.camera,{lit:job.lit,dof:true,shadowHistory:history});
       }finally{releaseShadowHistory(history);}
     }
     if(job.kind==='orbit'&&!job.moving&&!v3Phone()&&t3SupportsShadowHistory(T3.r)){
       v3AccumReset();
-      for(let i=0;i<V3_ACCUM_FRAMES;i++){if(workerSuperseded(job))return;v3AccumAfter(T3.r,T3.scene,V3.camera);await workerPause();}
+      while(V3_ACCUM.count<V3_ACCUM_FRAMES){
+        if(workerSuperseded(job))return;
+        if(!workerShadowBusy(V3_ACCUM))v3AccumAfter(T3.r,T3.scene,V3.camera);
+        await workerPause();
+      }
       if(workerSuperseded(job))return;
-      v3AccumPresent(T3.r,T3.scene,V3.camera);
     }
     let bitmap,directBitmap=false;
     if(job.kind==='orbit'){
@@ -16215,7 +16695,16 @@ async function workerRender(job){
     self.postMessage({type:'frame',id:job.id,bitmap,width:bitmap.width,height:bitmap.height,stats:{directBitmap,renderer:!!T3.r,moving:!!job.moving,kind:job.kind,models:[HUMAN.state,HUMAN.fState],tablet:t3TouchTablet(),compat:!!T3.compatLighting,quality:T3.quality,shaderError:T3.shaderError,history:t3SupportsShadowHistory(T3.r),ms:performance.now()-started}},[bitmap]);
   }finally{V3.exporting=false;V3.drag=null;V3.motionUntil=0;}
 }
-self.onmessage=e=>{const job=e.data;if(job.type==='scene'){workerSnapshot=job;workerQueue=workerQueue.filter(old=>{if(old.sceneKey===job.sceneKey)return true;self.postMessage({type:'cancelled',id:old.id});return false;});return;}if(job.type==='orbit-interrupt'){workerOrbitInterrupted=Math.max(workerOrbitInterrupted,job.through);return;}if(job.type!=='render')return;if(job.priority===2||job.priority===3)workerQueue=workerQueue.filter(old=>{if(old.priority!==job.priority)return true;self.postMessage({type:'cancelled',id:old.id});return false;});workerQueue.push(job);workerQueue.sort((a,b)=>b.priority-a.priority);if(!workerRunning)workerPump();};
+self.onmessage=e=>{const job=e.data;if(job.type==='cancel-view'){
+    cancelledViewThrough=job.through;
+    workerQueue=workerQueue.filter(old=>{
+      if(old.options?.exportFrame||old.id>cancelledViewThrough)return true;
+      self.postMessage({type:'cancelled',id:old.id});
+      return false;
+    });
+    return;
+  }
+  if(job.type==='scene'){workerSnapshot=job;workerQueue=workerQueue.filter(old=>{if(old.sceneKey===job.sceneKey)return true;self.postMessage({type:'cancelled',id:old.id});return false;});return;}if(job.type==='orbit-interrupt'){workerOrbitInterrupted=Math.max(workerOrbitInterrupted,job.through);return;}if(job.type!=='render')return;if(job.priority===2||job.priority===3)workerQueue=workerQueue.filter(old=>{if(old.priority!==job.priority)return true;self.postMessage({type:'cancelled',id:old.id});return false;});workerQueue.push(job);workerQueue.sort((a,b)=>b.priority-a.priority);if(!workerRunning)workerPump();};
 async function workerPump(){workerRunning=true;while(workerQueue.length){const job=workerQueue.shift();try{await workerRender(job);}catch(e){self.postMessage({type:'error',id:job.id,message:e.message,stack:e.stack});}}workerRunning=false;}
 self.postMessage({type:'ready'});
 
